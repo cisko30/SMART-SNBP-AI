@@ -8,6 +8,7 @@
     "build": "vite build",
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
+    "sync": "git add . && git commit -m \"chore: auto sync update\" && git push origin main",
     "lint": "eslint .",
     "format": "prettier --write ."
   },
