@@ -1,0 +1,728 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  CheckCircle2,
+  Download,
+  FileUp,
+  Loader2,
+  Plus,
+  Printer,
+  RotateCcw,
+  Search,
+  ShieldCheck,
+  TriangleAlert,
+  X,
+} from "lucide-react";
+import { AppShell } from "@/components/AppShell";
+import { EligibleBadge, PageHeader, Panel, StatCard } from "@/components/kit";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/routes/siswa/index";
+import { getRekap } from "@/lib/analysis";
+import { SISWA } from "@/lib/data";
+import { exportCSV, exportExcel } from "@/lib/export";
+import { useAuth, type UserSession } from "@/lib/auth";
+import { cn } from "@/lib/utils";
+import {
+  getTKA,
+  getTKAVersion,
+  hapusMapelTKA,
+  importTKAFile,
+  jumlahSiswaTKA,
+  loadTKA,
+  mapelBelumTerisi,
+  rataTKA,
+  resetTKA,
+  setTKA,
+  subscribeTKA,
+  tambahMapelTKA,
+  tkaMapelOf,
+  unduhTemplateTKA,
+  validasiNilaiTKA,
+  type HasilImportTKA,
+} from "@/lib/tka";
+
+export const Route = createFileRoute("/tka")({
+  head: () => ({
+    meta: [
+      { title: "Input Nilai TKA — SMART SNBP AI" },
+      {
+        name: "description",
+        content:
+          "Masukkan dan impor nilai Tes Kemampuan Akademik (TKA) siswa kelas XII: mata uji wajib dan pilihan, rata-rata, serta ekspor data.",
+      },
+      { property: "og:title", content: "Input Nilai TKA — SMART SNBP AI" },
+      {
+        property: "og:description",
+        content: "Input manual per siswa atau unggah Excel/CSV nilai TKA sekaligus.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: HalamanTKA,
+});
+
+const KELAS = [...new Set(SISWA.map((s) => s.kelas))];
+
+function HalamanTKA() {
+  const { session } = useAuth();
+  const isSiswa = session?.role === "siswa";
+
+  const [jurusan, setJurusan] = useState("IPA");
+  const [kelas, setKelas] = useState("Semua");
+  const [q, setQ] = useState("");
+  const [ver, setVer] = useState(getTKAVersion());
+
+  useEffect(() => {
+    loadTKA();
+    return subscribeTKA(() => setVer(getTKAVersion()));
+  }, []);
+
+  // Jika yang login adalah Siswa, tampilkan lembar nilai TKA mandiri (privat)
+  if (isSiswa && session) {
+    return (
+      <AppShell>
+        <NilaiTKASiswaMandiri session={session} />
+      </AppShell>
+    );
+  }
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const mapels = useMemo(() => tkaMapelOf(jurusan as "IPA" | "IPS"), [jurusan, ver]);
+  const rekap = useMemo(() => getRekap(), []);
+
+  const rows = useMemo(
+    () =>
+      rekap.filter((r) => {
+        if (r.siswa.jurusan !== jurusan) return false;
+        if (kelas !== "Semua" && r.siswa.kelas !== kelas) return false;
+        if (q && !r.siswa.nama.toLowerCase().includes(q.toLowerCase())) return false;
+        return true;
+      }),
+    [rekap, jurusan, kelas, q],
+  );
+
+  const stats = useMemo(() => {
+    const nilai = rows
+      .map((r) => rataTKA(r.siswa.id, r.siswa.jurusan))
+      .filter((v): v is number => v !== null);
+    const rata = nilai.length ? nilai.reduce((a, b) => a + b, 0) / nilai.length : 0;
+    const belumLengkap = rows.filter(
+      (r) => mapelBelumTerisi(r.siswa.id, r.siswa.jurusan).length > 0,
+    ).length;
+    return {
+      terisi: nilai.length,
+      rata,
+      tertinggi: nilai.length ? Math.max(...nilai) : 0,
+      belumLengkap,
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, ver]);
+
+  const tableRows = rows.map((r) => {
+    const row = getTKA(r.siswa.id);
+    const rata = rataTKA(r.siswa.id, r.siswa.jurusan);
+    return {
+      Nama: r.siswa.nama,
+      Kelas: r.siswa.kelas,
+      ...Object.fromEntries(mapels.map((m) => [m, row[m] ?? ""])),
+      "Rata-rata TKA": rata !== null ? rata.toFixed(1) : "",
+      Status: r.eligible,
+    };
+  });
+
+  return (
+    <AppShell>
+      <PageHeader
+        title="Nilai TKA (Tes Kemampuan Akademik)"
+        description="Rekapitulasi dan input nilai Tes Kemampuan Akademik per mata uji."
+        badge="Nilai TKA"
+        actions={
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => exportCSV(`nilai-tka-${jurusan}`, tableRows)}
+              className="border-border/80 hover:bg-muted/70 shadow-2xs font-medium"
+            >
+              <Download className="size-3.5 text-emerald-600 mr-1" /> Ekspor CSV
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => exportExcel(`nilai-tka-${jurusan}`, tableRows)}
+              className="border-border/80 hover:bg-muted/70 shadow-2xs font-medium"
+            >
+              <Download className="size-3.5 text-emerald-600 mr-1" /> Ekspor Excel
+            </Button>
+          </div>
+        }
+      />
+
+      {isSiswa && session && (
+        <div className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs text-foreground flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="flex size-7 items-center justify-center rounded-lg bg-emerald-600 text-white font-bold text-xs">
+              📝
+            </span>
+            <div>
+              <p className="font-semibold text-emerald-950 dark:text-emerald-200">
+                Nilai TKA Siswa: {session.nama} ({session.kelas})
+              </p>
+              <p className="text-muted-foreground text-[11px]">
+                Berikut nilai Tes Kemampuan Akademik untuk mengukur kesiapan subtes dan pemetaan jurusan.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="mb-5 grid gap-4 sm:grid-cols-3">
+        <StatCard label="Siswa dengan nilai TKA" value={`${jumlahSiswaTKA()}`} />
+        <StatCard label={`Rata-rata TKA ${jurusan}`} value={stats.rata ? stats.rata.toFixed(1) : "-"} />
+        <StatCard label="Nilai tertinggi" value={stats.tertinggi ? stats.tertinggi.toFixed(1) : "-"} />
+      </div>
+
+      {!isSiswa && (
+        <>
+          <MapelTKAPanel jurusan={jurusan as "IPA" | "IPS"} mapels={mapels} />
+          <ImportTKAPanel jurusan={jurusan as "IPA" | "IPS"} mapels={mapels} />
+        </>
+      )}
+
+      <Panel className="mb-5">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <div className="relative xl:col-span-2">
+            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Cari nama siswa"
+              className="pl-9"
+            />
+          </div>
+          <Select label="Jurusan" value={jurusan} onChange={setJurusan} options={["IPA", "IPS"]} />
+          <Select label="Kelas" value={kelas} onChange={setKelas} options={["Semua", ...KELAS]} />
+        </div>
+      </Panel>
+
+      <Panel
+        title={`Input Nilai TKA — ${jurusan}`}
+        description={`${rows.length} siswa · ${stats.terisi} sudah terisi · skala 0-100`}
+      >
+        {mapels.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-border bg-muted/30 px-4 py-8 text-center text-sm text-muted-foreground">
+            Belum ada mapel pilihan TKA untuk {jurusan}. Tambahkan mapel terlebih dahulu di panel
+            “Mapel Pilihan TKA” di atas.
+          </p>
+        ) : (
+        <>
+        {stats.belumLengkap > 0 && (
+          <p className="mb-3 flex items-center gap-2 rounded-xl bg-warning/10 px-3 py-2 text-sm text-warning">
+            <TriangleAlert className="size-4" />
+            {stats.belumLengkap} siswa belum lengkap: masih ada mapel pilihan {jurusan} yang kosong.
+          </p>
+        )}
+        <div className="overflow-auto rounded-xl border border-border">
+          <table className="w-full min-w-[900px] text-sm">
+            <thead className="bg-muted/70">
+              <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
+                <th className="sticky left-0 bg-muted/90 px-3 py-2.5">Nama</th>
+                <th className="px-3 py-2.5">Kelas</th>
+                {mapels.map((m) => (
+                  <th key={m} className="px-2 py-2.5 whitespace-nowrap">
+                    {m}
+                  </th>
+                ))}
+                <th className="px-3 py-2.5">Rata-rata</th>
+                <th className="px-3 py-2.5">Kelengkapan</th>
+                <th className="px-3 py-2.5">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => {
+                const nilai = getTKA(r.siswa.id);
+                const rata = rataTKA(r.siswa.id, r.siswa.jurusan);
+                const kurang = mapelBelumTerisi(r.siswa.id, r.siswa.jurusan);
+                const isMe = isSiswa && session?.siswaId === r.siswa.id;
+                return (
+                  <tr
+                    key={r.siswa.id}
+                    className={
+                      "border-t border-border/70 hover:bg-muted/40 transition-colors " +
+                      (isMe ? "bg-emerald-500/10 font-medium" : "")
+                    }
+                  >
+                    <td className="sticky left-0 bg-card px-3 py-2">
+                      {isSiswa ? (
+                        <div className="flex items-center gap-1.5">
+                          <span className={isMe ? "font-bold text-emerald-700 dark:text-emerald-300" : "font-medium text-foreground"}>
+                            {r.siswa.nama}
+                          </span>
+                          {isMe && (
+                            <span className="rounded bg-emerald-600 px-1.5 py-0.2 text-[10px] text-white font-bold">
+                              Anda
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <Link
+                          to="/siswa/$siswaId"
+                          params={{ siswaId: r.siswa.id }}
+                          className="font-medium text-primary hover:underline"
+                        >
+                          {r.siswa.nama}
+                        </Link>
+                      )}
+                    </td>
+                    <td className="px-3 py-2 text-muted-foreground">{r.siswa.kelas}</td>
+                    {mapels.map((m) => (
+                      <td key={m} className="px-1.5 py-1.5">
+                        <NilaiCell siswaId={r.siswa.id} mapel={m} nilai={nilai[m]} readOnly={isSiswa} />
+                      </td>
+                    ))}
+                    <td className="px-3 py-2 text-center font-semibold">
+                      {rata !== null ? rata.toFixed(1) : "-"}
+                    </td>
+                    <td className="px-3 py-2 whitespace-nowrap text-xs">
+                      {kurang.length === 0 ? (
+                        <span className="inline-flex items-center gap-1 text-success">
+                          <CheckCircle2 className="size-3.5" /> Lengkap
+                        </span>
+                      ) : (
+                        <span
+                          className="inline-flex items-center gap-1 text-warning"
+                          title={`Belum diisi: ${kurang.join(", ")}`}
+                        >
+                          <TriangleAlert className="size-3.5" /> Kurang {kurang.length} mapel
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2">
+                      <EligibleBadge status={r.eligible} />
+                    </td>
+
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        </>
+        )}
+      </Panel>
+    </AppShell>
+  );
+}
+
+function MapelTKAPanel({ jurusan, mapels }: { jurusan: "IPA" | "IPS"; mapels: string[] }) {
+  const [nama, setNama] = useState("");
+
+  function tambah() {
+    if (tambahMapelTKA(jurusan, nama)) setNama("");
+  }
+
+  return (
+    <Panel
+      title={`Mapel Pilihan TKA — ${jurusan}`}
+      description="Tulis sendiri mata pelajaran pilihan yang diujikan. Hanya mapel ini yang dipakai untuk nilai dan rata-rata TKA."
+      className="mb-5"
+    >
+      <div className="flex flex-wrap gap-2">
+        <Input
+          value={nama}
+          onChange={(e) => setNama(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              tambah();
+            }
+          }}
+          placeholder="Contoh: Fisika"
+          className="w-full sm:w-64"
+        />
+        <Button onClick={tambah} disabled={!nama.trim()}>
+          <Plus className="size-4" /> Tambah Mapel
+        </Button>
+      </div>
+
+      {mapels.length > 0 ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {mapels.map((m) => (
+            <span
+              key={m}
+              className="flex items-center gap-1.5 rounded-full border border-border bg-muted/50 py-1 pl-3 pr-1.5 text-sm font-medium"
+            >
+              {m}
+              <button
+                type="button"
+                aria-label={`Hapus ${m}`}
+                onClick={() => hapusMapelTKA(jurusan, m)}
+                className="rounded-full p-1 text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"
+              >
+                <X className="size-3.5" />
+              </button>
+            </span>
+          ))}
+        </div>
+      ) : (
+        <p className="mt-3 text-sm text-muted-foreground">
+          Belum ada mapel pilihan untuk {jurusan}.
+        </p>
+      )}
+    </Panel>
+  );
+}
+
+function ImportTKAPanel({ jurusan, mapels }: { jurusan: "IPA" | "IPS"; mapels: string[] }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [loading, setLoading] = useState(false);
+  const [hasil, setHasil] = useState<HasilImportTKA | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleFile(file: File) {
+    setLoading(true);
+    setError(null);
+    setHasil(null);
+    try {
+      setHasil(await importTKAFile(file));
+    } catch {
+      setError("File tidak bisa dibaca. Gunakan format .xlsx, .xls, atau .csv.");
+    } finally {
+      setLoading(false);
+      if (inputRef.current) inputRef.current.value = "";
+    }
+  }
+
+  return (
+    <Panel
+      title="Upload Nilai TKA"
+      description="Unggah file Excel/CSV berisi kolom NISN/NIS/Nama beserta kolom mata uji TKA."
+      className="mb-5"
+    >
+      <div
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          const f = e.dataTransfer.files?.[0];
+          if (f) void handleFile(f);
+        }}
+        className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border bg-muted/30 px-4 py-8 text-center"
+      >
+        <span className="flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+          {loading ? <Loader2 className="size-5 animate-spin" /> : <FileUp className="size-5" />}
+        </span>
+        <div>
+          <p className="text-sm font-semibold">Tarik file nilai TKA ke sini atau pilih file</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Mapel pilihan {jurusan}: {mapels.length ? mapels.join(", ") : "belum ada"}
+          </p>
+        </div>
+        <input
+          ref={inputRef}
+          type="file"
+          accept=".xlsx,.xls,.csv"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) void handleFile(f);
+          }}
+        />
+        <div className="flex flex-wrap justify-center gap-2">
+          <Button onClick={() => inputRef.current?.click()} disabled={loading}>
+            <FileUp className="size-4" /> Pilih File TKA
+          </Button>
+          <Button variant="outline" onClick={() => unduhTemplateTKA(jurusan)}>
+            <Download className="size-4" /> Template {jurusan}
+          </Button>
+          {jumlahSiswaTKA() > 0 && (
+            <Button variant="outline" onClick={() => resetTKA()}>
+              <RotateCcw className="size-4" /> Kosongkan Nilai TKA
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {error && (
+        <p className="mt-3 flex items-center gap-2 rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          <TriangleAlert className="size-4" /> {error}
+        </p>
+      )}
+
+      {hasil && (
+        <div className="mt-3 space-y-2 text-sm">
+          <p className="flex items-center gap-2 rounded-xl bg-success/10 px-3 py-2 text-success">
+            <CheckCircle2 className="size-4" />
+            {hasil.nilaiTerupdate} nilai TKA diperbarui untuk {hasil.siswaTerupdate} siswa.
+          </p>
+          {hasil.peringatan.map((p) => (
+            <p key={p} className="text-xs text-muted-foreground">
+              • {p}
+            </p>
+          ))}
+          {hasil.barisTidakDikenal.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              Tidak cocok dengan data siswa: {hasil.barisTidakDikenal.join(", ")}
+            </p>
+          )}
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+function NilaiCell({
+  siswaId,
+  mapel,
+  nilai,
+  readOnly,
+}: {
+  siswaId: string;
+  mapel: string;
+  nilai: number | undefined;
+  readOnly?: boolean;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const teks = draft ?? (nilai !== undefined ? String(nilai) : "");
+  const cek = validasiNilaiTKA(teks);
+
+  if (readOnly) {
+    return (
+      <div className="flex h-9 w-[74px] items-center justify-center rounded-lg border border-border/60 bg-muted/30 text-xs font-semibold">
+        {nilai !== undefined ? (
+          <span className={nilai >= 80 ? "text-emerald-600 font-bold" : "text-foreground"}>
+            {nilai}
+          </span>
+        ) : (
+          <span className="text-muted-foreground">-</span>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative">
+      <input
+        inputMode="decimal"
+        value={teks}
+        placeholder="-"
+        aria-invalid={!cek.valid}
+        title={cek.pesan ?? `${mapel} · skala 0-100`}
+        onChange={(e) => {
+          const v = e.target.value;
+          setDraft(v);
+          const hasil = validasiNilaiTKA(v);
+          if (hasil.valid) setTKA(siswaId, mapel, hasil.nilai);
+        }}
+        onBlur={() => setDraft(null)}
+        className={`h-9 w-[74px] rounded-lg border bg-background px-2 text-center text-sm font-medium outline-none focus:ring-2 ${
+          cek.valid
+            ? "border-border focus:border-primary focus:ring-primary/20"
+            : "border-destructive text-destructive focus:ring-destructive/20"
+        }`}
+      />
+      {!cek.valid && (
+        <span className="mt-0.5 block text-[10px] leading-tight text-destructive">{cek.pesan}</span>
+      )}
+    </div>
+  );
+}
+
+function NilaiTKASiswaMandiri({ session }: { session: UserSession }) {
+  const [ver, setVer] = useState(getTKAVersion());
+  useEffect(() => subscribeTKA(() => setVer(getTKAVersion())), []);
+
+  const myRekap = useMemo(() => {
+    return (
+      getRekap().find((r) => r.siswa.id === session.siswaId || r.siswa.nis === session.nis) ||
+      getRekap()[0]
+    );
+  }, [session]);
+
+  const s = myRekap.siswa;
+  const jurusan = (s.jurusan || "IPA") as "IPA" | "IPS";
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const mapels = useMemo(() => tkaMapelOf(jurusan), [jurusan, ver]);
+  const rowNilai = useMemo(() => getTKA(s.id), [s.id, ver]);
+  const rata = useMemo(() => rataTKA(s.id, jurusan), [s.id, jurusan, ver]);
+
+  const terisiCount = mapels.filter((m) => typeof rowNilai[m] === "number").length;
+  const highest = mapels.reduce((max, m) => {
+    const v = rowNilai[m];
+    return typeof v === "number" && v > max ? v : max;
+  }, 0);
+
+  const handleExportCSV = () => {
+    const data = mapels.map((m) => ({
+      "Mata Uji TKA": m,
+      Jurusan: jurusan,
+      Nilai: typeof rowNilai[m] === "number" ? rowNilai[m] : "-",
+      Status:
+        typeof rowNilai[m] !== "number"
+          ? "Belum Diisi"
+          : (rowNilai[m] ?? 0) >= 80
+            ? "Sangat Siap"
+            : (rowNilai[m] ?? 0) >= 65
+              ? "Cukup Siap"
+              : "Perlu Latihan",
+    }));
+    exportCSV(`nilai-tka-${s.nis}-${s.nama.replace(/\s+/g, "_")}`, data);
+  };
+
+  return (
+    <>
+      <PageHeader
+        title="Nilai Tes Kemampuan Akademik (TKA)"
+        description={`Lembar hasil penilaian TKA mandiri Anda (${s.nama} · ${s.kelas}).`}
+        badge="Portal Siswa"
+        actions={
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExportCSV}
+              className="border-border/80 hover:bg-muted font-medium"
+            >
+              <Download className="size-3.5 text-emerald-600 mr-1" />
+              <span>Unduh Nilai TKA (CSV)</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => window.print()}
+              className="border-border/80 hover:bg-muted font-medium print:hidden"
+            >
+              <Printer className="size-3.5 text-emerald-600 mr-1" />
+              <span>Cetak Hasil</span>
+            </Button>
+          </div>
+        }
+      />
+
+      {/* Banner Privasi Data */}
+      <div className="mb-5 flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs text-emerald-950 dark:text-emerald-200">
+        <div className="flex items-center gap-2.5">
+          <div className="flex size-7 items-center justify-center rounded-lg bg-emerald-600 text-white font-bold text-xs">
+            <ShieldCheck className="size-4" />
+          </div>
+          <div>
+            <p className="font-semibold text-foreground">
+              Akses Mandiri Khusus Siswa
+            </p>
+            <p className="text-muted-foreground text-[11px]">
+              Hasil TKA bersifat pribadi untuk kebutuhan pemetaan potensi studi lanjut Anda ({s.nama} · {s.kelas}).
+            </p>
+          </div>
+        </div>
+        <div className="hidden sm:flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-3 py-1 font-semibold text-[11px] text-emerald-800 dark:text-emerald-300">
+          <span className="size-2 rounded-full bg-emerald-600 animate-pulse" />
+          Data Privat
+        </div>
+      </div>
+
+      {/* 4 Kartu Ringkasan TKA */}
+      <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          label="Rata-rata Skor TKA"
+          value={rata !== null ? rata.toFixed(1) : "—"}
+          hint={rata !== null ? "Skala 0 sampai 100" : "Belum seluruh mapel terisi"}
+        />
+        <StatCard
+          label="Kelengkapan Subtes"
+          value={`${terisiCount} / ${mapels.length}`}
+          hint="Mata uji TKA kurikulum jurusan"
+        />
+        <StatCard
+          label="Skor Subtes Tertinggi"
+          value={highest > 0 ? highest.toString() : "—"}
+          hint="Kekuatan akademik dominan"
+        />
+        <StatCard
+          label="Tingkat Kesiapan Akademik"
+          value={
+            rata === null
+              ? "Menunggu Nilai"
+              : rata >= 80
+                ? "Sangat Siap"
+                : rata >= 65
+                  ? "Cukup Siap"
+                  : "Perlu Latihan"
+          }
+          hint="Estimasi penguasaan materi TKA"
+        />
+      </div>
+
+      {/* Tabel Rincian Nilai TKA Pribadi */}
+      <Panel
+        title={`Rincian Subtes TKA Jurusan ${jurusan}`}
+        description="Daftar mata uji kemampuan akademik dan capaian skor Anda"
+      >
+        <div className="overflow-x-auto rounded-xl border border-border/80 shadow-2xs">
+          <table className="w-full text-sm text-left border-collapse">
+            <thead className="bg-muted/70">
+              <tr className="border-b border-border text-xs uppercase tracking-wider text-muted-foreground font-semibold">
+                <th className="px-3.5 py-3">No</th>
+                <th className="px-3.5 py-3">Mata Uji TKA</th>
+                <th className="px-3.5 py-3">Kategori</th>
+                <th className="px-3.5 py-3 text-center">Skor Capaian (0-100)</th>
+                <th className="px-3.5 py-3 text-center">Kategori Evaluasi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/60">
+              {mapels.map((m, idx) => {
+                const val = rowNilai[m];
+                const hasVal = typeof val === "number";
+
+                return (
+                  <tr key={m} className={idx % 2 === 0 ? "bg-card" : "bg-muted/[0.15]"}>
+                    <td className="px-3.5 py-2.5 text-xs text-muted-foreground font-mono">{idx + 1}</td>
+                    <td className="px-3.5 py-2.5 font-medium text-foreground">{m}</td>
+                    <td className="px-3.5 py-2.5 text-xs text-muted-foreground">
+                      Pilihan {jurusan}
+                    </td>
+                    <td className="px-3.5 py-2.5 text-center text-xs">
+                      {hasVal ? (
+                        <span
+                          className={cn(
+                            "font-bold text-sm",
+                            val >= 80
+                              ? "text-emerald-700 dark:text-emerald-400"
+                              : val < 60
+                                ? "text-rose-600 dark:text-rose-400"
+                                : "text-foreground",
+                          )}
+                        >
+                          {val}
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground/60 italic text-xs">Belum diinput</span>
+                      )}
+                    </td>
+                    <td className="px-3.5 py-2.5 text-center text-xs">
+                      {!hasVal ? (
+                        <span className="text-muted-foreground text-[11px]">—</span>
+                      ) : val >= 85 ? (
+                        <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10.5px] font-bold text-emerald-800 dark:text-emerald-300">
+                          Sangat Kuat
+                        </span>
+                      ) : val >= 70 ? (
+                        <span className="rounded-full bg-blue-500/15 px-2 py-0.5 text-[10.5px] font-semibold text-blue-800 dark:text-blue-300">
+                          Kompeten
+                        </span>
+                      ) : (
+                        <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10.5px] font-semibold text-amber-800 dark:text-amber-300">
+                          Perlu Peningkatan
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Panel>
+    </>
+  );
+}

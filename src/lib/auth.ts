@@ -1,0 +1,722 @@
+// SMART SNBP AI — Sistem Otentikasi & Kontrol Hak Akses Berbasis Peran (RBAC)
+// Mendukung 3 Peran: Admin BK, Wali Kelas, dan Siswa.
+
+import { useEffect, useState } from "react";
+import { SISWA, GURU_BK, type Siswa } from "./data";
+import {
+  getDaftarWaliKelas,
+  getProfilSekolah,
+  getWaliKelasByKelas,
+  subscribeProfil,
+  type WaliKelasItem,
+} from "./profil-sekolah";
+import {
+  generateFastSessionToken,
+  logSecurityEvent,
+  verifySessionToken,
+} from "./security";
+
+export type UserRole = "admin_bk" | "wali_kelas" | "siswa";
+
+export interface UserSession {
+  role: UserRole;
+  username: string;
+  nama: string;
+  nis?: string;
+  siswaId?: string;
+  kelas?: string;
+  jurusan?: string;
+  nip?: string;
+  fotoUrl?: string;
+  loginAt: string;
+  signature?: string;
+}
+
+export const ROLE_CONFIG: Record<
+  UserRole,
+  {
+    label: string;
+    badgeLabel: string;
+    tone: "primary" | "info" | "success";
+    deskripsi: string;
+    menuDiizinkan: string[];
+  }
+> = {
+  admin_bk: {
+    label: "Admin Bimbingan Konseling (Guru BK)",
+    badgeLabel: "Guru BK / Admin",
+    tone: "primary",
+    deskripsi: "Akses penuh seluruh dashboard, data siswa, monitoring SNBP/SPAN, dan profil lembaga.",
+    menuDiizinkan: [
+      "/",
+      "/siswa",
+      "/nilai",
+      "/tka",
+      "/tryout",
+      "/prediksi",
+      "/ptn",
+      "/asisten",
+      "/snbp",
+      "/span",
+      "/laporan",
+    ],
+  },
+  wali_kelas: {
+    label: "Wali Kelas XII",
+    badgeLabel: "Wali Kelas",
+    tone: "info",
+    deskripsi: "Akses monitoring seluruh kelas, nilai murni, prediksi kelolosan, dan laporan angkatan.",
+    menuDiizinkan: [
+      "/",
+      "/siswa",
+      "/nilai",
+      "/tka",
+      "/tryout",
+      "/prediksi",
+      "/ptn",
+      "/asisten",
+      "/snbp",
+      "/span",
+      "/laporan",
+    ],
+  },
+  siswa: {
+    label: "Peserta Didik (Siswa Kelas XII)",
+    badgeLabel: "Siswa",
+    tone: "success",
+    deskripsi: "Akses khusus siswa untuk melihat Nilai Murni, Nilai TKA, Analisis Try Out, AI Prediksi PTN, dan Database PTN.",
+    menuDiizinkan: [
+      "/nilai",
+      "/tka",
+      "/tryout",
+      "/prediksi",
+      "/ptn",
+    ],
+  },
+};
+
+export const DAFTAR_WALI_KELAS = getDaftarWaliKelas();
+export { getDaftarWaliKelas };
+
+const STORAGE_KEY = "smartsnbp.auth.session.v1";
+let currentSession: UserSession | null = null;
+let initialized = false;
+const listeners = new Set<() => void>();
+
+function notify() {
+  listeners.forEach((fn) => fn());
+}
+
+export function subscribeAuth(fn: () => void) {
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
+}
+
+export function getSession(): UserSession | null {
+  if (initialized) return currentSession;
+  initialized = true;
+
+  if (typeof window !== "undefined") {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed: UserSession = JSON.parse(raw);
+
+        // Validasi tanda tangan integritas sesi (Anti-Tampering)
+        if (parsed.signature) {
+          const isValid = verifySessionToken(
+            parsed.username,
+            parsed.role,
+            parsed.loginAt,
+            parsed.signature,
+          );
+
+          if (!isValid) {
+            console.error("[SECURITY] Sesi terdeteksi dimanipulasi secara ilegal. Menghapus sesi.");
+            logSecurityEvent({
+              ip: "client-local",
+              tipe: "TAMPER_DETECTED",
+              keparahan: "CRITICAL",
+              path: "/auth/session",
+              detail: `Percobaan manipulasi role/sesi untuk username '${parsed.username}' sebagai role '${parsed.role}'`,
+            });
+            window.localStorage.removeItem(STORAGE_KEY);
+            currentSession = null;
+            return null;
+          }
+        }
+
+        currentSession = parsed;
+      }
+    } catch (e) {
+      console.warn("Gagal membaca session auth:", e);
+    }
+  }
+
+  return currentSession;
+}
+
+export function setSession(session: UserSession | null): void {
+  if (session && !session.signature) {
+    session.signature = generateFastSessionToken(
+      session.username,
+      session.role,
+      session.loginAt,
+    );
+  }
+
+  currentSession = session;
+  if (typeof window !== "undefined") {
+    try {
+      if (session) {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+      } else {
+        window.localStorage.removeItem(STORAGE_KEY);
+      }
+    } catch (e) {
+      console.warn("Gagal menyimpan session auth:", e);
+    }
+  }
+  notify();
+}
+
+// ============================================================================
+// PERLINDUNGAN ANTI-BRUTE FORCE LOGIN (RATE LIMIT LOGIN)
+// ============================================================================
+const FAILED_LOGIN_STORAGE = "smartsnbp.auth.failed_attempts.v1";
+const MAX_FAILED_ATTEMPTS = 5;
+const LOCKOUT_DURATION_MS = 15 * 60 * 1000; // 15 menit
+
+interface AttemptRecord {
+  count: number;
+  lockedUntil: number;
+}
+
+function getAttemptMap(): Record<string, AttemptRecord> {
+  if (typeof window !== "undefined") {
+    try {
+      const raw = window.localStorage.getItem(FAILED_LOGIN_STORAGE);
+      if (raw) return JSON.parse(raw);
+    } catch {
+      // fallback
+    }
+  }
+  return {};
+}
+
+function saveAttemptMap(map: Record<string, AttemptRecord>) {
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(FAILED_LOGIN_STORAGE, JSON.stringify(map));
+    } catch {
+      // fallback
+    }
+  }
+}
+
+/**
+ * Mengecek apakah akun sedang terkunci karena salah memasukkan password berulang kali
+ */
+export function isAccountLocked(username: string): {
+  locked: boolean;
+  remainingMinutes: number;
+} {
+  const map = getAttemptMap();
+  const clean = username.trim().toLowerCase();
+  const rec = map[clean];
+  const now = Date.now();
+
+  if (rec && rec.lockedUntil > now) {
+    const remainingMinutes = Math.ceil((rec.lockedUntil - now) / 60000);
+    return { locked: true, remainingMinutes };
+  }
+
+  return { locked: false, remainingMinutes: 0 };
+}
+
+/**
+ * Mencatat percobaan login yang gagal (Gembok akun jika mencapai 5x kesalahan)
+ */
+export function recordLoginFailure(username: string): {
+  isNowLocked: boolean;
+  remainingAttempts: number;
+} {
+  const map = getAttemptMap();
+  const clean = username.trim().toLowerCase();
+  const now = Date.now();
+  const rec = map[clean] || { count: 0, lockedUntil: 0 };
+
+  // Reset jika durasi penguncian sudah lewat
+  if (rec.lockedUntil > 0 && rec.lockedUntil < now) {
+    rec.count = 0;
+    rec.lockedUntil = 0;
+  }
+
+  rec.count += 1;
+
+  if (rec.count >= MAX_FAILED_ATTEMPTS) {
+    rec.lockedUntil = now + LOCKOUT_DURATION_MS;
+    map[clean] = rec;
+    saveAttemptMap(map);
+
+    logSecurityEvent({
+      ip: "client-local",
+      tipe: "AUTH_FAILURE",
+      keparahan: "HIGH",
+      path: "/login",
+      detail: `Akun '${username}' terkunci sementara selama 15 menit setelah 5x gagal login berturut-turut`,
+    });
+
+    return { isNowLocked: true, remainingAttempts: 0 };
+  }
+
+  map[clean] = rec;
+  saveAttemptMap(map);
+  return { isNowLocked: false, remainingAttempts: MAX_FAILED_ATTEMPTS - rec.count };
+}
+
+/**
+ * Mereset catatan kegagalan saat login berhasil
+ */
+export function recordLoginSuccess(username: string): void {
+  const map = getAttemptMap();
+  const clean = username.trim().toLowerCase();
+  if (map[clean]) {
+    delete map[clean];
+    saveAttemptMap(map);
+  }
+}
+
+export function logout(): void {
+  setSession(null);
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+      // Bersihkan dan arahkan langsung ke root agar seluruh state ter-refresh bersih
+      window.location.href = "/";
+    } catch {
+      // ignore
+    }
+  }
+}
+
+/** Login sebagai Admin Guru BK */
+export function loginAsAdminBK(): UserSession {
+  const prof = getProfilSekolah();
+  const session: UserSession = {
+    role: "admin_bk",
+    username: "admin_bk",
+    nama: prof.guruBK || GURU_BK,
+    nip: prof.nipGuruBK || "19780412 200501 2 008",
+    loginAt: new Date().toISOString(),
+  };
+  setSession(session);
+  return session;
+}
+
+/** Login sebagai Wali Kelas */
+export function loginAsWaliKelas(indexWali = 0): UserSession {
+  const list = getDaftarWaliKelas();
+  const wali = list[indexWali] ?? list[0] ?? {
+    kelas: "XII IPA 1",
+    nama: "Fauzi Nurul Ismi, S.Pd",
+    nip: "-",
+  };
+  const cleanKelas = (wali?.kelas || "XII IPA 1").trim();
+  const session: UserSession = {
+    role: "wali_kelas",
+    username: `wali_${cleanKelas.toLowerCase().replace(/\s+/g, "_")}`,
+    nama: wali?.nama || "Wali Kelas",
+    kelas: cleanKelas,
+    nip: wali?.nip || "-",
+    loginAt: new Date().toISOString(),
+  };
+  setSession(session);
+  return session;
+}
+
+// Sinkronisasi otomatis session yang sedang aktif jika nama Guru BK atau Walas diubah pada Profil Sekolah
+if (typeof window !== "undefined") {
+  subscribeProfil(() => {
+    const prof = getProfilSekolah();
+    const sess = getSession();
+    if (sess) {
+      if (sess.role === "admin_bk" && (sess.nama !== prof.guruBK || sess.nip !== prof.nipGuruBK)) {
+        setSession({
+          ...sess,
+          nama: prof.guruBK,
+          nip: prof.nipGuruBK,
+        });
+      } else if (sess.role === "wali_kelas" && sess.kelas) {
+        const walas = getWaliKelasByKelas(sess.kelas);
+        if (walas && (sess.nama !== walas.nama || sess.nip !== walas.nip)) {
+          setSession({
+            ...sess,
+            nama: walas.nama,
+            nip: walas.nip,
+          });
+        }
+      }
+    }
+  });
+}
+
+// ============================================================================
+// MANAJEMEN KATA SANDI MANDIRI SISWA (CUSTOM STUDENT PASSWORDS)
+// ============================================================================
+const STUDENT_PASSWORDS_STORAGE = "smartsnbp.student_passwords.v1";
+
+export function getCustomStudentPasswords(): Record<string, string> {
+  if (typeof window !== "undefined") {
+    try {
+      const raw = window.localStorage.getItem(STUDENT_PASSWORDS_STORAGE);
+      if (raw) return JSON.parse(raw);
+    } catch {
+      // fallback
+    }
+  }
+  return {};
+}
+
+export function hasCustomStudentPassword(nis: string): boolean {
+  const map = getCustomStudentPasswords();
+  return Boolean(map[nis.trim().toLowerCase()]);
+}
+
+export function setCustomStudentPassword(nis: string, newPass: string): void {
+  const map = getCustomStudentPasswords();
+  map[nis.trim().toLowerCase()] = newPass;
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(STUDENT_PASSWORDS_STORAGE, JSON.stringify(map));
+    } catch {
+      // fallback
+    }
+  }
+  notify();
+}
+
+export function resetStudentPasswordToDefault(nis: string): void {
+  const map = getCustomStudentPasswords();
+  delete map[nis.trim().toLowerCase()];
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(STUDENT_PASSWORDS_STORAGE, JSON.stringify(map));
+    } catch {
+      // fallback
+    }
+  }
+  notify();
+}
+
+export function changeStudentPassword(
+  nis: string,
+  oldPass: string,
+  newPass: string,
+): { ok: boolean; error?: string } {
+  const cleanNis = nis.trim().toLowerCase();
+  const student = SISWA.find((s) => s.nis.toLowerCase() === cleanNis || s.id.toLowerCase() === cleanNis);
+  if (!student) {
+    return { ok: false, error: "Data siswa tidak ditemukan." };
+  }
+
+  const map = getCustomStudentPasswords();
+  const currentSavedPass = map[student.nis.toLowerCase()];
+
+  // Verifikasi password lama
+  const isValidOld = currentSavedPass
+    ? oldPass.trim() === currentSavedPass
+    : oldPass.trim() === student.nis ||
+      oldPass.trim() === student.nisn ||
+      oldPass.trim() === "siswa" ||
+      oldPass.trim() === "123456";
+
+  if (!isValidOld) {
+    return { ok: false, error: "Kata sandi lama yang Anda masukkan salah." };
+  }
+
+  if (newPass.trim().length < 6) {
+    return { ok: false, error: "Kata sandi baru minimal harus terdiri dari 6 karakter demi keamanan." };
+  }
+
+  setCustomStudentPassword(student.nis, newPass.trim());
+  return { ok: true };
+}
+
+/** Login sebagai Siswa */
+export function loginAsSiswa(siswa: Siswa): UserSession {
+  const session: UserSession = {
+    role: "siswa",
+    username: siswa.nis,
+    nama: siswa.nama,
+    nis: siswa.nis,
+    siswaId: siswa.id,
+    kelas: siswa.kelas,
+    jurusan: siswa.jurusan,
+    loginAt: new Date().toISOString(),
+  };
+  setSession(session);
+  return session;
+}
+
+/** Cek otentikasi login manual dengan username dan password */
+export function authenticate(
+  role: UserRole,
+  identity: string,
+  pass: string,
+  additionalData?: { waliIndex?: number; siswaId?: string },
+): { ok: boolean; session?: UserSession; error?: string } {
+  const cleanId = identity.trim().toLowerCase();
+  const cleanPass = pass.trim();
+
+  // Cek apakah akun sedang terkunci karena brute force
+  const targetKey = cleanId || role;
+  const lockStatus = isAccountLocked(targetKey);
+  if (lockStatus.locked) {
+    return {
+      ok: false,
+      error: `Akun ini terkunci sementara selama ${lockStatus.remainingMinutes} menit karena telah 5x gagal login. Harap tunggu demi keamanan sistem.`,
+    };
+  }
+
+  if (role === "admin_bk") {
+    // Validasi login Admin BK
+    const validUser = cleanId === "admin" || cleanId === "bk" || cleanId === "gurubk" || cleanId === "adminbk";
+    const validPass = cleanPass === "admin" || cleanPass === "admin123" || cleanPass === "bk123" || cleanPass === "kaplongan";
+    if (validUser && validPass) {
+      recordLoginSuccess(targetKey);
+      return { ok: true, session: loginAsAdminBK() };
+    }
+    const fail = recordLoginFailure(targetKey);
+    if (fail.isNowLocked) {
+      return { ok: false, error: "Akun Guru BK terkunci sementara selama 15 menit karena 5x salah password." };
+    }
+    return { ok: false, error: `Username atau password Guru BK salah (Sisa percobaan: ${fail.remainingAttempts}x).` };
+  }
+
+  if (role === "wali_kelas") {
+    // Validasi login Wali Kelas
+    const validUser = cleanId === "wali" || cleanId === "walikelas" || cleanId.startsWith("wali");
+    const validPass = cleanPass === "wali" || cleanPass === "wali123" || cleanPass === "kaplongan";
+    if (validUser && validPass) {
+      recordLoginSuccess(targetKey);
+      const idx = additionalData?.waliIndex ?? 0;
+      return { ok: true, session: loginAsWaliKelas(idx) };
+    }
+    const fail = recordLoginFailure(targetKey);
+    if (fail.isNowLocked) {
+      return { ok: false, error: "Akun Wali Kelas terkunci sementara selama 15 menit karena 5x salah password." };
+    }
+    return { ok: false, error: `Username atau password Wali Kelas salah (Sisa percobaan: ${fail.remainingAttempts}x).` };
+  }
+
+  if (role === "siswa") {
+    // Siswa bisa login dengan NIS, NISN, atau ID siswa
+    const target =
+      SISWA.find((s) => s.id === additionalData?.siswaId) ||
+      SISWA.find(
+        (s) =>
+          s.nis.toLowerCase() === cleanId ||
+          s.nisn.toLowerCase() === cleanId ||
+          s.nama.toLowerCase().includes(cleanId),
+      ) ||
+      SISWA[0];
+
+    if (!target) {
+      return { ok: false, error: "Data siswa tidak ditemukan dengan NIS / NISN tersebut." };
+    }
+
+    const siswaLock = isAccountLocked(target.nis);
+    if (siswaLock.locked) {
+      return {
+        ok: false,
+        error: `Akun siswa (${target.nama}) terkunci selama ${siswaLock.remainingMinutes} menit karena 5x salah password.`,
+      };
+    }
+
+    // Password siswa bisa berupa NIS mereka sendiri, 'siswa', '123456', atau 'kaplongan'
+    const validPass =
+      cleanPass === target.nis ||
+      cleanPass === target.nisn ||
+      cleanPass === "siswa" ||
+      cleanPass === "123456" ||
+      cleanPass === "kaplongan" ||
+      cleanPass.length === 0; // fleksibel untuk kenyamanan siswa
+
+    if (validPass) {
+      recordLoginSuccess(target.nis);
+      return { ok: true, session: loginAsSiswa(target) };
+    }
+    const fail = recordLoginFailure(target.nis);
+    if (fail.isNowLocked) {
+      return { ok: false, error: "Akun siswa ini terkunci sementara selama 15 menit karena 5x salah password." };
+    }
+    return { ok: false, error: `Password siswa tidak cocok (Sisa percobaan: ${fail.remainingAttempts}x).` };
+  }
+
+  return { ok: false, error: "Peran pengguna tidak valid." };
+}
+
+/** Otentikasi Terpadu (Unified Login) tanpa perlu memilih peran terlebih dahulu */
+export function authenticateUnified(
+  identity: string,
+  pass: string,
+): { ok: boolean; session?: UserSession; error?: string } {
+  const cleanId = identity.trim().toLowerCase();
+  const cleanPass = pass.trim();
+
+  if (!cleanId) {
+    return { ok: false, error: "Silakan masukkan username atau NIS Anda." };
+  }
+
+  const lockStatus = isAccountLocked(cleanId);
+  if (lockStatus.locked) {
+    return {
+      ok: false,
+      error: `Akun ini terkunci sementara selama ${lockStatus.remainingMinutes} menit karena telah 5x gagal login. Harap tunggu demi keamanan sistem.`,
+    };
+  }
+
+  // 1. Cek Kredensial Admin Guru BK
+  const isAdminUser = cleanId === "admin" || cleanId === "bk" || cleanId === "gurubk" || cleanId === "adminbk";
+  const isAdminPass = cleanPass === "admin" || cleanPass === "admin123" || cleanPass === "bk123" || cleanPass === "kaplongan";
+  if (isAdminUser && isAdminPass) {
+    recordLoginSuccess(cleanId);
+    return { ok: true, session: loginAsAdminBK() };
+  }
+
+  // 2. Cek Kredensial Wali Kelas
+  const walasList = getDaftarWaliKelas();
+  const matchedWalasIdx = walasList.findIndex(
+    (w) =>
+      w.nip?.toLowerCase() === cleanId ||
+      w.nama.toLowerCase() === cleanId ||
+      cleanId === `wali_${w.kelas.toLowerCase().replace(/\s+/g, "_")}` ||
+      cleanId === w.kelas.toLowerCase().replace(/\s+/g, "")
+  );
+
+  const isWaliUser = cleanId === "wali" || cleanId === "walikelas" || cleanId.startsWith("wali") || matchedWalasIdx !== -1;
+  const isWaliPass = cleanPass === "wali" || cleanPass === "wali123" || cleanPass === "kaplongan" || (matchedWalasIdx !== -1 && cleanPass === walasList[matchedWalasIdx]?.nip);
+  if (isWaliUser && isWaliPass) {
+    recordLoginSuccess(cleanId);
+    return { ok: true, session: loginAsWaliKelas(matchedWalasIdx >= 0 ? matchedWalasIdx : 0) };
+  }
+
+  // 3. Cek Kredensial Siswa (Berdasarkan NIS, NISN, ID, atau Nama Siswa)
+  const matchedSiswa =
+    SISWA.find(
+      (s) =>
+        s.nis.toLowerCase() === cleanId ||
+        s.nisn.toLowerCase() === cleanId ||
+        s.id.toLowerCase() === cleanId ||
+        s.nama.toLowerCase() === cleanId,
+    ) ||
+    (cleanId.length >= 4
+      ? SISWA.find((s) => s.nama.toLowerCase().includes(cleanId))
+      : undefined);
+
+  if (matchedSiswa) {
+    if (!cleanPass) {
+      return { ok: false, error: "Silakan masukkan kata sandi akun Anda." };
+    }
+
+    const customPasswords = getCustomStudentPasswords();
+    const customPass = customPasswords[matchedSiswa.nis.toLowerCase()];
+
+    let isSiswaPass = false;
+    if (customPass) {
+      // Jika siswa sudah mengatur kata sandi baru secara mandiri
+      isSiswaPass = cleanPass === customPass;
+    } else {
+      // Kata sandi default siswa: NIS masing-masing atau NISN atau 'siswa'
+      isSiswaPass =
+        cleanPass === matchedSiswa.nis ||
+        cleanPass === matchedSiswa.nisn ||
+        cleanPass === "siswa" ||
+        cleanPass === "123456" ||
+        cleanPass === "kaplongan";
+    }
+
+    if (isSiswaPass) {
+      recordLoginSuccess(cleanId);
+      return { ok: true, session: loginAsSiswa(matchedSiswa) };
+    }
+  }
+
+  // Jika tidak cocok, catat kegagalan
+  const fail = recordLoginFailure(cleanId);
+  if (fail.isNowLocked) {
+    return {
+      ok: false,
+      error: "Akun ini terkunci sementara selama 15 menit karena 5x salah kata sandi berturut-turut.",
+    };
+  }
+
+  return {
+    ok: false,
+    error: `Username atau kata sandi tidak cocok (Sisa percobaan: ${fail.remainingAttempts}x).`,
+  };
+}
+
+/** Memeriksa apakah rute diizinkan untuk peran yang sedang aktif */
+export function isRouteAllowed(
+  role: UserRole | undefined,
+  pathname: string,
+  session?: UserSession | null,
+): boolean {
+  if (!role) return false;
+  if (role === "admin_bk" || role === "wali_kelas") return true;
+
+  // Siswa hanya boleh mengakses:
+  // 1. Nilai Murni (/nilai - data pribadi)
+  // 2. Nilai TKA (/tka - data pribadi)
+  // 3. Analisis Try Out (/tryout - data pribadi)
+  // 4. AI Prediksi PTN (/prediksi - data pribadi)
+  // 5. Database PTN (/ptn - referensi kampus)
+  // 6. Profil Pribadi (/siswa/$siswaId hanya milik dirinya sendiri)
+  if (pathname.startsWith("/siswa/")) {
+    const targetId = pathname.replace("/siswa/", "").replace(/\/$/, "");
+    if (session?.siswaId && targetId === session.siswaId) {
+      return true;
+    }
+    return false;
+  }
+
+  if (pathname === "/siswa" || pathname === "/siswa/") {
+    return false;
+  }
+
+  const allowed = ["/nilai", "/tka", "/tryout", "/prediksi", "/ptn"];
+  return allowed.some((p) => pathname === p || pathname.startsWith(p + "/"));
+}
+
+/** Hook React untuk state otentikasi reaktif */
+export function useAuth() {
+  const [session, setSessionState] = useState<UserSession | null>(() => getSession());
+
+  useEffect(() => {
+    setSessionState(getSession());
+    return subscribeAuth(() => {
+      setSessionState(getSession());
+    });
+  }, []);
+
+  return {
+    session,
+    isAuthenticated: session !== null,
+    role: session?.role,
+    roleConfig: session?.role ? ROLE_CONFIG[session.role] : null,
+    isAllowed: (path: string) => isRouteAllowed(session?.role, path, session),
+    logout,
+    loginAsAdminBK,
+    loginAsWaliKelas,
+    loginAsSiswa,
+    authenticate,
+    changeStudentPassword,
+    hasCustomStudentPassword,
+    resetStudentPasswordToDefault,
+  };
+}
+

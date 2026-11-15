@@ -1,0 +1,261 @@
+// Import nilai rapor (Excel/CSV) ke SMART SNBP AI.
+// Nilai hasil upload disimpan di localStorage lalu di-overlay ke dataset siswa.
+import * as XLSX from "xlsx";
+import { SEMESTERS, SISWA, mapelOf, subscribeSiswa } from "./data";
+import { resetRekapCache } from "./analysis";
+import { downloadFile, toCSV } from "./export";
+
+const KEY = "smartsnbp.nilai-rapor.v1";
+
+/** override[siswaId][semester][mapel] = nilai */
+export type NilaiOverride = Record<string, Record<string, Record<string, number>>>;
+
+let override: NilaiOverride = {};
+let version = 0;
+const listeners = new Set<() => void>();
+
+export function subscribeNilai(fn: () => void) {
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
+}
+export function getNilaiVersion() {
+  return version;
+}
+
+function notify() {
+  version += 1;
+  resetRekapCache();
+  listeners.forEach((fn) => fn());
+}
+
+function applyOverride() {
+  for (const s of SISWA) {
+    const per = override[s.id];
+    if (!per) continue;
+    for (const sem of SEMESTERS) {
+      const row = per[String(sem)];
+      if (!row) continue;
+      s.nilai[sem] = { ...s.nilai[sem], ...row };
+    }
+  }
+}
+
+subscribeSiswa(() => {
+  applyOverride();
+});
+
+let loaded = false;
+export function loadNilaiRapor() {
+  if (loaded || typeof window === "undefined") return;
+  loaded = true;
+  try {
+    const raw = window.localStorage.getItem(KEY);
+    if (raw) {
+      override = JSON.parse(raw) as NilaiOverride;
+      applyOverride();
+      notify();
+    }
+  } catch {
+    override = {};
+  }
+}
+
+function persist() {
+  if (typeof window === "undefined") return;
+  window.localStorage.setItem(KEY, JSON.stringify(override));
+  import("./cloud-sync").then((m) => m.pushCloudSync("nilai_override", override)).catch(() => {});
+}
+
+export function hasNilaiRapor() {
+  return Object.keys(override).length > 0;
+}
+export function jumlahSiswaTerimport() {
+  return Object.keys(override).length;
+}
+
+/** Input/edit nilai manual satu sel. Kirim null untuk mengosongkan. */
+export function setNilaiManual(
+  siswaId: string,
+  semester: number,
+  mapel: string,
+  nilai: number | null,
+) {
+  const siswa = SISWA.find((s) => s.id === siswaId);
+  if (!siswa) return;
+  override[siswaId] ??= {};
+  override[siswaId][String(semester)] ??= {};
+  if (nilai === null || !Number.isFinite(nilai)) {
+    delete override[siswaId][String(semester)][mapel];
+    delete siswa.nilai[semester]?.[mapel];
+  } else {
+    const v = Math.min(100, Math.max(0, Math.round(nilai * 10) / 10));
+    override[siswaId][String(semester)][mapel] = v;
+    siswa.nilai[semester] = { ...siswa.nilai[semester], [mapel]: v };
+  }
+  persist();
+  notify();
+}
+
+export function resetNilaiRapor() {
+  override = {};
+  persist();
+  if (typeof window !== "undefined") window.location.reload();
+}
+
+// ---------- Parsing ----------
+export interface HasilImport {
+  siswaTerupdate: number;
+  nilaiTerupdate: number;
+  barisTidakDikenal: string[];
+  peringatan: string[];
+}
+
+const norm = (v: unknown) =>
+  String(v ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
+const key = (v: unknown) => norm(v).toLowerCase().replace(/[^a-z0-9]/g, "");
+
+const ALIAS: Record<string, string> = {
+  bindo: "Bahasa Indonesia",
+  bahasaindo: "Bahasa Indonesia",
+  binggris: "Bahasa Inggris",
+  bahasainggris: "Bahasa Inggris",
+  bahasaarab: "Bahasa Arab",
+  matematika: "Matematika",
+  mtk: "Matematika",
+  pai: "PAI",
+  pendidikanagamaislam: "PAI",
+  ppkn: "PPKn",
+  pkn: "PPKn",
+  pjok: "PJOK",
+  penjas: "PJOK",
+  senibudaya: "Seni Budaya",
+  informatika: "Informatika",
+  tik: "Informatika",
+  muatanlokal: "Muatan Lokal",
+  mulok: "Muatan Lokal",
+  sejarah: "Sejarah",
+};
+
+const SEMUA_MAPEL = [...new Set([...mapelOf("IPA"), ...mapelOf("IPS")])];
+
+function cocokkanMapel(header: string): string | null {
+  const k = key(header);
+  if (!k) return null;
+  const langsung = SEMUA_MAPEL.find((m) => key(m) === k);
+  if (langsung) return langsung;
+  if (ALIAS[k]) return ALIAS[k];
+  return SEMUA_MAPEL.find((m) => key(m).startsWith(k) && k.length >= 4) ?? null;
+}
+
+function cariSiswa(row: Record<string, unknown>, kolom: Record<string, string>) {
+  const nisn = norm(row[kolom.nisn]);
+  const nis = norm(row[kolom.nis]);
+  const nama = key(row[kolom.nama]);
+  return (
+    (nisn && SISWA.find((s) => s.nisn === nisn)) ||
+    (nis && SISWA.find((s) => s.nis === nis)) ||
+    (nama && SISWA.find((s) => key(s.nama) === nama)) ||
+    null
+  );
+}
+
+export async function importNilaiFile(file: File, semesterDefault: number): Promise<HasilImport> {
+  const buf = await file.arrayBuffer();
+  const wb = XLSX.read(buf, { type: "array" });
+  const hasil: HasilImport = {
+    siswaTerupdate: 0,
+    nilaiTerupdate: 0,
+    barisTidakDikenal: [],
+    peringatan: [],
+  };
+  const tersentuh = new Set<string>();
+
+  for (const sheetName of wb.SheetNames) {
+    const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[sheetName], {
+      defval: "",
+    });
+    if (!rows.length) continue;
+
+    const headers = Object.keys(rows[0]);
+    const kolom: Record<string, string> = {};
+    const mapelKolom: { header: string; mapel: string }[] = [];
+    for (const h of headers) {
+      const k = key(h);
+      if (k === "nisn") kolom.nisn = h;
+      else if (k === "nis") kolom.nis = h;
+      else if (k === "nama" || k === "namasiswa" || k === "namalengkap") kolom.nama = h;
+      else if (k === "semester" || k === "smt") kolom.semester = h;
+      else {
+        const m = cocokkanMapel(h);
+        if (m) mapelKolom.push({ header: h, mapel: m });
+      }
+    }
+
+    if (!kolom.nisn && !kolom.nis && !kolom.nama) {
+      hasil.peringatan.push(`Sheet "${sheetName}" dilewati: kolom NISN/NIS/Nama tidak ditemukan.`);
+      continue;
+    }
+    if (!mapelKolom.length) {
+      hasil.peringatan.push(`Sheet "${sheetName}" dilewati: tidak ada kolom mata pelajaran dikenali.`);
+      continue;
+    }
+
+    for (const row of rows) {
+      const siswa = cariSiswa(row, kolom);
+      if (!siswa) {
+        const label = norm(row[kolom.nama]) || norm(row[kolom.nisn]) || norm(row[kolom.nis]);
+        if (label) hasil.barisTidakDikenal.push(label);
+        continue;
+      }
+      const semRaw = kolom.semester ? Number(norm(row[kolom.semester])) : semesterDefault;
+      const sem = SEMESTERS.includes(semRaw as (typeof SEMESTERS)[number])
+        ? semRaw
+        : semesterDefault;
+      const mapelValid = mapelOf(siswa.jurusan);
+
+      for (const { header, mapel } of mapelKolom) {
+        if (!mapelValid.includes(mapel)) continue;
+        const raw = norm(row[header]).replace(",", ".");
+        if (!raw) continue;
+        const nilai = Number(raw);
+        if (!Number.isFinite(nilai) || nilai < 0 || nilai > 100) continue;
+        override[siswa.id] ??= {};
+        override[siswa.id][String(sem)] ??= {};
+        override[siswa.id][String(sem)][mapel] = Math.round(nilai * 10) / 10;
+        hasil.nilaiTerupdate += 1;
+        tersentuh.add(siswa.id);
+      }
+    }
+  }
+
+  hasil.siswaTerupdate = tersentuh.size;
+  if (hasil.nilaiTerupdate) {
+    persist();
+    applyOverride();
+    notify();
+  }
+  hasil.barisTidakDikenal = [...new Set(hasil.barisTidakDikenal)].slice(0, 20);
+  return hasil;
+}
+
+/** Template CSV berisi daftar siswa + kolom mapel siap diisi dari rapor. */
+export function unduhTemplateNilai(jurusan: "IPA" | "IPS", semester: number) {
+  const mapels = mapelOf(jurusan);
+  const rows = SISWA.filter((s) => s.jurusan === jurusan).map((s) => ({
+    NISN: s.nisn,
+    NIS: s.nis,
+    Nama: s.nama,
+    Kelas: s.kelas,
+    Semester: semester,
+    ...Object.fromEntries(mapels.map((m) => [m, ""])),
+  }));
+  downloadFile(
+    `template-nilai-rapor-${jurusan}-semester-${semester}.csv`,
+    toCSV(rows as Record<string, string | number>[]),
+    "text/csv;charset=utf-8",
+  );
+}

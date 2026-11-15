@@ -1,0 +1,9 @@
+name = "smart-snbp-kaplongan"
+compatibility_date = "2024-09-23"
+compatibility_flags = ["nodejs_compat"]
+pages_build_output_dir = ".output/public"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "smart-snbp-db"
+database_id = "c80feb50-a069-49b7-93d9-2091f302cc75"

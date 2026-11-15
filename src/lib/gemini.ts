@@ -1,0 +1,473 @@
+// Layanan Integrasi Realtime Google Gemini AI untuk SMART SNBP AI
+// Menyesuaikan regulasi SNPMB (SNBP & SNBT) tahun ini:
+// - Permendikbudristek No. 48 Tahun 2022 (Komponen 1 min 50% + Komponen 2 max 50%)
+// - Aturan 2 Pilihan: Salah satu wajib di Provinsi asal (Jawa Barat) jika memilih 2 PTN
+// - Sanksi Lolos SNBP: Terkunci tidak bisa ikut UTBK-SNBT & Mandiri
+// - Aturan SNBT 4 Pilihan (Akademik & Vokasi)
+
+import { getRekap, type RekapSiswa, type HasilPrediksi } from "./analysis";
+import type { JurusanPTN, PTN } from "./data";
+
+const STORAGE_KEY_GEMINI = "smartsnbp_gemini_api_key";
+
+export function getGeminiApiKey(): string {
+  if (typeof window !== "undefined") {
+    const saved = window.localStorage.getItem(STORAGE_KEY_GEMINI);
+    if (saved) return saved.trim();
+  }
+  // Fallback ke env vite jika ada
+  return (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_GEMINI_API_KEY || "";
+}
+
+export function saveGeminiApiKey(key: string): void {
+  if (typeof window !== "undefined") {
+    window.localStorage.setItem(STORAGE_KEY_GEMINI, key.trim());
+  }
+}
+
+export function removeGeminiApiKey(): void {
+  if (typeof window !== "undefined") {
+    window.localStorage.removeItem(STORAGE_KEY_GEMINI);
+  }
+}
+
+export interface AnalisisGeminiResult {
+  ringkasanStrategis: string;
+  evaluasiKomponen1: string;
+  evaluasiKomponen2: string;
+  rekomendasiRegulasi: string;
+  saranSNBT: string;
+  tipsKonselingBK: string;
+  waktuAnalisis: string;
+  model: string;
+}
+
+export interface AnalisisTryOutResult {
+  ringkasanKesiapan: string;
+  diagnostikSubtes: string;
+  rekomendasiBelajar: string;
+  strategiPilihan2: string;
+  tipsKonselingBK: string;
+  waktuAnalisis: string;
+  model: string;
+}
+
+// Cache untuk model yang terkonfirmasi aktif dari API key pengguna
+let cachedActiveModel: string | null = null;
+
+async function getAvailableGeminiModels(apiKey: string): Promise<string[]> {
+  const fallbackList = [
+    "gemini-2.0-flash",
+    "gemini-1.5-flash-latest",
+    "gemini-1.5-flash",
+    "gemini-2.5-flash",
+    "gemini-1.5-flash-8b",
+    "gemini-1.5-pro-latest",
+    "gemini-1.5-pro",
+    "gemini-pro",
+  ];
+
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`);
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data?.models)) {
+        const supported = data.models
+          .filter((m: { name?: string; supportedGenerationMethods?: string[] }) =>
+            m.supportedGenerationMethods?.includes("generateContent")
+          )
+          .map((m: { name: string }) => m.name.replace(/^models\//, ""));
+
+        if (supported.length > 0) {
+          // Urutkan model: flash terdepan (cepat & hemat kuota)
+          return supported.sort((a: string, b: string) => {
+            const score = (name: string) => {
+              if (name.includes("2.0-flash")) return 10;
+              if (name.includes("1.5-flash-latest")) return 9;
+              if (name.includes("1.5-flash")) return 8;
+              if (name.includes("flash")) return 7;
+              if (name.includes("pro")) return 5;
+              return 1;
+            };
+            return score(b) - score(a);
+          });
+        }
+      }
+    }
+  } catch {
+    // fallback ke daftar default jika list models gagal
+  }
+  return fallbackList;
+}
+
+function cleanJsonText(raw: string): string {
+  const trimmed = raw.trim();
+  const match = trimmed.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+  if (match) return match[1].trim();
+  return trimmed;
+}
+
+export async function mintaAnalisisGemini({
+  rekap,
+  prodi,
+  ptn,
+  hasil,
+  pilihanKe = "1",
+  apiKey,
+}: {
+  rekap: RekapSiswa;
+  prodi: JurusanPTN;
+  ptn: PTN;
+  hasil: HasilPrediksi;
+  pilihanKe?: "1" | "2";
+  apiKey?: string;
+}): Promise<AnalisisGeminiResult> {
+  const keyToUse = (apiKey || getGeminiApiKey()).trim();
+
+  const isProvinsiJabar = ptn.provinsi === "Jawa Barat";
+  const rasio = (prodi.peminat / Math.max(1, prodi.diterima)).toFixed(1);
+
+  // Prompt komprehensif mengikuti regulasi resmi SNPMB
+  const prompt = `
+Anda adalah Pakar Bimbingan Konseling & Analis Senior Seleksi Masuk PTN (SNPMB) berbasis Regulasi Resmi Kemendikbudristek RI (SNBP & SNBT) untuk SMA NU Kaplongan, Kabupaten Indramayu, Jawa Barat (Akreditasi A).
+
+Analisis data siswa berikut secara objektif dan mendalam:
+
+PROFIL SISWA:
+- Nama: ${rekap.siswa.nama} (${rekap.siswa.jenisKelamin})
+- Kelas/Jurusan: ${rekap.siswa.kelas} (${rekap.siswa.jurusan})
+- Ranking Sekolah: #${rekap.rankSekolah} dari ${getRekapTotal()} siswa (Status: ${rekap.eligible})
+- Skor Akademik Rapor: ${rekap.skor.toFixed(2)} (Semester 1-5)
+- Tren Nilai Rapor: ${rekap.trendLabel} (${rekap.trend > 0 ? "+" : ""}${rekap.trend} poin), Konsistensi: ${rekap.konsistensi}%
+- Mapel Rapor Terkuat: ${rekap.terkuat.mapel} (${rekap.terkuat.nilai})
+- Mapel Rapor Terlemah: ${rekap.terlemah.mapel} (${rekap.terlemah.nilai})
+- Prestasi: ${rekap.siswa.prestasi.length ? rekap.siswa.prestasi.join(", ") : "Tidak ada sertifikat prestasi tercatat"}
+- Organisasi: ${rekap.siswa.organisasi.length ? rekap.siswa.organisasi.join(", ") : "-"}
+
+TARGET PILIHAN (PILIHAN KE-${pilihanKe}):
+- Perguruan Tinggi: ${ptn.nama} (${ptn.singkatan}) — Provinsi ${ptn.provinsi} (Apakah di Jabar: ${isProvinsiJabar ? "YA" : "TIDAK"})
+- Program Studi: ${prodi.nama} (${prodi.rumpun}) — Akreditasi Prodi: ${prodi.akreditasi}
+- Daya Tampung SNBP: ${prodi.kuotaSnbp} kursi | Total Peminat: ${prodi.peminat} (Rasio Keketatan: ${rasio} : 1)
+- Mapel Pendukung Resmi: ${prodi.mapelPendukung.join(", ")} (Nilai Rapor Siswa: ${hasil.nilaiPendukung})
+- Nilai Minimal Alumni Sebelumnya: ${prodi.minAlumni}
+- Alumni SMA NU Kaplongan di PTN ini: ${hasil.jumlahAlumni} orang (${hasil.alumniAda ? "Ada Track Record" : "Belum Ada Track Record"})
+- Estimasi Peluang Sistem: ${hasil.peluang}% (${hasil.kategori})
+- Status Lintas Jurusan: ${hasil.lintasJurusan}
+
+ATURAN RESMI SNPMB TAHUN INI YANG WAJIB DIJADIKAN PEDOMAN:
+1. Komponen 1 (min 50%): Rata-rata nilai rapor seluruh mata pelajaran.
+2. Komponen 2 (maks 50%): Nilai mapel pendukung prodi, prestasi yang relevan, dan portofolio.
+3. Aturan 2 Pilihan: Jika siswa memilih 2 prodi dari PTN berbeda, salah satu PTN WAJIB berlokasi di provinsi yang sama dengan sekolah asal (Jawa Barat).
+4. Sanksi Mutlak Lolos SNBP: Siswa yang lolos SNBP TIDAK BISA mendaftar UTBK-SNBT maupun Jalur Mandiri di PTN mana pun. Jangan merekomendasikan prodi yang ragu-ragu diambil!
+5. Persaingan Internal & Syarat Kelayakan: Kuota eligible SMA NU Kaplongan adalah 40% terbaik karena sekolah terakreditasi A. Siswa dengan status SP 1 masih diperbolehkan masuk kuota eligible (dalam pembinaan), sedangkan siswa dengan sanksi SP 2 atau SP 3 otomatis didiskualifikasi dari kuota eligible SNBP.
+
+Berikan analisis dalam format JSON murni TANPA markdown formatting tambahan, dengan struktur persis berikut:
+{
+  "ringkasanStrategis": "Kesimpulan 1-2 kalimat apakah pilihan ini tepat, aman, atau berisiko tinggi bagi siswa.",
+  "evaluasiKomponen1": "Evaluasi kekuatan rata-rata rapor seluruh mapel dan ranking sekolah siswa.",
+  "evaluasiKomponen2": "Evaluasi mapel pendukung prodi, linearitas jurusan, dan nilai sertifikat prestasi.",
+  "rekomendasiRegulasi": "Catatan kepatuhan regulasi SNPMB (lokasi PTN Jawa Barat, pemilihan prodi ke-1 vs ke-2, dan pengingat sanksi jika lolos).",
+  "saranSNBT": "Strategi cadangan untuk UTBK-SNBT (subtes yang perlu dikejar jika peluang SNBP ketat).",
+  "tipsKonselingBK": "Langkah praktis yang harus disampaikan Guru BK kepada siswa dan orang tua."
+}
+`;
+
+  // Jika API key belum ada, gunakan Intelligent Expert Simulator Engine
+  if (!keyToUse) {
+    return generateLocalExpertAnalysis(rekap, prodi, ptn, hasil, pilihanKe);
+  }
+
+  // Dapatkan daftar model yang didukung oleh API key pengguna
+  const availableModels = cachedActiveModel
+    ? [cachedActiveModel, ...(await getAvailableGeminiModels(keyToUse)).filter((m) => m !== cachedActiveModel)]
+    : await getAvailableGeminiModels(keyToUse);
+
+  // Coba endpoints baik v1beta maupun v1
+  const apiVersions = ["v1beta", "v1"];
+
+  for (const apiVer of apiVersions) {
+    for (const modelName of availableModels) {
+      try {
+        const response = await fetch(
+          `https://generativelanguage.googleapis.com/${apiVer}/models/${modelName}:generateContent?key=${keyToUse}`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              contents: [
+                {
+                  parts: [{ text: prompt }],
+                },
+              ],
+              generationConfig: {
+                temperature: 0.3,
+                maxOutputTokens: 1200,
+              },
+            }),
+          },
+        );
+
+        if (!response.ok) {
+          continue; // Coba model berikutnya jika model ini tidak tersedia untuk versi API key tersebut
+        }
+
+        const data = await response.json();
+        const candidateText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!candidateText) continue;
+
+        // Parse JSON dengan pembersih markdown
+        const cleaned = cleanJsonText(candidateText);
+        const parsed = JSON.parse(cleaned) as Partial<AnalisisGeminiResult>;
+
+        // Simpan model aktif yang terbukti berhasil
+        cachedActiveModel = modelName;
+
+        return {
+          ringkasanStrategis: parsed.ringkasanStrategis || "Pilihan memerlukan kehati-hatian strategis.",
+          evaluasiKomponen1: parsed.evaluasiKomponen1 || "Komponen rata-rata nilai rapor sedang dianalisis.",
+          evaluasiKomponen2: parsed.evaluasiKomponen2 || "Kesesuaian mapel pendukung kompetitif.",
+          rekomendasiRegulasi: parsed.rekomendasiRegulasi || "Pastikan mematuhi aturan provinsi asal Jawa Barat.",
+          saranSNBT: parsed.saranSNBT || "Persiapkan subtes UTBK-SNBT sebagai rencana cadangan utama.",
+          tipsKonselingBK: parsed.tipsKonselingBK || "Lakukan bimbingan intensif bersama orang tua siswa.",
+          waktuAnalisis: new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }),
+          model: `Google ${modelName} (Realtime Live AI)`,
+        };
+      } catch {
+        // lanjut coba fallback berikutnya
+      }
+    }
+  }
+
+  // Jika semua endpoint online gagal atau API key bermasalah, gunakan Simulator Pakar SNPMB
+  const local = generateLocalExpertAnalysis(rekap, prodi, ptn, hasil, pilihanKe);
+  local.model = "Simulator Pakar SNPMB 2026 (Analisis Berbasis Regulasi Resmi)";
+  return local;
+}
+
+function getRekapTotal(): number {
+  return 91;
+}
+
+// Mesin Simulator Pakar SNPMB (Fallback Cerdas jika tanpa API Key)
+function generateLocalExpertAnalysis(
+  rekap: RekapSiswa,
+  prodi: JurusanPTN,
+  ptn: PTN,
+  hasil: HasilPrediksi,
+  pilihanKe: "1" | "2",
+): AnalisisGeminiResult {
+  const isJabar = ptn.provinsi === "Jawa Barat";
+  const rasio = (prodi.peminat / Math.max(1, prodi.diterima)).toFixed(1);
+  const pendukungCukup = hasil.nilaiPendukung >= prodi.minAlumni;
+
+  let ringkasan = "";
+  if (hasil.peluang >= 70) {
+    ringkasan = `Pilihan ${pilihanKe} untuk ${prodi.nama} di ${ptn.singkatan} tergolong SANGAT POTENSIAL. Nilai murni dan rekam jejak sekolah mendukung untuk diajukan di SNBP.`;
+  } else if (hasil.peluang >= 50) {
+    ringkasan = `Pilihan ${pilihanKe} berpeluang SEDANG. Persaingan ketat dengan rasio ${rasio}:1 menuntut keunggulan pada mapel pendukung (${prodi.mapelPendukung.join(", ")}).`;
+  } else {
+    ringkasan = `Pilihan ${pilihanKe} BERISIKO TINGGI di SNBP. Keketatan ${rasio}:1 dan nilai batas alumni (${prodi.minAlumni}) memerlukan strategi cadangan yang kuat di SNBT.`;
+  }
+
+  const evalKomp1 = `Berdasarkan Permendikbudristek No. 48/2022, Komponen 1 (rata-rata seluruh mapel) berbobot minimal 50%. Nilai gabungan ${rekap.skor.toFixed(2)} menempatkan ${rekap.siswa.nama} di ranking #${rekap.rankSekolah} (${rekap.eligible}) dengan tren ${rekap.trendLabel} (${rekap.trend > 0 ? "+" : ""}${rekap.trend}).`;
+
+  const evalKomp2 = `Komponen 2 (maksimal 50%) mengevaluasi mapel pendukung (${prodi.mapelPendukung.join(", ")}). Siswa memiliki rata-rata ${hasil.nilaiPendukung.toFixed(2)} (${pendukungCukup ? "memenuhi batas minimal alumni" : "di bawah nilai rata-rata alumni yang pernah diterima"}). Status jurusan: ${hasil.lintasJurusan}.`;
+
+  let regulasi = `Ketentuan Pilihan: Kampus target berada di ${ptn.provinsi}. `;
+  if (!isJabar && pilihanKe === "2") {
+    regulasi += `PENTING: Karena ${ptn.singkatan} berada di luar Jawa Barat, pastikan Pilihan 1 Anda berlokasi di PTN Jawa Barat sesuai regulasi resmi SNPMB! `;
+  } else if (isJabar) {
+    regulasi += `Kampus ini memenuhi syarat PTN domisili sekolah asal (Jawa Barat). `;
+  }
+  regulasi += `Peringatan Keras: Jika siswa diterima pada pilihan ini, hak mengikuti UTBK-SNBT dan Seleksi Mandiri akan terkunci permanen.`;
+
+  const saranSNBT = `Jika persaingan SNBP tidak lolos, siswa disarankan memperkuat subtes UTBK: ${
+    prodi.rumpun === "Saintek"
+      ? "Penalaran Matematika & Penalaran Kuantitatif"
+      : "Literasi Bahasa Indonesia & Pemahaman Bacaan"
+  }. Manfaatkan 4 pilihan SNBT terbaru (kombinasi S1 dan Vokasi D4).`;
+
+  const tipsBK = `Guru BK disarankan memanggil ${rekap.siswa.nama} untuk memastikan komitmen 100% pada prodi ${prodi.nama}. Jika ada keraguan, alihkan pilihan 1 ke kampus yang benar-benar diminati agar tidak terjadi pembatalan kelulusan yang merugikan indeks sekolah.`;
+
+  return {
+    ringkasanStrategis: ringkasan,
+    evaluasiKomponen1: evalKomp1,
+    evaluasiKomponen2: evalKomp2,
+    rekomendasiRegulasi: regulasi,
+    saranSNBT: saranSNBT,
+    tipsKonselingBK: tipsBK,
+    waktuAnalisis: new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }),
+    model: "Smart AI Engine (Regulasi SNPMB Kemdikbudristek)",
+  };
+}
+
+export function mintaAnalisisTryOutAI({
+  siswaNama,
+  prodiNama,
+  prodiRumpun,
+  ptnSingkatan,
+  ambang,
+  proyeksi,
+  gap,
+  status,
+  estimasiBulan,
+  rataTO,
+  terbaikTO,
+}: {
+  siswaNama: string;
+  prodiNama: string;
+  prodiRumpun: string;
+  ptnSingkatan: string;
+  ambang: number;
+  proyeksi: number;
+  gap: number;
+  status: string;
+  estimasiBulan: number;
+  rataTO: number;
+  terbaikTO: number;
+}): AnalisisTryOutResult {
+  let ringkasan = "";
+  if (gap >= 40) {
+    ringkasan = `Proyeksi skor UTBK ${siswaNama} (${proyeksi} poin) telah MELAMPAUI estimasi nilai ambang ${prodiNama} ${ptnSingkatan} (${ambang} poin) dengan surplus +${gap} poin. Peluang kelolosan di jalur SNBT tergolong SANGAT AMAN.`;
+  } else if (gap >= 0) {
+    ringkasan = `Proyeksi skor (${proyeksi} poin) telah MEMENUHI ambang minimal (${ambang} poin). Siswa berada dalam zona AMAN kompetitif namun perlu menjaga konsistensi skor hingga pelaksanaan UTBK.`;
+  } else if (gap >= -50) {
+    ringkasan = `Proyeksi skor (${proyeksi} poin) mendekati ambang ${prodiNama} (${ambang} poin) dengan selisih defisit ${Math.abs(gap)} poin. Peluang TERBUKA LEBAR jika siswa mengejar defisit dalam ${estimasiBulan || 1} bulan ke depan.`;
+  } else {
+    ringkasan = `Proyeksi skor (${proyeksi} poin) masih tertinggal ${Math.abs(gap)} poin dari nilai ambang (${ambang} poin). Dibutuhkan lonjakan intensif dan penyiapan alternatif prodi realistis pada Pilihan 2 SNBT.`;
+  }
+
+  const diagnostik = `Analisis Diagnostik 7 Subtes UTBK: Rata-rata try out siswa saat ini ${rataTO} (skor puncak ${terbaikTO}). ${
+    prodiRumpun === "Saintek"
+      ? "Untuk kluster jurusan Saintek, prioritas penguasaan mutlak berada pada Penalaran Matematika dan Pengetahuan Kuantitatif yang memiliki bobot konversi IRT tertinggi."
+      : "Untuk kluster jurusan Soshum, subtes penentu kelolosan berada pada Literasi Bahasa Indonesia, Pemahaman Bacaan & Menulis (PBM), dan Penalaran Umum."
+  }`;
+
+  const rekomendasiBelajar = `Rencana Aksi & Latihan: Targetkan kenaikan rata-rata ${Math.max(15, Math.ceil(Math.abs(gap) / Math.max(1, estimasiBulan || 2)))} poin per minggu. Alokasikan minimal 2 jam per hari untuk latihan soal tipe HOTS (High Order Thinking Skills) dan evaluasi pembahasan simulasi try out tiap akhir pekan.`;
+
+  const strategiPilihan2 = `Strategi Pilihan Cadangan SNBT: Pilihan 1 tetap dapat ditargetkan ke ${prodiNama} ${ptnSingkatan}. Untuk Pilihan 2, WAJIB menyertakan program studi jaring pengaman (safety net) dengan ambang di bawah ${Math.max(450, proyeksi - 20)} poin atau opsi Vokasi D4 unggulan (misal di POLINDRA atau POLBAN).`;
+
+  const tipsBK = `Catatan Guru BK: Jadwalkan sesi konseling pembinaan berkala untuk ${siswaNama} guna memetakan kendala subtes terlemah. Berikan motivasi konsisten dan pantau histori try out secara berkelanjutan.`;
+
+  return {
+    ringkasanKesiapan: ringkasan,
+    diagnostikSubtes: diagnostik,
+    rekomendasiBelajar: rekomendasiBelajar,
+    strategiPilihan2: strategiPilihan2,
+    tipsKonselingBK: tipsBK,
+    waktuAnalisis: new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }),
+    model: "Smart AI Engine (Analisis IRT UTBK-SNBT Resmi)",
+  };
+}
+
+export async function tanyaGeminiAsistenBK({
+  pertanyaan,
+  riwayat = [],
+  apiKey,
+}: {
+  pertanyaan: string;
+  riwayat?: { role: "user" | "ai"; teks: string }[];
+  apiKey?: string;
+}): Promise<string> {
+  const keyToUse = (apiKey || getGeminiApiKey()).trim();
+  if (!keyToUse) {
+    return "";
+  }
+
+  const rekap = getRekap();
+  const eligibleCount = rekap.filter((r) => r.eligible === "Eligible").length;
+  const topSiswa = rekap
+    .slice(0, 10)
+    .map(
+      (r) =>
+        `#${r.rankSekolah} ${r.siswa.nama} (${r.siswa.kelas}, skor ${r.skor.toFixed(1)}, ${r.eligible}, tren ${r.trendLabel})`,
+    )
+    .join("; ");
+
+  const systemContext = `Anda adalah Asisten Cerdas Bimbingan Konseling (BK) SMART SNBP AI untuk SMA NU Kaplongan, Indramayu, Jawa Barat (Akreditasi A).
+Tugas Anda: Membantu Guru BK (Hj. Zulaikha, S.Pd., Kons.) & siswa kelas XII dalam konsultasi pemilihan prodi, peluang SNBP, regulasi SNPMB (Permendikbudristek No. 48/2022), dan persiapan UTBK-SNBT.
+
+Konteks Sekolah:
+- Jumlah Siswa Kelas XII: 91 siswa (Kelas XII IPA 1, XII IPA 3, XII IPS 2, XII IPS 4).
+- Kuota Siswa Eligible SNBP (Akreditasi A = 40%): ${eligibleCount} siswa teratas.
+- Top 10 Siswa: ${topSiswa}.
+- Ketentuan Pilihan 2 PTN: Salah satu PTN WAJIB berlokasi di Jawa Barat (domisili sekolah asal).
+- Sanksi Lolos SNBP: Siswa yang lolos SNBP terkunci permanen, tidak bisa mendaftar UTBK-SNBT maupun Mandiri di PTN mana pun.
+
+Gaya Bahasa & Panduan:
+- Bahasa Indonesia yang ramah, santun, taktis, objektif, dan suportif ala konselor BK profesional.
+- Jawaban ringkas, padat, dan terstruktur (gunakan bullet points jika menjabarkan poin penting).
+- Tekankan kehati-hatian dalam menentukan pilihan 1 & 2 serta kesiapan cadangan SNBT.`;
+
+  const conversationParts: Array<{ role: string; parts: Array<{ text: string }> }> = [];
+
+  conversationParts.push({
+    role: "user",
+    parts: [{ text: systemContext }],
+  });
+  conversationParts.push({
+    role: "model",
+    parts: [
+      {
+        text: "Siap, saya adalah Asisten AI Bimbingan Konseling SMA NU Kaplongan. Saya siap membantu Bu/Pak Guru BK dan siswa dalam menelaah data akademik, regulasi SNPMB, serta strategi kelolosan PTN.",
+      },
+    ],
+  });
+
+  for (const item of riwayat.slice(-6)) {
+    conversationParts.push({
+      role: item.role === "user" ? "user" : "model",
+      parts: [{ text: item.teks }],
+    });
+  }
+
+  conversationParts.push({
+    role: "user",
+    parts: [{ text: pertanyaan }],
+  });
+
+  const availableModels = cachedActiveModel
+    ? [cachedActiveModel, ...(await getAvailableGeminiModels(keyToUse)).filter((m) => m !== cachedActiveModel)]
+    : await getAvailableGeminiModels(keyToUse);
+
+  const apiVersions = ["v1beta", "v1"];
+
+  for (const apiVer of apiVersions) {
+    for (const modelName of availableModels) {
+      try {
+        const response = await fetch(
+          `https://generativelanguage.googleapis.com/${apiVer}/models/${modelName}:generateContent?key=${keyToUse}`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              contents: conversationParts,
+              generationConfig: {
+                temperature: 0.7,
+                maxOutputTokens: 1200,
+              },
+            }),
+          },
+        );
+
+        if (!response.ok) continue;
+
+        const data = await response.json();
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text) {
+          cachedActiveModel = modelName;
+          return text.trim();
+        }
+      } catch {
+        // lanjut coba fallback berikutnya
+      }
+    }
+  }
+
+  return "";
+}
+

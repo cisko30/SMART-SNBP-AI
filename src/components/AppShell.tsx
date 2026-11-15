@@ -1,0 +1,695 @@
+import { Link, useRouterState } from "@tanstack/react-router";
+import {
+  AlertCircle,
+  BarChart3,
+  Brain,
+  CheckCircle2,
+  ClipboardList,
+  FileCheck2,
+  FileSpreadsheet,
+  GraduationCap,
+  KeyRound,
+  Landmark,
+  LayoutDashboard,
+  Lock,
+  LogOut,
+  Menu,
+  MessagesSquare,
+  Shield,
+  Table2,
+  UserCheck,
+  Users,
+  X,
+} from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { getNilaiVersion, loadNilaiRapor, subscribeNilai } from "@/lib/import-nilai";
+import { NAMA_SEKOLAH, useProfilSekolah } from "@/lib/data";
+import { changeStudentPassword, useAuth } from "@/lib/auth";
+import { initCloudSync, subscribeSyncStatus, getSyncStatus, type SyncInfo } from "@/lib/cloud-sync";
+import { AksesTerbatas, LoginScreen } from "./LoginScreen";
+import { Button } from "./ui/button";
+import { Input } from "./ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "./ui/dialog";
+import { cn } from "@/lib/utils";
+
+// Struktur Menu Terorganisir Secara Modern Berdasarkan Kategori
+interface NavItem {
+  to: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  badge?: string;
+}
+
+interface NavCategory {
+  header: string;
+  items: NavItem[];
+}
+
+const NAV_CATEGORIES: NavCategory[] = [
+  {
+    header: "MENU UTAMA",
+    items: [
+      { to: "/", label: "Dashboard BK", icon: LayoutDashboard },
+      { to: "/siswa", label: "Data Siswa", icon: Users },
+    ],
+  },
+  {
+    header: "AKADEMIK & NILAI",
+    items: [
+      { to: "/nilai", label: "Nilai Murni", icon: Table2 },
+      { to: "/tka", label: "Nilai TKA", icon: ClipboardList },
+      { to: "/tryout", label: "Analisis Try Out", icon: BarChart3 },
+    ],
+  },
+  {
+    header: "AI & SELEKSI PTN",
+    items: [
+      { to: "/prediksi", label: "AI Prediksi PTN", icon: Brain, badge: "AI" },
+      { to: "/ptn", label: "Database PTN", icon: GraduationCap },
+      { to: "/asisten", label: "AI Assistant", icon: MessagesSquare },
+    ],
+  },
+  {
+    header: "DOKUMEN & LAPORAN",
+    items: [
+      { to: "/snbp", label: "Pendaftaran SNBP", icon: FileCheck2 },
+      { to: "/span", label: "Pendaftaran SPAN", icon: Landmark },
+      { to: "/laporan", label: "Laporan & Export", icon: FileSpreadsheet },
+    ],
+  },
+];
+
+const ALL_NAV_FLAT = NAV_CATEGORIES.flatMap((c) => c.items);
+
+export function AppShell({ children }: { children: ReactNode }) {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const [, setNilaiVersion] = useState(getNilaiVersion());
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const profil = useProfilSekolah();
+  const { session, logout, isAllowed } = useAuth();
+
+  // State Modal Ubah Kata Sandi Mandiri Siswa
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
+  const [oldPassword, setOldPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [pwError, setPwError] = useState<string | null>(null);
+  const [pwSuccess, setPwSuccess] = useState<string | null>(null);
+
+  const handleUpdatePassword = (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwError(null);
+    setPwSuccess(null);
+
+    if (newPassword !== confirmPassword) {
+      setPwError("Konfirmasi kata sandi baru tidak cocok.");
+      return;
+    }
+
+    if (!session?.nis) {
+      setPwError("Identitas sesi akun siswa tidak ditemukan.");
+      return;
+    }
+
+    const res = changeStudentPassword(session.nis, oldPassword, newPassword);
+    if (!res.ok) {
+      setPwError(res.error || "Gagal memperbarui kata sandi.");
+      return;
+    }
+
+    setPwSuccess("Kata sandi Anda berhasil diperbarui! Nilai Anda kini aman dari akses siswa lain.");
+    setOldPassword("");
+    setNewPassword("");
+    setConfirmPassword("");
+    setTimeout(() => {
+      setPasswordModalOpen(false);
+      setPwSuccess(null);
+    }, 1400);
+  };
+
+  useEffect(() => {
+    const unsub = subscribeNilai(() => setNilaiVersion(getNilaiVersion()));
+    loadNilaiRapor();
+    return unsub;
+  }, []);
+
+  // Tutup drawer saat rute berubah (navigasi berhasil)
+  useEffect(() => {
+    setDrawerOpen(false);
+  }, [pathname]);
+
+  // Inisialisasi Sinkronisasi Real-Time Cloudflare D1
+  useEffect(() => {
+    initCloudSync();
+  }, []);
+
+  // Nama & NIP Pengguna Tersinkronisasi Real-Time dengan Profil Sekolah
+  const liveNama = useMemo(() => {
+    if (!session) return "";
+    if (session.role === "admin_bk") {
+      return profil.guruBK || session.nama;
+    }
+    if (session.role === "wali_kelas" && session.kelas) {
+      const walas = (profil.daftarWaliKelas || []).find(
+        (w) => w.kelas.toLowerCase() === session.kelas?.toLowerCase(),
+      );
+      return walas?.nama || session.nama;
+    }
+    return session.nama;
+  }, [session, profil]);
+
+  const liveNip = useMemo(() => {
+    if (!session) return undefined;
+    if (session.role === "admin_bk") {
+      return profil.nipGuruBK || session.nip;
+    }
+    if (session.role === "wali_kelas" && session.kelas) {
+      const walas = (profil.daftarWaliKelas || []).find(
+        (w) => w.kelas.toLowerCase() === session.kelas?.toLowerCase(),
+      );
+      return walas?.nip || session.nip;
+    }
+    return session.nip;
+  }, [session, profil]);
+
+  // Filter Kategori & Menu Navigasi Berdasarkan Peran Pengguna
+  const visibleCategories = useMemo((): NavCategory[] => {
+    if (!session) return [];
+    if (session.role === "admin_bk" || session.role === "wali_kelas") {
+      return NAV_CATEGORIES;
+    }
+    // Khusus Siswa: hanya 5 menu yang diizinkan dalam 1 grup rapi
+    const allowed = ["/nilai", "/tka", "/tryout", "/prediksi", "/ptn"];
+    const siswaItems = ALL_NAV_FLAT.filter((item) => allowed.includes(item.to));
+    return [
+      {
+        header: `PORTAL SISWA (${session.kelas || "KELAS XII"})`,
+        items: siswaItems,
+      },
+    ];
+  }, [session]);
+
+  // Jika belum login, tampilkan layar login
+  if (!session) {
+    return <LoginScreen />;
+  }
+
+  // Jika siswa membuka halaman di luar hak aksesnya
+  const currentNav = ALL_NAV_FLAT.find((n) => n.to === pathname);
+  const targetLabel = currentNav?.label ?? pathname;
+  const pageContent = isAllowed(pathname) ? (
+    children
+  ) : (
+    <AksesTerbatas
+      role={session.role}
+      nama={liveNama}
+      kelas={session.kelas}
+      targetMenu={targetLabel}
+    />
+  );
+
+  const defaultRoute = session.role === "siswa" ? "/nilai" : "/";
+
+  // Sidebar content yang dipakai ulang di desktop & mobile drawer
+  const SidebarContent = ({ onClose }: { onClose?: () => void }) => (
+    <>
+      {/* Brand + tombol close (hanya di mobile drawer) */}
+      <div className="flex items-center justify-between">
+        <Brand defaultRoute={defaultRoute} />
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex size-8 items-center justify-center rounded-xl text-muted-foreground hover:bg-sidebar-accent/70 hover:text-foreground transition-colors"
+            aria-label="Tutup menu"
+          >
+            <X className="size-5" />
+          </button>
+        )}
+      </div>
+
+      {/* Daftar Menu Navigasi dengan Kategori & Custom Scrollbar Halus */}
+      <nav className="mt-4 flex flex-1 flex-col gap-4 overflow-y-auto custom-scrollbar pr-1">
+        {session.role === "siswa" && (
+          <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-300">
+            <span className="flex size-6 items-center justify-center rounded-lg bg-emerald-600 text-white text-[11px] font-bold">
+              🎓
+            </span>
+            <div className="min-w-0">
+              <p className="font-semibold leading-tight truncate">Portal Siswa</p>
+              <p className="text-[10px] text-muted-foreground truncate">{session.kelas}</p>
+            </div>
+          </div>
+        )}
+
+        {visibleCategories.map((cat) => (
+          <div key={cat.header} className="space-y-1">
+            <p className="px-3 text-[10px] font-bold tracking-wider text-muted-foreground/80 uppercase">
+              {cat.header}
+            </p>
+            <div className="space-y-0.5">
+              {cat.items.map((item) => {
+                const active =
+                  item.to === "/" ? pathname === "/" : pathname.startsWith(item.to);
+                return (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    preload="intent"
+                    onClick={onClose}
+                    className={cn(
+                      "group relative flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium transition-all duration-150",
+                      active
+                        ? "bg-gradient-to-r from-emerald-600 to-emerald-700 text-white font-semibold shadow-xs shadow-emerald-700/20"
+                        : "text-sidebar-foreground/75 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground",
+                    )}
+                  >
+                    <item.icon
+                      className={cn(
+                        "size-4 shrink-0 transition-transform duration-150 group-hover:scale-110",
+                        active ? "text-white" : "text-muted-foreground group-hover:text-foreground",
+                      )}
+                    />
+                    <span className="truncate">{item.label}</span>
+
+                    {item.badge && !active && (
+                      <span className="ml-auto rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700 dark:text-emerald-300">
+                        {item.badge}
+                      </span>
+                    )}
+
+                    {active && (
+                      <span className="ml-auto size-1.5 shrink-0 rounded-full bg-white shadow-xs" />
+                    )}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </nav>
+
+      {/* Profil Akun Pengguna Aktif & Logout */}
+      <div className="mt-auto border-t border-sidebar-border/70 pt-3">
+        <div className="rounded-xl border border-border/80 bg-background/80 p-2.5 shadow-2xs">
+          <div className="flex items-center gap-2.5">
+            <div
+              className={cn(
+                "relative flex size-9 shrink-0 items-center justify-center rounded-xl text-white shadow-xs font-semibold",
+                session.role === "admin_bk" && "bg-gradient-to-br from-emerald-600 to-emerald-800",
+                session.role === "wali_kelas" && "bg-gradient-to-br from-sky-600 to-sky-800",
+                session.role === "siswa" && "bg-gradient-to-br from-teal-600 to-teal-800",
+              )}
+            >
+              {session.role === "admin_bk" && <Shield className="size-4.5" />}
+              {session.role === "wali_kelas" && <UserCheck className="size-4.5" />}
+              {session.role === "siswa" && <GraduationCap className="size-4.5" />}
+              <span className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-background bg-emerald-500" />
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <p
+                className="truncate text-xs font-bold text-foreground leading-tight"
+                title={liveNama}
+              >
+                {liveNama}
+              </p>
+              <p className="truncate text-[10px] text-muted-foreground mt-0.5">
+                {session.role === "admin_bk" && "Guru BK / Koordinator"}
+                {session.role === "wali_kelas" && `Wali Kelas · ${session.kelas || ""}`}
+                {session.role === "siswa" && `Siswa · ${session.kelas || ""}`}
+              </p>
+              {(liveNip || session.nis) && (
+                <p className="truncate text-[9.5px] font-mono text-muted-foreground/75">
+                  {session.role === "siswa" ? `NIS: ${session.nis}` : `NIP: ${liveNip}`}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="mt-2.5 flex items-center justify-between border-t border-border/60 pt-2 text-[10.5px]">
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9.5px] font-bold tracking-tight",
+                session.role === "admin_bk" && "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300",
+                session.role === "wali_kelas" && "bg-sky-500/15 text-sky-800 dark:text-sky-300",
+                session.role === "siswa" && "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300",
+              )}
+            >
+              <span className="size-1 rounded-full bg-current animate-pulse" />
+              {session.role === "admin_bk"
+                ? "Admin BK"
+                : session.role === "wali_kelas"
+                  ? "Wali Kelas"
+                  : "Siswa"}
+            </span>
+
+            <div className="flex items-center gap-1">
+              {session.role === "siswa" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPwError(null);
+                    setPwSuccess(null);
+                    setPasswordModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 transition-colors"
+                  title="Ubah kata sandi akun Anda"
+                >
+                  <KeyRound className="size-3.5" />
+                  <span>Ubah Sandi</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => logout()}
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
+                title="Keluar dari sesi portal"
+              >
+                <LogOut className="size-3.5" />
+                <span>Keluar</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <p className="mt-2 text-center text-[10px] text-muted-foreground/70">
+          TP {profil.tahunPelajaran} · Semester {profil.semester}
+        </p>
+      </div>
+    </>
+  );
+
+  return (
+    <div className="min-h-screen md:flex print:block print:min-h-0 bg-background text-foreground antialiased selection:bg-emerald-500/20">
+      {/* ============================================================== */}
+      {/* MOBILE DRAWER OVERLAY                                          */}
+      {/* ============================================================== */}
+      {drawerOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm md:hidden"
+          onClick={() => setDrawerOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* ============================================================== */}
+      {/* MOBILE DRAWER SIDEBAR (slide-in dari kiri)                     */}
+      {/* ============================================================== */}
+      <aside
+        className={cn(
+          "fixed left-0 top-0 z-50 flex h-full w-72 flex-col border-r border-sidebar-border/70 bg-sidebar/98 p-3.5 backdrop-blur-2xl transition-transform duration-300 ease-in-out md:hidden print:hidden",
+          drawerOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full",
+        )}
+        aria-label="Menu navigasi"
+      >
+        <SidebarContent onClose={() => setDrawerOpen(false)} />
+      </aside>
+
+      {/* ============================================================== */}
+      {/* SIDEBAR MODERN DESKTOP                                         */}
+      {/* ============================================================== */}
+      <aside className="sticky top-0 z-30 hidden h-screen w-64 shrink-0 flex-col border-r border-sidebar-border/70 bg-sidebar/95 p-3.5 backdrop-blur-2xl md:flex lg:w-72 print:hidden">
+        <SidebarContent />
+      </aside>
+
+      {/* ============================================================== */}
+      {/* HEADER MOBILE & KONTEN HALAMAN UTAMA                           */}
+      {/* ============================================================== */}
+      <div className="flex min-w-0 flex-1 flex-col print:block">
+        {/* Header Mobile: hanya tampil di layar kecil */}
+        <header className="sticky top-0 z-20 border-b border-border/70 bg-background/90 backdrop-blur-xl md:hidden print:hidden">
+          <div className="flex items-center gap-2 px-3 py-2.5">
+            {/* Tombol hamburger untuk membuka drawer sidebar */}
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              className="flex size-9 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted/70 hover:text-foreground transition-colors"
+              aria-label="Buka menu navigasi"
+            >
+              <Menu className="size-5" />
+            </button>
+
+            <div className="flex-1 min-w-0">
+              <Brand compact defaultRoute={defaultRoute} />
+            </div>
+
+            {/* Info pengguna & logout */}
+            <div className="flex items-center gap-1.5">
+              <div className="text-right hidden xs:block">
+                <p className="max-w-[100px] truncate text-[11px] font-semibold leading-tight text-foreground">
+                  {liveNama.split(" ")[0]}
+                </p>
+                <span className="block text-[9px] text-muted-foreground">
+                  {session.role === "admin_bk"
+                    ? "Admin BK"
+                    : session.role === "wali_kelas"
+                      ? `Wali ${session.kelas}`
+                      : `Siswa`}
+                </span>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => logout()}
+                className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
+                title="Keluar"
+              >
+                <LogOut className="size-4" />
+              </Button>
+            </div>
+          </div>
+
+          {/* Indikator halaman aktif (breadcrumb mini) + Sync Badge */}
+          <div className="flex items-center justify-between px-4 pb-2">
+            {(() => {
+              const currentItem = ALL_NAV_FLAT.find((item) =>
+                item.to === "/" ? pathname === "/" : pathname.startsWith(item.to),
+              );
+              return currentItem ? (
+                <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <currentItem.icon className="size-3.5 text-emerald-600" />
+                  <span className="font-medium text-foreground">{currentItem.label}</span>
+                </div>
+              ) : null;
+            })()}
+            <SyncStatusBadge compact />
+          </div>
+        </header>
+
+        {/* Desktop Top Header Bar (Breadcrumb + Realtime Sync Indicator) */}
+        <header className="sticky top-0 z-20 hidden border-b border-border/70 bg-background/80 px-6 py-3 backdrop-blur-xl md:flex md:items-center md:justify-between print:hidden">
+          <div className="flex items-center gap-2 text-xs">
+            {(() => {
+              const currentItem = ALL_NAV_FLAT.find((item) =>
+                item.to === "/" ? pathname === "/" : pathname.startsWith(item.to),
+              );
+              return currentItem ? (
+                <div className="flex items-center gap-2.5">
+                  <span className="flex size-7 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-800 dark:text-emerald-300">
+                    <currentItem.icon className="size-4" />
+                  </span>
+                  <span className="font-semibold text-foreground text-sm">{currentItem.label}</span>
+                </div>
+              ) : null;
+            })()}
+          </div>
+          <div className="flex items-center gap-3">
+            <SyncStatusBadge />
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-[1500px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8 print:m-0 print:p-0 print:max-w-none print:w-full">
+          {pageContent}
+        </main>
+
+        <footer className="px-6 pb-8 pt-2 text-center text-xs text-muted-foreground print:hidden">
+          SMART SNBP AI · {NAMA_SEKOLAH} · Hasil AI merupakan estimasi peluang, bukan kepastian
+          diterima.
+        </footer>
+      </div>
+
+      {/* Dialog Modal Ubah Kata Sandi Siswa */}
+      <Dialog open={passwordModalOpen} onOpenChange={setPasswordModalOpen}>
+        <DialogContent className="max-w-md p-6">
+          <DialogHeader className="text-left">
+            <div className="flex items-center gap-2.5">
+              <div className="flex size-9 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600">
+                <KeyRound className="size-5" />
+              </div>
+              <div>
+                <DialogTitle className="text-base font-bold">
+                  Ubah Kata Sandi Akun Siswa
+                </DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground">
+                  Lindungi nilai dan akun Anda agar tidak dapat dibuka oleh siswa lain.
+                </DialogDescription>
+              </div>
+            </div>
+          </DialogHeader>
+
+          <form onSubmit={handleUpdatePassword} className="mt-3 space-y-3.5">
+            {pwError && (
+              <div className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+                <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                <span>{pwError}</span>
+              </div>
+            )}
+
+            {pwSuccess && (
+              <div className="flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-800 dark:text-emerald-300">
+                <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
+                <span>{pwSuccess}</span>
+              </div>
+            )}
+
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-foreground">
+                Kata Sandi Saat Ini / NIS
+              </label>
+              <Input
+                type="password"
+                value={oldPassword}
+                onChange={(e) => setOldPassword(e.target.value)}
+                placeholder="Masukkan kata sandi lama atau NIS Anda"
+                className="text-xs"
+                required
+              />
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Jika belum pernah diubah, kata sandi awal adalah NIS Anda ({session?.nis}).
+              </p>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-foreground">
+                Kata Sandi Baru (Min. 6 Karakter)
+              </label>
+              <Input
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Masukkan kata sandi baru"
+                className="text-xs"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-foreground">
+                Ulangi Kata Sandi Baru
+              </label>
+              <Input
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Konfirmasi kata sandi baru"
+                className="text-xs"
+                required
+              />
+            </div>
+
+            <DialogFooter className="mt-4 gap-2 sm:justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setPasswordModalOpen(false)}
+              >
+                Batal
+              </Button>
+              <Button type="submit" size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium">
+                Simpan Kata Sandi
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function Brand({
+  compact,
+  defaultRoute = "/",
+}: {
+  compact?: boolean;
+  defaultRoute?: string;
+}) {
+  const profil = useProfilSekolah();
+  return (
+    <Link to={defaultRoute} preload="intent" className="group flex items-center gap-2.5">
+      <div className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-emerald-700/20 bg-white p-0.5 shadow-md ring-2 ring-emerald-800/10 transition-transform group-hover:scale-105">
+        <img
+          src={profil.logoUrl || "/logo-smanu.jpg"}
+          alt={`Logo ${profil.nama}`}
+          className="size-full object-contain"
+        />
+      </div>
+      <span className="leading-tight">
+        <span className="font-display block text-[15px] font-bold tracking-tight text-foreground">
+          SMART SNBP AI
+        </span>
+        <span
+          className="block max-w-[170px] truncate text-[11px] font-medium text-emerald-800 dark:text-emerald-400"
+          title={profil.nama}
+        >
+          {compact ? profil.nama : profil.nama}
+        </span>
+      </span>
+    </Link>
+  );
+}
+
+function SyncStatusBadge({ compact }: { compact?: boolean }) {
+  const [syncInfo, setSyncInfo] = useState<SyncInfo>(getSyncStatus());
+
+  useEffect(() => {
+    return subscribeSyncStatus(setSyncInfo);
+  }, []);
+
+  return (
+    <div
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition-all shadow-2xs select-none",
+        syncInfo.state === "syncing" && "bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/30",
+        syncInfo.state === "synced" && "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30",
+        syncInfo.state === "offline" && "bg-muted text-muted-foreground border border-border",
+        syncInfo.state === "error" && "bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/30",
+        syncInfo.state === "idle" && "bg-muted text-muted-foreground border border-border",
+      )}
+      title={
+        syncInfo.lastSyncedAt
+          ? `Tersimpan di Cloudflare D1 (${syncInfo.lastSyncedAt.toLocaleTimeString()})`
+          : "Database Cloud Real-Time SMA NU Kaplongan"
+      }
+    >
+      <span
+        className={cn(
+          "size-1.5 rounded-full shrink-0",
+          syncInfo.state === "syncing" && "bg-amber-500 animate-ping",
+          syncInfo.state === "synced" && "bg-emerald-500",
+          syncInfo.state === "offline" && "bg-slate-400",
+          syncInfo.state === "error" && "bg-rose-500",
+          syncInfo.state === "idle" && "bg-emerald-500",
+        )}
+      />
+      <span className="font-semibold tracking-tight">
+        {compact
+          ? syncInfo.state === "syncing"
+            ? "Sync..."
+            : syncInfo.state === "synced"
+              ? "Live"
+              : "Offline"
+          : syncInfo.message || "Tersimpan di Cloud"}
+      </span>
+    </div>
+  );
+}

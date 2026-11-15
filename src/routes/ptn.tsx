@@ -1,0 +1,733 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  Building2,
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  Download,
+  ExternalLink,
+  GraduationCap,
+  Info,
+  Landmark,
+  Search,
+  ShieldCheck,
+  TrendingUp,
+} from "lucide-react";
+import { AppShell } from "@/components/AppShell";
+import { PageHeader, Panel, Pill, StatCard } from "@/components/kit";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/routes/siswa/index";
+import { ALUMNI, PRODI_LIST, PTN_LIST, ptnById } from "@/lib/data";
+import { exportCSV } from "@/lib/export";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/ptn")({
+  head: () => ({
+    meta: [
+      { title: "Database PTN & Jurusan — SMART SNBP AI" },
+      {
+        name: "description",
+        content:
+          "Data perguruan tinggi negeri lengkap dengan komparasi peminat, keketatan, dan patokan grade tahun sebelumnya & tahun sekarang.",
+      },
+      { property: "og:title", content: "Database PTN & Jurusan — SMART SNBP AI" },
+      {
+        property: "og:description",
+        content: "Patokan jumlah peminat, rasio keketatan, dan passing grade rapor multi-tahun.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: HalamanPTN,
+});
+
+type ModeTahun = "komparasi" | "2026" | "2025";
+type SortBy = "ketat" | "peminat" | "tren" | "grade" | "kuota" | "nama";
+
+function HalamanPTN() {
+  const [q, setQ] = useState("");
+  const deferredQ = useDeferredValue(q);
+  const [jenis, setJenis] = useState("Semua");
+  const [rumpun, setRumpun] = useState("Semua");
+  const [provinsi, setProvinsi] = useState("Semua");
+  const [modeTahun, setModeTahun] = useState<ModeTahun>("komparasi");
+  const [sortBy, setSortBy] = useState<SortBy>("ketat");
+
+  // Paginasi instan untuk rendering super cepat
+  const [halaman, setHalaman] = useState(1);
+  const [perHalaman, setPerHalaman] = useState<number>(50);
+
+  const provinsiList = [...new Set(PTN_LIST.map((p) => p.provinsi))];
+
+  // Reset ke halaman 1 saat filter berubah
+  useEffect(() => {
+    setHalaman(1);
+  }, [deferredQ, jenis, rumpun, provinsi, sortBy, perHalaman]);
+
+  // Aggregated Stats
+  const stats = useMemo(() => {
+    const totalProdi = PRODI_LIST.length;
+    const avgGradeSekarang =
+      PRODI_LIST.reduce((acc, p) => acc + p.gradeSekarang, 0) / (totalProdi || 1);
+    const avgGradeLalu =
+      PRODI_LIST.reduce((acc, p) => acc + p.gradeLalu, 0) / (totalProdi || 1);
+    const totalPeminatSekarang = PRODI_LIST.reduce((acc, p) => acc + p.peminatSekarang, 0);
+    const totalPeminatLalu = PRODI_LIST.reduce((acc, p) => acc + p.peminatLalu, 0);
+    const trenTotalPeminat = ((totalPeminatSekarang - totalPeminatLalu) / (totalPeminatLalu || 1)) * 100;
+
+    return {
+      totalProdi,
+      avgGradeSekarang: avgGradeSekarang.toFixed(1),
+      avgGradeLalu: avgGradeLalu.toFixed(1),
+      avgPeminatSekarang: Math.round(totalPeminatSekarang / (totalProdi || 1)),
+      avgPeminatLalu: Math.round(totalPeminatLalu / (totalProdi || 1)),
+      trenTotalPeminat: trenTotalPeminat.toFixed(1),
+    };
+  }, []);
+
+  const rows = useMemo(() => {
+    const query = deferredQ.trim().toLowerCase();
+    return PRODI_LIST.filter((p) => {
+      const ptn = ptnById(p.ptnId);
+      if (!ptn) return false;
+      if (jenis !== "Semua" && ptn.jenis !== jenis) return false;
+      if (rumpun !== "Semua" && p.rumpun !== rumpun) return false;
+      if (provinsi !== "Semua" && ptn.provinsi !== provinsi) return false;
+      if (query && !`${p.nama} ${ptn.nama} ${ptn.singkatan}`.toLowerCase().includes(query))
+        return false;
+      return true;
+    })
+      .map((p) => ({ prodi: p, ptn: ptnById(p.ptnId)! }))
+      .sort((a, b) => {
+        if (sortBy === "ketat") {
+          return b.prodi.keketatanSekarang - a.prodi.keketatanSekarang;
+        }
+        if (sortBy === "peminat") {
+          return b.prodi.peminatSekarang - a.prodi.peminatSekarang;
+        }
+        if (sortBy === "tren") {
+          return b.prodi.trenPeminatPersen - a.prodi.trenPeminatPersen;
+        }
+        if (sortBy === "grade") {
+          return b.prodi.gradeSekarang - a.prodi.gradeSekarang;
+        }
+        if (sortBy === "kuota") {
+          return b.prodi.kuotaSnbp - a.prodi.kuotaSnbp;
+        }
+        if (sortBy === "nama") {
+          return a.prodi.nama.localeCompare(b.prodi.nama);
+        }
+        return 0;
+      });
+  }, [deferredQ, jenis, rumpun, provinsi, sortBy]);
+
+  const totalProdi = rows.length;
+  const totalHalaman = Math.max(1, Math.ceil(totalProdi / perHalaman));
+  const currentPage = Math.min(halaman, totalHalaman);
+
+  const paginatedRows = useMemo(() => {
+    const start = (currentPage - 1) * perHalaman;
+    return rows.slice(start, start + perHalaman);
+  }, [rows, currentPage, perHalaman]);
+
+  return (
+    <AppShell>
+      <PageHeader
+        title="Database PTN & Daya Tampung SNBP"
+        description="Data acuan resmi sinkronisasi SNPMB BPPP Kemdikbudristek (https://snpmb.id/snbp/daya-tampung-snbp): daya tampung SNBP, riwayat peminat, rasio keketatan, dan mapel pendukung Kurikulum Merdeka."
+        badge="Data Acuan Resmi SNPMB"
+        actions={
+          <div className="flex items-center gap-2">
+            <a
+              href="https://snpmb.id/snbp/daya-tampung-snbp"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-emerald-600/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs font-semibold hover:bg-emerald-500/20 shadow-2xs transition-colors"
+            >
+              <ExternalLink className="size-3.5" /> Sumber Resmi SNPMB ↗
+            </a>
+            <Button
+              variant="outline"
+              size="sm"
+              className="border-border/80 hover:bg-muted/70 shadow-2xs font-medium h-8 text-xs"
+              onClick={() =>
+                exportCSV(
+                  "database-ptn-prodi-komparasi",
+                  rows.map(({ prodi, ptn }) => ({
+                    PTN: ptn.nama,
+                    Singkatan: ptn.singkatan,
+                    Jenis: ptn.jenis,
+                    Provinsi: ptn.provinsi,
+                    Prodi: prodi.nama,
+                    Rumpun: prodi.rumpun,
+                    "Kuota SNBP": prodi.kuotaSnbp,
+                    "Kuota SNBT": prodi.kuotaSnbt,
+                    "Kuota Mandiri": prodi.kuotaMandiri,
+                    "Peminat 2026/2027 (Sekarang)": prodi.peminatSekarang,
+                    "Peminat 2025/2026 (Lalu)": prodi.peminatLalu,
+                    "Tren Peminat (%)": `${prodi.trenPeminatPersen > 0 ? "+" : ""}${prodi.trenPeminatPersen}%`,
+                    "Keketatan 2026/2027": `${prodi.keketatanSekarang}:1`,
+                    "Keketatan 2025/2026": `${prodi.keketatanLalu}:1`,
+                    "Patokan Grade 2026/2027": prodi.gradeSekarang,
+                    "Patokan Grade 2025/2026": prodi.gradeLalu,
+                    "Mapel Pendukung": prodi.mapelPendukung.join(" | "),
+                  })),
+                )
+              }
+            >
+              <Download className="size-3.5 text-emerald-600 mr-1" /> Ekspor Komparasi CSV
+            </Button>
+          </div>
+        }
+      />
+
+      {/* Ringkasan Patokan Statistik */}
+      <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          label="Total Kampus PTN"
+          value={PTN_LIST.length}
+          hint={`${PTN_LIST.filter((p) => p.jenis === "Universitas").length} Universitas & Institut`}
+          icon={<GraduationCap className="size-4" />}
+        />
+        <StatCard
+          label="Total Program Studi"
+          value={PRODI_LIST.length}
+          hint={`${PRODI_LIST.filter((p) => p.rumpun === "Saintek").length} Saintek · ${PRODI_LIST.filter((p) => p.rumpun === "Soshum").length} Soshum`}
+          tone="info"
+          icon={<Building2 className="size-4" />}
+        />
+        <StatCard
+          label="Rata-rata Patokan Grade"
+          value={`${stats.avgGradeSekarang}`}
+          hint={`Thn Ini: ${stats.avgGradeSekarang} · Thn Lalu: ${stats.avgGradeLalu}`}
+          tone="default"
+          icon={<TrendingUp className="size-4" />}
+        />
+        <StatCard
+          label="Rata-rata Peminat / Prodi"
+          value={`${stats.avgPeminatSekarang.toLocaleString()}`}
+          hint={`Thn Lalu: ${stats.avgPeminatLalu.toLocaleString()} (${Number(stats.trenTotalPeminat) >= 0 ? "+" : ""}${stats.trenTotalPeminat}%)`}
+          tone="success"
+          icon={<ShieldCheck className="size-4" />}
+        />
+      </div>
+
+      {/* Panduan Patokan Multi-Tahun */}
+      <div className="mb-5 rounded-xl border border-sky-200 bg-sky-50/70 p-4 text-sky-950 dark:border-sky-900/50 dark:bg-sky-950/20 dark:text-sky-200">
+        <div className="flex items-start gap-3">
+          <div className="rounded-lg bg-sky-100 p-2 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300">
+            <Info className="size-5 shrink-0" />
+          </div>
+          <div className="text-xs space-y-1">
+            <p className="font-semibold text-sm text-sky-900 dark:text-sky-100">
+              Panduan Patokan Peminat & Grade Rapor (Tahun Sebelumnya vs Tahun Sekarang)
+            </p>
+            <p className="text-sky-800/90 dark:text-sky-300/90">
+              <strong>1. Peminat:</strong> Mengukur pergeseran antusiasme siswa antara tahun 2025/2026 dan tahun 2026/2027. Indikator <span className="inline-flex items-center text-rose-600 font-semibold"><ArrowUpRight className="size-3 inline" /> +%</span> menandakan persaingan meningkat pesat.
+            </p>
+            <p className="text-sky-800/90 dark:text-sky-300/90">
+              <strong>2. Patokan Grade:</strong> Estimasi passing grade nilai rata-rata rapor semester 1-5 yang aman untuk menembus prodi target berdasarkan tren historis penerimaan.
+            </p>
+            <p className="text-sky-800/90 dark:text-sky-300/90">
+              <strong>3. Keketatan:</strong> Rasio persaingan (1 : N). Misal <span className="font-semibold">30.4 : 1</span> artinya 1 kursi diperebutkan oleh 30 orang pendaftar.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Filter & Kontrol Tampilan */}
+      <Panel className="mb-5">
+        <div className="space-y-3">
+          {/* Baris Switcher Tahun & Sort */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-3">
+            <div className="flex items-center gap-1.5 bg-muted/60 p-1 rounded-lg border border-border/60">
+              <span className="text-xs font-medium text-muted-foreground px-2 flex items-center gap-1">
+                <Calendar className="size-3.5" /> Tampilan Patokan:
+              </span>
+              <button
+                type="button"
+                onClick={() => setModeTahun("komparasi")}
+                className={cn(
+                  "px-3 py-1 text-xs font-semibold rounded-md transition-all",
+                  modeTahun === "komparasi"
+                    ? "bg-primary text-primary-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground hover:bg-background/60",
+                )}
+              >
+                Komparasi 2 Tahun (Lengkap)
+              </button>
+              <button
+                type="button"
+                onClick={() => setModeTahun("2026")}
+                className={cn(
+                  "px-3 py-1 text-xs font-semibold rounded-md transition-all",
+                  modeTahun === "2026"
+                    ? "bg-primary text-primary-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground hover:bg-background/60",
+                )}
+              >
+                Tahun Sekarang (2026/2027)
+              </button>
+              <button
+                type="button"
+                onClick={() => setModeTahun("2025")}
+                className={cn(
+                  "px-3 py-1 text-xs font-semibold rounded-md transition-all",
+                  modeTahun === "2025"
+                    ? "bg-primary text-primary-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground hover:bg-background/60",
+                )}
+              >
+                Tahun Sebelumnya (2025/2026)
+              </button>
+            </div>
+
+            {/* Urutkan */}
+            <div className="flex items-center gap-2 text-xs">
+              <span className="text-muted-foreground font-medium">Urutkan:</span>
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as SortBy)}
+                className="h-8 rounded-lg border border-border bg-background px-2.5 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary/20"
+              >
+                <option value="ketat">Keketatan Tertinggi (Paling Kompetitif)</option>
+                <option value="peminat">Peminat Terbanyak (Paling Favorit)</option>
+                <option value="tren">Kenaikan Peminat Tertinggi (+%)</option>
+                <option value="grade">Patokan Grade Tertinggi</option>
+                <option value="kuota">Kuota SNBP Terbanyak</option>
+                <option value="nama">Nama Prodi (A-Z)</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Baris Filter Input */}
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Cari PTN / prodi target..."
+                className="pl-9"
+              />
+            </div>
+            <Select
+              label="Jenis Kampus"
+              value={jenis}
+              onChange={setJenis}
+              options={["Semua", "Universitas", "Politeknik", "PTKIN", "Kedinasan"]}
+            />
+            <Select label="Rumpun" value={rumpun} onChange={setRumpun} options={["Semua", "Saintek", "Soshum"]} />
+            <Select label="Provinsi" value={provinsi} onChange={setProvinsi} options={["Semua", ...provinsiList]} />
+          </div>
+        </div>
+      </Panel>
+
+      {/* Tabel Utama Program Studi */}
+      <Panel
+        title="Daftar Program Studi & Patokan Kelolosan"
+        description={`${rows.length} prodi ditampilkan • Mode: ${
+          modeTahun === "komparasi"
+            ? "Komparasi 2 Tahun (Tahun Sekarang vs Tahun Lalu)"
+            : modeTahun === "2026"
+              ? "Tahun Sekarang (2026/2027)"
+              : "Tahun Sebelumnya (2025/2026)"
+        }`}
+      >
+        <div className="max-h-[70vh] overflow-auto rounded-xl border border-border">
+          <table className="w-full min-w-[1100px] text-sm">
+            <thead className="sticky top-0 bg-muted/95 backdrop-blur z-10 border-b border-border shadow-2xs">
+              <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
+                <th className="px-3 py-3">PTN</th>
+                <th className="px-3 py-3">Program Studi</th>
+                <th className="px-3 py-3">Rumpun</th>
+                <th className="px-3 py-3 text-center">Kuota SNBP</th>
+
+                {/* Kolom Peminat */}
+                {modeTahun === "komparasi" && (
+                  <th className="px-3 py-3">
+                    <div>Jumlah Peminat</div>
+                    <div className="text-[10px] lowercase text-muted-foreground font-normal">
+                      2026 (Kini) vs 2025 (Lalu)
+                    </div>
+                  </th>
+                )}
+                {modeTahun === "2026" && (
+                  <th className="px-3 py-3">
+                    <div>Peminat 2026/2027</div>
+                    <div className="text-[10px] lowercase text-muted-foreground font-normal">Tahun Sekarang</div>
+                  </th>
+                )}
+                {modeTahun === "2025" && (
+                  <th className="px-3 py-3">
+                    <div>Peminat 2025/2026</div>
+                    <div className="text-[10px] lowercase text-muted-foreground font-normal">Tahun Sebelumnya</div>
+                  </th>
+                )}
+
+                {/* Kolom Keketatan */}
+                {modeTahun === "komparasi" && (
+                  <th className="px-3 py-3 text-center">
+                    <div>Rasio Keketatan</div>
+                    <div className="text-[10px] lowercase text-muted-foreground font-normal">Kini vs Lalu</div>
+                  </th>
+                )}
+                {modeTahun === "2026" && (
+                  <th className="px-3 py-3 text-center">
+                    <div>Keketatan 2026/2027</div>
+                    <div className="text-[10px] lowercase text-muted-foreground font-normal">Persaingan 1 : N</div>
+                  </th>
+                )}
+                {modeTahun === "2025" && (
+                  <th className="px-3 py-3 text-center">
+                    <div>Keketatan 2025/2026</div>
+                    <div className="text-[10px] lowercase text-muted-foreground font-normal">Persaingan 1 : N</div>
+                  </th>
+                )}
+
+                {/* Kolom Patokan Grade */}
+                {modeTahun === "komparasi" && (
+                  <th className="px-3 py-3">
+                    <div>Patokan Grade Rapor</div>
+                    <div className="text-[10px] lowercase text-muted-foreground font-normal">
+                      2026 (Baru) vs 2025 (Lalu)
+                    </div>
+                  </th>
+                )}
+                {modeTahun === "2026" && (
+                  <th className="px-3 py-3">
+                    <div>Patokan Grade 2026/2027</div>
+                    <div className="text-[10px] lowercase text-muted-foreground font-normal">Nilai Ambang Aman</div>
+                  </th>
+                )}
+                {modeTahun === "2025" && (
+                  <th className="px-3 py-3">
+                    <div>Patokan Grade 2025/2026</div>
+                    <div className="text-[10px] lowercase text-muted-foreground font-normal">Passing Histori</div>
+                  </th>
+                )}
+
+                <th className="px-3 py-3">Mapel Pendukung SNBP</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/70">
+              {paginatedRows.map(({ prodi, ptn }) => {
+                const ketatSekarang = prodi.keketatanSekarang;
+                const ketatLalu = prodi.keketatanLalu;
+                const deltaGrade = Number((prodi.gradeSekarang - prodi.gradeLalu).toFixed(1));
+
+                return (
+                  <tr key={prodi.id} className="hover:bg-muted/40 transition-colors">
+                    {/* PTN */}
+                    <td className="px-3 py-2.5">
+                      <p className="font-bold text-foreground">{ptn.singkatan}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {ptn.provinsi} · {ptn.jenis}
+                      </p>
+                    </td>
+
+                    {/* Prodi */}
+                    <td className="px-3 py-2.5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <p className="font-semibold text-foreground">{prodi.nama}</p>
+                        {prodi.portofolio && (
+                          <span
+                            className="rounded bg-amber-500/10 text-amber-700 dark:text-amber-300 px-1.5 py-0.5 text-[10px] font-semibold border border-amber-500/20"
+                            title={`Wajib Portofolio: ${prodi.portofolio}`}
+                          >
+                            Porto: {prodi.portofolio}
+                          </span>
+                        )}
+                        {prodi.kodeProdi && (
+                          <span className="text-[10px] text-muted-foreground font-mono">
+                            #{prodi.kodeProdi}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-muted-foreground">
+                        <span>SNBT: {prodi.kuotaSnbt}</span>
+                        <span>•</span>
+                        <span>Mandiri: {prodi.kuotaMandiri}</span>
+                      </div>
+                    </td>
+
+                    {/* Rumpun */}
+                    <td className="px-3 py-2.5">
+                      <Pill tone={prodi.rumpun === "Saintek" ? "info" : "primary"}>{prodi.rumpun}</Pill>
+                    </td>
+
+                    {/* Kuota SNBP */}
+                    <td className="px-3 py-2.5 text-center font-bold text-foreground">
+                      <span className="inline-block rounded-md bg-muted px-2 py-0.5 text-xs font-semibold">
+                        {prodi.kuotaSnbp}
+                      </span>
+                    </td>
+
+                    {/* Peminat */}
+                    {modeTahun === "komparasi" && (
+                      <td className="px-3 py-2.5">
+                        <div className="flex items-baseline gap-2">
+                          <span className="font-bold text-foreground">
+                            {prodi.peminatSekarang.toLocaleString()}
+                          </span>
+                          <span className="text-xs text-muted-foreground line-through">
+                            {prodi.peminatLalu.toLocaleString()}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1 mt-0.5">
+                          {prodi.trenPeminatPersen >= 0 ? (
+                            <span className="inline-flex items-center text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                              <ArrowUpRight className="size-3 mr-0.5" />+{prodi.trenPeminatPersen}%
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                              <ArrowDownRight className="size-3 mr-0.5" />{prodi.trenPeminatPersen}%
+                            </span>
+                          )}
+                          <span className="text-[10px] text-muted-foreground">vs thn lalu</span>
+                        </div>
+                      </td>
+                    )}
+                    {modeTahun === "2026" && (
+                      <td className="px-3 py-2.5">
+                        <span className="font-bold text-foreground">{prodi.peminatSekarang.toLocaleString()}</span>
+                        <p className="text-[11px] text-muted-foreground">Peminat 2026</p>
+                      </td>
+                    )}
+                    {modeTahun === "2025" && (
+                      <td className="px-3 py-2.5">
+                        <span className="font-bold text-foreground">{prodi.peminatLalu.toLocaleString()}</span>
+                        <p className="text-[11px] text-muted-foreground">Peminat 2025</p>
+                      </td>
+                    )}
+
+                    {/* Keketatan */}
+                    {modeTahun === "komparasi" && (
+                      <td className="px-3 py-2.5 text-center">
+                        <div className="flex items-center justify-center gap-1.5">
+                          <Pill
+                            tone={
+                              ketatSekarang > 20 ? "danger" : ketatSekarang > 10 ? "warning" : "success"
+                            }
+                          >
+                            {ketatSekarang.toFixed(1)} : 1
+                          </Pill>
+                          <span className="text-xs text-muted-foreground">({ketatLalu.toFixed(1)})</span>
+                        </div>
+                        <span className="block text-[10px] text-muted-foreground mt-0.5">
+                          {ketatSekarang > ketatLalu ? "Persaingan naik" : "Persaingan turun"}
+                        </span>
+                      </td>
+                    )}
+                    {modeTahun === "2026" && (
+                      <td className="px-3 py-2.5 text-center">
+                        <Pill
+                          tone={
+                            ketatSekarang > 20 ? "danger" : ketatSekarang > 10 ? "warning" : "success"
+                          }
+                        >
+                          {ketatSekarang.toFixed(1)} : 1
+                        </Pill>
+                      </td>
+                    )}
+                    {modeTahun === "2025" && (
+                      <td className="px-3 py-2.5 text-center">
+                        <Pill tone={ketatLalu > 20 ? "danger" : ketatLalu > 10 ? "warning" : "success"}>
+                          {ketatLalu.toFixed(1)} : 1
+                        </Pill>
+                      </td>
+                    )}
+
+                    {/* Patokan Grade */}
+                    {modeTahun === "komparasi" && (
+                      <td className="px-3 py-2.5">
+                        <div className="flex items-baseline gap-2">
+                          <span className="font-bold text-base text-foreground">
+                            {prodi.gradeSekarang.toFixed(1)}
+                          </span>
+                          <span className="text-xs text-muted-foreground">
+                            (Thn lalu: {prodi.gradeLalu.toFixed(1)})
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1 text-[11px]">
+                          {deltaGrade > 0 ? (
+                            <span className="text-rose-600 dark:text-rose-400 font-medium">
+                              +{deltaGrade} poin
+                            </span>
+                          ) : deltaGrade < 0 ? (
+                            <span className="text-emerald-600 dark:text-emerald-400 font-medium">
+                              {deltaGrade} poin
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground">Sama persis</span>
+                          )}
+                          <span className="text-[10px] text-muted-foreground">ambang aman</span>
+                        </div>
+                      </td>
+                    )}
+                    {modeTahun === "2026" && (
+                      <td className="px-3 py-2.5">
+                        <span className="font-bold text-base text-foreground">
+                          {prodi.gradeSekarang.toFixed(1)}
+                        </span>
+                        <p className="text-[11px] text-muted-foreground">Ambang Aman 2026</p>
+                      </td>
+                    )}
+                    {modeTahun === "2025" && (
+                      <td className="px-3 py-2.5">
+                        <span className="font-bold text-base text-foreground">
+                          {prodi.gradeLalu.toFixed(1)}
+                        </span>
+                        <p className="text-[11px] text-muted-foreground">Passing Histori 2025</p>
+                      </td>
+                    )}
+
+                    {/* Mapel Pendukung */}
+                    <td className="px-3 py-2.5 text-xs text-muted-foreground max-w-[200px]">
+                      <span className="font-medium text-foreground/90">
+                        {prodi.mapelPendukung.join(", ")}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+              {rows.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="px-4 py-12 text-center text-xs text-muted-foreground">
+                    Tidak ada data program studi atau kampus yang sesuai kriteria pencarian.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Bar Navigasi Paginasi Cepat */}
+        {totalProdi > 0 && (
+          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-t border-border/60 pt-3 text-xs">
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <span>
+                Menampilkan{" "}
+                <strong className="text-foreground">
+                  {((currentPage - 1) * perHalaman + 1).toLocaleString()}
+                </strong>{" "}
+                –{" "}
+                <strong className="text-foreground">
+                  {Math.min(currentPage * perHalaman, totalProdi).toLocaleString()}
+                </strong>{" "}
+                dari <strong className="text-foreground">{totalProdi.toLocaleString()}</strong> prodi
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-1.5 text-muted-foreground">
+                <span className="text-[11px]">Tampilkan:</span>
+                <select
+                  value={perHalaman}
+                  onChange={(e) => {
+                    setPerHalaman(Number(e.target.value));
+                    setHalaman(1);
+                  }}
+                  className="rounded-lg border border-border bg-background px-2 py-1 text-xs font-medium text-foreground outline-none focus:border-emerald-500"
+                >
+                  <option value={25}>25 baris</option>
+                  <option value={50}>50 baris</option>
+                  <option value={100}>100 baris</option>
+                </select>
+              </div>
+
+              {totalHalaman > 1 && (
+                <div className="flex items-center gap-1">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={currentPage <= 1}
+                    onClick={() => setHalaman(1)}
+                    className="h-7 w-7 p-0"
+                    title="Halaman Pertama"
+                  >
+                    <ChevronsLeft className="size-3.5" />
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={currentPage <= 1}
+                    onClick={() => setHalaman((p) => Math.max(1, p - 1))}
+                    className="h-7 w-7 p-0"
+                    title="Halaman Sebelumnya"
+                  >
+                    <ChevronLeft className="size-3.5" />
+                  </Button>
+
+                  <div className="flex items-center px-2 text-xs font-medium text-muted-foreground">
+                    Hal <span className="mx-1 font-bold text-foreground">{currentPage}</span> / {totalHalaman}
+                  </div>
+
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={currentPage >= totalHalaman}
+                    onClick={() => setHalaman((p) => Math.min(totalHalaman, p + 1))}
+                    className="h-7 w-7 p-0"
+                    title="Halaman Selanjutnya"
+                  >
+                    <ChevronRight className="size-3.5" />
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={currentPage >= totalHalaman}
+                    onClick={() => setHalaman(totalHalaman)}
+                    className="h-7 w-7 p-0"
+                    title="Halaman Terakhir"
+                  >
+                    <ChevronsRight className="size-3.5" />
+                  </Button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </Panel>
+
+      {/* Jejak Alumni */}
+      <Panel className="mt-5" title="Jejak Alumni SMA NU Kaplongan" description="Referensi historis penerimaan alumni sekolah pada seleksi sebelumnya">
+        <div className="overflow-auto rounded-xl border border-border">
+          <table className="w-full min-w-[600px] text-sm">
+            <thead className="bg-muted/70">
+              <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
+                <th className="px-3 py-2.5">Nama Alumni</th>
+                <th className="px-3 py-2.5">Tahun Masuk</th>
+                <th className="px-3 py-2.5">PTN</th>
+                <th className="px-3 py-2.5">Prodi</th>
+                <th className="px-3 py-2.5">Jalur Seleksi</th>
+                <th className="px-3 py-2.5">Nilai Rapor Masuk</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ALUMNI.map((a) => (
+                <tr key={`${a.nama}-${a.tahun}`} className="border-t border-border/70 hover:bg-muted/30">
+                  <td className="px-3 py-2 font-medium">{a.nama}</td>
+                  <td className="px-3 py-2">{a.tahun}</td>
+                  <td className="px-3 py-2 font-semibold text-primary">{a.ptn}</td>
+                  <td className="px-3 py-2">{a.prodi}</td>
+                  <td className="px-3 py-2">
+                    <Pill tone="primary">{a.jalur}</Pill>
+                  </td>
+                  <td className="px-3 py-2 font-bold text-foreground">{a.nilai}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Panel>
+    </AppShell>
+  );
+}
