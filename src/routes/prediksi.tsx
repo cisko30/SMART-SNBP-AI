@@ -1924,7 +1924,7 @@ function HalamanPrediksi() {
       <Panel
         className="mb-5 border-border/80 shadow-xs"
         title="Rekomendasi Pilihan 2 & Alternatif Serumpun (Alur Resmi SNBP)"
-        description={`Kaidah SNPMB: Pilihan 1 adalah target impian (${prodi.nama} - ${ptn.singkatan}). Pilihan 2 WAJIB berfungsi sebagai Opsi Pengaman (Safety Net) dengan peluang lebih realistis, dan minimal 1 PTN berada di Jawa Barat.`}
+        description={`Kaidah SNPMB: Pilihan 1 adalah target impian (${p1Prodi.nama} - ${p1Ptn.singkatan}). Pilihan 2 WAJIB berfungsi sebagai Opsi Pengaman (Safety Net) dengan peluang lebih realistis, dan minimal 1 PTN berada di Jawa Barat.`}
       >
         {/* Panduan Alur & Regulasi SNBP */}
         <div className="mb-4 rounded-xl border border-primary/20 bg-primary/[0.03] p-3 text-xs leading-relaxed text-muted-foreground">
@@ -1932,20 +1932,20 @@ function HalamanPrediksi() {
             <span className="flex items-center gap-1.5 text-xs text-primary">
               <Compass className="size-4 text-primary" /> Alur & Kaidah Strategis Pemilihan SNBP 2026/2027
             </span>
-            {ptn.provinsi !== "Jawa Barat" ? (
+            {p1Ptn.provinsi !== "Jawa Barat" ? (
               <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-300 flex items-center gap-1">
-                <AlertTriangle className="size-3" /> Pilihan 1 di Luar Jabar ({ptn.provinsi}) → Pilihan 2 WAJIB di Jawa Barat
+                <AlertTriangle className="size-3" /> Pilihan 1 di Luar Jabar ({p1Ptn.provinsi}) → Pilihan 2 WAJIB di Jawa Barat
               </span>
             ) : (
               <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
-                <CheckCircle2 className="size-3" /> Pilihan 1 di Jawa Barat ({ptn.singkatan})
+                <CheckCircle2 className="size-3" /> Pilihan 1 di Jawa Barat ({p1Ptn.singkatan})
               </span>
             )}
           </div>
           <div className="grid gap-2 sm:grid-cols-3 text-[11px]">
             <div className="flex items-start gap-1.5">
               <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-primary/20 text-[10px] font-bold text-primary">1</span>
-              <span><strong>Pilihan 1 (Utama):</strong> Target impian siswa ({prodi.nama} - {ptn.singkatan} · {hasilAsli.peluang}%).</span>
+              <span><strong>Pilihan 1 (Utama):</strong> Target impian siswa ({p1Prodi.nama} - {p1Ptn.singkatan} · {p1Hasil.peluang}%).</span>
             </div>
             <div className="flex items-start gap-1.5">
               <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">2</span>
@@ -2006,8 +2006,14 @@ function HalamanPrediksi() {
                     {kemiripan}% Mirip
                   </span>
                   {adaAlumni ? (
-                    <span className="rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400 flex items-center gap-1 border border-emerald-500/20">
-                      <Award className="size-2.5" /> {jumlahAlumni} Alumni SMA NU
+                    <span
+                      className={`rounded-md px-1.5 py-0.5 text-[10px] font-medium flex items-center gap-1 border ${
+                        h.jumlahAlumniSnbp > 0
+                          ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                          : "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20"
+                      }`}
+                    >
+                      <Award className="size-2.5" /> {jumlahAlumni} Alumni ({h.jumlahAlumniSnbp} SNBP)
                     </span>
                   ) : null}
                   {isJabar ? (
@@ -2032,8 +2038,8 @@ function HalamanPrediksi() {
                     <strong className="font-semibold text-foreground">{p.kuotaSnbp} Kursi</strong>
                   </div>
                   <div>
-                    <span className="text-muted-foreground block text-[9.5px]">Min. Grade</span>
-                    <strong className="font-semibold text-foreground">{p.gradeSekarang}</strong>
+                    <span className="text-muted-foreground block text-[9.5px]">Target Kalibrasi</span>
+                    <strong className="font-semibold text-foreground">{h.passingGradeTarget}</strong>
                   </div>
                 </div>
 

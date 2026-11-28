@@ -822,12 +822,50 @@ export interface RekomendasiTerdekat {
   isJabar: boolean;
 }
 
+const WILAYAH_PRIORITAS_JAWA = new Set([
+  "Jawa Barat",
+  "DKI Jakarta",
+  "Jakarta Raya",
+  "Banten",
+  "Jawa Tengah",
+  "DI Yogyakarta",
+  "Yogyakarta",
+  "Jawa Timur",
+]);
+
+const PTN_PRIORITAS_KAPLONGAN = new Set([
+  "upi",
+  "unsoed",
+  "upnyk",
+  "polindra",
+  "unsika",
+  "unair",
+  "uinsgd",
+  "unpad",
+  "itb",
+  "ipb",
+  "unsil",
+  "polban",
+  "undip",
+  "uns",
+  "ugm",
+  "ui",
+  "uny",
+  "untirta",
+  "unnes",
+]);
+
+function isProdiPortofolioKhusus(nama: string): boolean {
+  return /olahraga|jasmani|kepelatihan|seni rupa|seni musik|seni tari|sendratasik|teater|pedalangan|karawitan|kriya|film dan televisi/i.test(
+    nama,
+  );
+}
+
 /**
  * Rekomendasi alternatif Pilihan 2 Terbaik & Strategi Lolos SNBP:
- * - Prioritas regulasi wilayah Jawa Barat bila Pilihan 1 berada di luar provinsi.
- * - Memprioritaskan kampus dengan rekam jejak alumni SMA NU Kaplongan.
- * - Mencocokkan mapel pendukung dengan mapel terkuat siswa.
- * - Diversifikasi kampus agar tidak monoton pada satu universitas.
+ * - Memfilter prodi portofolio khusus (seni/olahraga) kecuali target asal juga serumpun.
+ * - Prioritas regulasi wilayah Jawa Barat & Pulau Jawa agar tidak direkomendasikan kampus luar pulau yang jauh.
+ * - Memprioritaskan kampus dengan rekam jejak alumni jalur SNBP/rapor SMA NU Kaplongan.
  */
 export function rekomendasiAlternatif(
   rekap: RekapSiswa,
@@ -836,7 +874,7 @@ export function rekomendasiAlternatif(
 ): RekomendasiAlternatif[] {
   const ptnAsal = ptnById(prodi.ptnId);
   const ptnAsalDiLuarJabar = ptnAsal && ptnAsal.provinsi !== "Jawa Barat";
-  const rumpunSiswa = rekap.siswa.jurusan === "IPS" ? "Soshum" : "Saintek";
+  const allowPortofolioKhusus = isProdiPortofolioKhusus(prodi.nama);
 
   const mapelKuat = mapelOf(rekap.siswa.jurusan)
     .map((m) => ({ m, n: rataMapel(rekap.siswa, m) }))
@@ -844,25 +882,26 @@ export function rekomendasiAlternatif(
     .slice(0, 3)
     .map((x) => x.m);
 
-  // Saring pool kandidat relevan (PTN sama, alumni, regulasi Jabar, mapel selaras)
-  // Menghindari iterasi penuh 5,000+ prodi demi performa instan dan bebas limit Cloudflare Worker
+  // Saring & urutkan prioritas regional (Jawa Barat -> Pulau Jawa -> Mitra Alumni) sebelum membatasi pool
   const candidatePool = PRODI_LIST.filter((p) => {
     if (p.id === prodi.id) return false;
     if (rekap.siswa.jurusan === "IPS" && p.rumpun === "Saintek") return false;
-    if (p.ptnId === prodi.ptnId) return true;
+    if (!allowPortofolioKhusus && isProdiPortofolioKhusus(p.nama)) return false;
     const ptnTarget = ptnById(p.ptnId);
     if (!ptnTarget) return false;
-    if (ptnAsalDiLuarJabar && ptnTarget.provinsi === "Jawa Barat") return true;
-    if (
-      ["polindra", "unpad", "itb", "ipb", "upi", "uinsgd", "uinsiber", "unsoed", "undip", "uns", "ugm", "ui", "polban"].includes(
-        p.ptnId.toLowerCase(),
-      )
-    ) {
-      return true;
-    }
+    if (p.ptnId === prodi.ptnId || PTN_PRIORITAS_KAPLONGAN.has(p.ptnId.toLowerCase())) return true;
     const cocokMapel = p.mapelPendukung.some((m) => mapelKuat.includes(m));
-    return cocokMapel && ["Jawa Barat", "Jawa Tengah", "DKI Jakarta", "DI Yogyakarta"].includes(ptnTarget.provinsi);
-  }).slice(0, 80);
+    return cocokMapel && WILAYAH_PRIORITAS_JAWA.has(ptnTarget.provinsi);
+  })
+    .sort((a, b) => {
+      const pA = ptnById(a.ptnId);
+      const pB = ptnById(b.ptnId);
+      const score = (p: JurusanPTN, ptn: PTN | undefined) =>
+        (ptn?.provinsi === "Jawa Barat" ? 40 : WILAYAH_PRIORITAS_JAWA.has(ptn?.provinsi ?? "") ? 20 : 0) +
+        (PTN_PRIORITAS_KAPLONGAN.has(p.ptnId.toLowerCase()) ? 15 : 0);
+      return score(b, pB) - score(a, pA);
+    })
+    .slice(0, 120);
 
   const candidates = candidatePool.map((p) => {
     const ptnTarget = ptnById(p.ptnId)!;
@@ -951,27 +990,40 @@ export function rekomendasiTerdekat(
     .split(/\s+/)
     .filter((t) => t.length > 2);
 
-  // Pool calon prodi yang relevan (PTN sama, kluster sama, kemiripan kata kunci nama prodi, alumni mitra)
-  // Dibatasi ke kandidat paling relevan agar respon instan & hemat CPU worker
+  const allowPortofolioKhusus = isProdiPortofolioKhusus(prodi.nama);
+
+  // Prioritaskan prodi Jawa Barat / Pulau Jawa / Mitra Alumni & prodi sejenis tanpa terpotong urutan abjad PTN luar pulau
   const candidatePool = PRODI_LIST.filter((p) => {
     if (p.id === prodi.id) return false;
     if (rekap.siswa.jurusan === "IPS" && p.rumpun === "Saintek") return false;
-    if (p.ptnId === prodi.ptnId) return true;
+    if (!allowPortofolioKhusus && isProdiPortofolioKhusus(p.nama)) return false;
     const ptnTarget = ptnById(p.ptnId);
     if (!ptnTarget) return false;
     const klusterTarget = klusterOf(p.nama);
-    if (klusterAsal === klusterTarget) return true;
+    const samaKluster = klusterAsal === klusterTarget;
     const pNamaLower = p.nama.toLowerCase();
-    if (tokensAsal.some((t) => pNamaLower.includes(t))) return true;
-    if (
-      ["polindra", "unpad", "itb", "ipb", "upi", "uinsgd", "uinsiber", "unsoed", "undip", "uns", "polban"].includes(
-        p.ptnId.toLowerCase(),
-      )
-    ) {
-      return true;
-    }
-    return false;
-  }).slice(0, 80);
+    const namaMirip = tokensAsal.some((t) => pNamaLower.includes(t));
+    const isJawaOrMitra =
+      WILAYAH_PRIORITAS_JAWA.has(ptnTarget.provinsi) || PTN_PRIORITAS_KAPLONGAN.has(p.ptnId.toLowerCase());
+    if (!isJawaOrMitra && !namaMirip) return false;
+    return p.ptnId === prodi.ptnId || samaKluster || namaMirip || PTN_PRIORITAS_KAPLONGAN.has(p.ptnId.toLowerCase());
+  })
+    .sort((a, b) => {
+      const pA = ptnById(a.ptnId);
+      const pB = ptnById(b.ptnId);
+      const rankPool = (p: JurusanPTN, ptn: PTN | undefined) => {
+        const isSame = p.nama.toLowerCase().trim() === prodi.nama.toLowerCase().trim();
+        const isKluster = klusterOf(p.nama) === klusterAsal;
+        return (
+          (isSame ? 50 : 0) +
+          (isKluster ? 30 : 0) +
+          (ptn?.provinsi === "Jawa Barat" ? 35 : WILAYAH_PRIORITAS_JAWA.has(ptn?.provinsi ?? "") ? 18 : 0) +
+          (PTN_PRIORITAS_KAPLONGAN.has(p.ptnId.toLowerCase()) ? 12 : 0)
+        );
+      };
+      return rankPool(b, pB) - rankPool(a, pA);
+    })
+    .slice(0, 140);
 
   const allCandidates = candidatePool.map((p) => {
     const ptnTarget = ptnById(p.ptnId)!;
@@ -1065,52 +1117,78 @@ export function rekomendasiTerdekat(
     return true;
   }
 
-  // 1. SLOT 1: 🛡️ Opsi Pengaman Utama (Safety Net Pilihan 2)
-  pickBest(
-    (c) => !c.isSameName && (c.hasil.peluang >= 60 || c.selisihPeluang >= 3.5),
+  // 1. SLOT 1: 🛡️ Opsi Pengaman Utama (Safety Net Pilihan 2 — wajib lebih tinggi peluangnya & diutamakan Jawa)
+  const safetyOk = pickBest(
+    (c) => !c.isSameName && c.selisihPeluang >= 4 && c.hasil.peluang >= 50,
     "Opsi Pengaman (Safety)",
     (c) =>
-      `Jaring Pengaman Utama: Estimasi indeks ${c.hasil.peluang}% (${c.selisihPeluang >= 0 ? "+" : ""}${c.selisihPeluang}% vs Pilihan 1) dengan keketatan ${c.hasil.rasioKeketatan}:1, lebih realistis sebagai opsi pengaman Pilihan 2.`,
-    (c) => c.hasil.peluang * 1.5 - c.hasil.rasioKeketatan,
+      `Jaring Pengaman Utama: Estimasi indeks ${c.hasil.peluang}% (+${c.selisihPeluang}% vs Pilihan 1) dengan keketatan ${c.hasil.rasioKeketatan}:1 di ${c.ptn.provinsi}.`,
+    (c) =>
+      c.hasil.peluang * 1.3 +
+      (c.isJabar ? 20 : WILAYAH_PRIORITAS_JAWA.has(c.ptn.provinsi) ? 12 : -25) +
+      (c.samaKluster ? 15 : 0) -
+      c.hasil.rasioKeketatan,
   );
-
-  // 2. SLOT 2: 📍 Wajib Jawa Barat (Kepatuhan Regulasi SNPMB)
-  if (ptnAsalDiLuarJabar) {
+  if (!safetyOk) {
     pickBest(
-      (c) => c.isJabar && !c.isSameName,
-      "Wajib Jawa Barat (Regulasi)",
+      (c) => !c.isSameName && c.hasil.peluang >= Math.max(45, hasilAsli.peluang),
+      "Opsi Pengaman (Safety)",
       (c) =>
-        `Kepatuhan Regulasi SNPMB: Pilihan 1 (${ptnAsal.singkatan}) di luar Jabar, sehingga Pilihan 2 WAJIB di Jawa Barat (${c.ptn.singkatan}) · Estimasi ${c.hasil.peluang}%.`,
-      (c) => c.hasil.peluang + (c.jumlahAlumniSnbp > 0 ? 25 : c.adaAlumni ? 5 : 0),
+        `Opsi Pengaman Pilihan 2: Estimasi indeks ${c.hasil.peluang}% (${c.selisihPeluang >= 0 ? "+" : ""}${c.selisihPeluang}% vs Pilihan 1) dengan keketatan ${c.hasil.rasioKeketatan}:1.`,
+      (c) => c.hasil.peluang + (c.isJabar ? 15 : 0) - c.hasil.rasioKeketatan,
     );
-  } else {
+  }
+
+  // 2. SLOT 2: 📍 Wajib Jawa Barat (Kepatuhan Regulasi SNPMB — utamakan kluster serumpun)
+  const jabarAlasan = (c: (typeof allCandidates)[number]) =>
+    ptnAsalDiLuarJabar
+      ? `Kepatuhan Regulasi SNPMB: Pilihan 1 (${ptnAsal.singkatan}) di luar Jabar, sehingga Pilihan 2 WAJIB di Jawa Barat (${c.ptn.singkatan}) · Estimasi ${c.hasil.peluang}%.`
+      : `Optimasi Kuota Jawa Barat: PTN di provinsi asal sekolah (${c.ptn.singkatan}) dengan estimasi ${c.hasil.peluang}% dan daya tampung ${c.prodi.kuotaSnbp} kursi.`;
+
+  const jabarSameCluster = pickBest(
+    (c) => c.isJabar && !c.isSameName && (c.samaKluster || c.kemiripan >= 45),
+    "Wajib Jawa Barat (Regulasi)",
+    jabarAlasan,
+    (c) => c.hasil.peluang + (c.samaKluster ? 25 : 0) + (c.jumlahAlumniSnbp > 0 ? 20 : 0),
+  );
+  if (!jabarSameCluster) {
     pickBest(
       (c) => c.isJabar && !c.isSameName,
       "Wajib Jawa Barat (Regulasi)",
-      (c) =>
-        `Optimasi Kuota Jawa Barat: PTN di provinsi asal sekolah (${c.ptn.singkatan}) dengan estimasi ${c.hasil.peluang}% dan daya tampung ${c.prodi.kuotaSnbp} kursi.`,
+      jabarAlasan,
       (c) => c.hasil.peluang + (c.jumlahAlumniSnbp > 0 ? 20 : c.adaAlumni ? 5 : 0),
     );
   }
 
-  // 3. SLOT 3: 🎓 Rekam Jejak Alumni SMA NU Kaplongan (utamakan jalur SNBP/rapor)
-  pickBest(
-    (c) => c.adaAlumni,
+  // 3. SLOT 3: 🎓 Rekam Jejak Alumni SMA NU Kaplongan (utamakan jalur SNBP/rapor!)
+  const snbpAlumniOk = pickBest(
+    (c) => c.jumlahAlumniSnbp > 0,
     "Rekam Jejak Alumni",
     (c) =>
-      c.jumlahAlumniSnbp > 0
-        ? `Didukung ${c.jumlahAlumniSnbp} alumni jalur SNBP/rapor (total ${c.jumlahAlumni} alumni) di ${c.ptn.singkatan} · Estimasi ${c.hasil.peluang}%.`
-        : `Tercatat ${c.jumlahAlumni} alumni non-SNBP (belum ada alumni SNBP) di ${c.ptn.singkatan} · Estimasi ${c.hasil.peluang}%.`,
-    (c) => c.jumlahAlumniSnbp * 30 + c.jumlahAlumni * 5 + c.hasil.peluang,
+      `Didukung ${c.jumlahAlumniSnbp} alumni jalur SNBP/rapor (total ${c.jumlahAlumni} alumni) di ${c.ptn.singkatan} · Estimasi ${c.hasil.peluang}%.`,
+    (c) => c.jumlahAlumniSnbp * 30 + (c.samaKluster ? 20 : 0) + c.hasil.peluang,
   );
+  if (!snbpAlumniOk) {
+    pickBest(
+      (c) => c.adaAlumni,
+      "Rekam Jejak Alumni",
+      (c) =>
+        `Tercatat ${c.jumlahAlumni} alumni non-SNBP (belum ada alumni SNBP) di ${c.ptn.singkatan} · Estimasi ${c.hasil.peluang}%.`,
+      (c) => c.jumlahAlumni * 5 + (WILAYAH_PRIORITAS_JAWA.has(c.ptn.provinsi) ? 15 : 0) + c.hasil.peluang,
+    );
+  }
 
-  // 4. SLOT 4: ⚖️ Target Setara (Realistis)
+  // 4. SLOT 4: ⚖️ Target Setara (Realistis — utamakan Pulau Jawa & serumpun)
   pickBest(
-    (c) => !c.isSameName && c.hasil.peluang >= 45,
+    (c) => !c.isSameName && c.hasil.peluang >= 42,
     "Target Setara (Realistis)",
     (c) =>
       `Pilihan Setara Realistis: Target terkalibrasi ${c.hasil.passingGradeTarget} di kluster ${c.kluster} · Estimasi ${c.hasil.peluang}%.`,
-    (c) => c.kemiripan * 0.6 + c.hasil.peluang * 0.4,
+    (c) =>
+      c.kemiripan * 0.5 +
+      c.hasil.peluang * 0.5 +
+      (WILAYAH_PRIORITAS_JAWA.has(c.ptn.provinsi) ? 18 : 0) +
+      (c.samaKluster ? 15 : 0),
   );
 
   // 5. SLOT 5: 🧬 Inovasi & Tren Serumpun
