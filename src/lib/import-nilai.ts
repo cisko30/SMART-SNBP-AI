@@ -184,21 +184,75 @@ function cocokkanMapel(header: string): string | null {
   return SEMUA_MAPEL.find((m) => key(m).startsWith(k) && k.length >= 4) ?? null;
 }
 
+const phoneticKey = (v: unknown) =>
+  key(v)
+    .replace(/[fv]/g, "p")
+    .replace(/([a-z0-9])\1+/g, "$1");
+
+const nameTokens = (v: unknown) =>
+  norm(v)
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+
+function cariSiswaByNama(rawNama: unknown) {
+  const exact = key(rawNama);
+  if (!exact) return null;
+
+  // 1. Persis (tanpa spasi/tanda baca)
+  const exactHits = SISWA.filter((s) => key(s.nama) === exact);
+  if (exactHits.length === 1) return exactHits[0];
+
+  // 2. Varian ejaan fonetik Indonesia (mis. f/p, huruf ganda ss/s, yy/y)
+  const phon = phoneticKey(rawNama);
+  const phonHits = SISWA.filter((s) => phoneticKey(s.nama) === phon);
+  if (phonHits.length === 1) return phonHits[0];
+
+  // 3. Token nama yang unik (mis. nama depan+tengah cocok tepat 1 siswa aktif)
+  const qTokens = nameTokens(rawNama);
+  if (qTokens.length >= 2) {
+    const tokenHits = SISWA.filter((s) => {
+      const sTokens = nameTokens(s.nama);
+      return (
+        (sTokens.length >= qTokens.length &&
+          qTokens.every((t, i) => sTokens[i] === t || phoneticKey(sTokens[i]) === phoneticKey(t))) ||
+        (qTokens.length >= sTokens.length &&
+          sTokens.every((t, i) => qTokens[i] === t || phoneticKey(qTokens[i]) === phoneticKey(t)))
+      );
+    });
+    if (tokenHits.length === 1) return tokenHits[0];
+  }
+
+  return null;
+}
+
 function cariSiswa(row: Record<string, unknown>, kolom: Record<string, string>) {
+  // Prioritaskan pencocokan berdasarkan Nama jika kolom nama tersedia, sambil tetap dukung NISN/NIS
+  const namaRaw = kolom.nama ? row[kolom.nama] : "";
+  if (key(namaRaw)) {
+    const byName = cariSiswaByNama(namaRaw);
+    if (byName) return byName;
+  }
   const nisn = norm(row[kolom.nisn]);
   const nis = norm(row[kolom.nis]);
-  const nama = key(row[kolom.nama]);
   return (
     (nisn && SISWA.find((s) => s.nisn === nisn)) ||
     (nis && SISWA.find((s) => s.nis === nis)) ||
-    (nama && SISWA.find((s) => key(s.nama) === nama)) ||
     null
   );
+}
+
+function deteksiSemesterDariNamaFile(filename: string): number | null {
+  const m = filename.match(/(?:semester|smt)[-_\s]*([1-5])\b/i);
+  return m ? Number(m[1]) : null;
 }
 
 export async function importNilaiFile(file: File, semesterDefault: number): Promise<HasilImport> {
   const buf = await file.arrayBuffer();
   const wb = XLSX.read(buf, { type: "array" });
+  const semDariFile = deteksiSemesterDariNamaFile(file.name);
+  const effectiveDefaultSem = semDariFile ?? semesterDefault;
   const hasil: HasilImport = {
     siswaTerupdate: 0,
     nilaiTerupdate: 0,
@@ -244,10 +298,10 @@ export async function importNilaiFile(file: File, semesterDefault: number): Prom
         if (label) hasil.barisTidakDikenal.push(label);
         continue;
       }
-      const semRaw = kolom.semester ? Number(norm(row[kolom.semester])) : semesterDefault;
+      const semRaw = kolom.semester ? Number(norm(row[kolom.semester])) : effectiveDefaultSem;
       const sem = SEMESTERS.includes(semRaw as (typeof SEMESTERS)[number])
         ? semRaw
-        : semesterDefault;
+        : effectiveDefaultSem;
       const mapelValid = mapelOf(siswa.jurusan);
 
       for (const { header, mapel } of mapelKolom) {
