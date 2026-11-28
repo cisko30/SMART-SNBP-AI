@@ -1,7 +1,7 @@
 name = "smart-snbp-kaplongan"
 compatibility_date = "2024-09-23"
 compatibility_flags = ["nodejs_compat"]
-pages_build_output_dir = ".output/public"
+pages_build_output_dir = "dist"
 
 # Database utama aplikasi telah dimigrasi penuh ke Firebase Cloud Firestore (Real-Time Multi-Device).
 # Backup berkala dikelola menuju Google Drive & Google Colab.
