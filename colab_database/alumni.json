@@ -1,322 +1,1450 @@
 [
   {
-    "nama": "Muhammad Arifin",
-    "tahun": 2024,
-    "ptn": "POLINDRA",
-    "nilai": 86.5,
-    "jalur": "SNBP",
-    "prodi": "Rekayasa Perangkat Lunak"
-  },
-  {
-    "nilai": 84.3,
-    "tahun": 2023,
-    "ptn": "POLINDRA",
-    "jalur": "SNBP",
-    "prodi": "D3 Teknik Pendingin dan Tata Udara",
-    "nama": "Bayu Pamungkas"
-  },
-  {
-    "nilai": 85,
-    "tahun": 2024,
-    "nama": "Ikhwan Setiawan",
-    "prodi": "D4 Perancangan Manufaktur",
-    "jalur": "SNBP",
-    "ptn": "POLINDRA"
-  },
-  {
-    "jalur": "SNBP",
-    "prodi": "D4 Sistem Informasi Kota Cerdas",
-    "ptn": "POLINDRA",
-    "nama": "Dewi Safitri",
-    "tahun": 2023,
-    "nilai": 85.8
-  },
-  {
-    "nama": "Rahmat Hidayat",
-    "ptn": "POLINDRA",
-    "tahun": 2022,
-    "nilai": 83.2,
-    "jalur": "SNBT",
-    "prodi": "D3 Teknik Mesin"
-  },
-  {
-    "jalur": "SPAN",
-    "prodi": "Perbankan Syariah",
-    "nilai": 87.2,
-    "ptn": "UIN Siber Cirebon",
-    "tahun": 2024,
-    "nama": "Siti Nur Aisyah"
-  },
-  {
-    "nilai": 86.4,
-    "tahun": 2024,
-    "nama": "Faizal Akbar",
-    "ptn": "UIN Siber Cirebon",
-    "prodi": "Pendidikan Agama Islam (PAI)",
-    "jalur": "SPAN"
-  },
-  {
-    "nama": "Nurul Komariyah",
-    "ptn": "UIN Siber Cirebon",
-    "tahun": 2023,
-    "nilai": 85.6,
-    "prodi": "Komunikasi dan Penyiaran Islam (KPI)",
-    "jalur": "SPAN"
-  },
-  {
-    "jalur": "SPAN",
-    "prodi": "Pendidikan Guru Madrasah Ibtidaiyah (PGMI)",
-    "ptn": "UIN Siber Cirebon",
-    "nama": "Imas Masitoh",
-    "tahun": 2024,
-    "nilai": 86
-  },
-  {
-    "ptn": "UNPAD",
-    "jalur": "SNBP",
-    "prodi": "Ilmu Hukum",
-    "tahun": 2024,
-    "nama": "Fikri Maulana",
-    "nilai": 88.4
-  },
-  {
-    "nilai": 90.5,
-    "nama": "Kania Zahra",
-    "tahun": 2023,
-    "jalur": "SNBP",
-    "prodi": "Farmasi",
-    "ptn": "UNPAD"
-  },
-  {
-    "ptn": "UNPAD",
-    "prodi": "Ilmu Gizi",
-    "jalur": "SNBP",
-    "tahun": 2024,
-    "nilai": 88.9,
-    "nama": "Putri Anggraini"
-  },
-  {
-    "prodi": "Pendidikan Guru SD",
-    "jalur": "SNBP",
+    "prodi": "Geografi",
     "ptn": "UPI",
-    "nama": "Rina Anggraeni",
-    "tahun": 2024,
-    "nilai": 87.6
-  },
-  {
-    "tahun": 2023,
-    "ptn": "UPI",
-    "nilai": 88,
-    "nama": "Budi Santoso",
     "jalur": "SNBP",
-    "prodi": "Pendidikan Matematika"
-  },
-  {
-    "nilai": 86.8,
-    "nama": "Mega Puspita",
-    "tahun": 2024,
-    "prodi": "Bimbingan dan Konseling",
-    "jalur": "SNBP",
-    "ptn": "UPI"
-  },
-  {
-    "prodi": "Teknik Mesin",
-    "jalur": "SNBP",
-    "nama": "Ahmad Fauzan",
-    "nilai": 93.8,
-    "tahun": 2024,
-    "ptn": "ITB"
-  },
-  {
-    "jalur": "SNBP",
-    "prodi": "Teknik Informatika",
-    "ptn": "ITB",
-    "nama": "Faris Izzudin",
-    "tahun": 2023,
-    "nilai": 94.2
-  },
-  {
-    "nilai": 88.1,
-    "nama": "Nabilah Zahrani",
-    "tahun": 2024,
-    "jalur": "SNBP",
-    "prodi": "Agribisnis",
-    "ptn": "IPB"
-  },
-  {
-    "nilai": 89.4,
-    "tahun": 2023,
-    "ptn": "IPB",
-    "nama": "Yusuf Maulana",
-    "jalur": "SNBP",
-    "prodi": "Teknologi Pangan"
-  },
-  {
-    "nilai": 81.2,
-    "nama": "Dimas Prakoso",
-    "tahun": 2022,
-    "jalur": "Mandiri",
-    "prodi": "Teknik Elektro",
-    "ptn": "POLBAN"
-  },
-  {
-    "prodi": "D4 Akuntansi Manajerial",
-    "jalur": "SNBP",
-    "ptn": "POLBAN",
-    "nama": "Aldi Firmansyah",
-    "tahun": 2024,
-    "nilai": 86.2
-  },
-  {
-    "nilai": 86.8,
-    "tahun": 2024,
-    "nama": "Fitriyah Hasanah",
-    "ptn": "UIN Bandung",
-    "jalur": "SPAN",
-    "prodi": "Hukum Ekonomi Syariah"
-  },
-  {
-    "nilai": 85.5,
-    "tahun": 2023,
-    "ptn": "UIN Bandung",
-    "jalur": "SNBP",
-    "prodi": "Ilmu Hukum",
-    "nama": "Dede Rohman"
-  },
-  {
-    "nilai": 85.3,
-    "tahun": 2024,
-    "nama": "Aris Munandar",
-    "prodi": "Kesehatan Masyarakat",
-    "jalur": "SNBP",
-    "ptn": "UNSIL"
-  },
-  {
-    "prodi": "Manajemen",
-    "jalur": "SNBP",
-    "nama": "Tia Agustina",
-    "ptn": "UNSIL",
-    "nilai": 84.7,
+    "nilai": 0,
+    "nama": "Ferry Dinata",
     "tahun": 2023
   },
   {
-    "jalur": "SNBP",
-    "prodi": "Keperawatan",
     "ptn": "UNSOED",
-    "nama": "Nadia Rahmawati",
-    "tahun": 2024,
-    "nilai": 85.1
-  },
-  {
-    "ptn": "UNSOED",
-    "jalur": "SNBP",
-    "prodi": "Farmasi",
+    "nilai": 0,
     "tahun": 2023,
-    "nama": "Rizky Ramadhan",
-    "nilai": 87.8
+    "jalur": "SNBP",
+    "nama": "Nellya Diniasri",
+    "prodi": "Teknik Elektro"
   },
   {
+    "ptn": "UPNYK",
+    "nilai": 0,
+    "tahun": 2023,
+    "nama": "Sadya Hartanti Hakma",
+    "jalur": "SNBP",
+    "prodi": "Manajemen"
+  },
+  {
+    "prodi": "Rekayasa Perangkat Lunak",
+    "ptn": "POLINDRA",
+    "jalur": "SNBP",
+    "nilai": 0,
+    "nama": "Salsah Billah",
+    "tahun": 2023
+  },
+  {
+    "ptn": "Universitas Singaperbangsa Karawang",
+    "prodi": "Manajemen Pendidikan Islam",
+    "nama": "Handy Fadillah",
+    "nilai": 0,
+    "tahun": 2023,
+    "jalur": "SNBP"
+  },
+  {
+    "nama": "Hafsah Putri Nabila",
+    "prodi": "Pendidikan Bahasa Inggris",
+    "tahun": 2023,
     "ptn": "UNSOED",
-    "jalur": "SNBP",
-    "prodi": "Agribisnis",
-    "tahun": 2024,
-    "nilai": 84.6,
-    "nama": "Anjar Wibowo"
-  },
-  {
-    "jalur": "SNBP",
-    "prodi": "Psikologi",
-    "nilai": 89,
-    "ptn": "UNDIP",
-    "tahun": 2024,
-    "nama": "Dinda Lestari"
-  },
-  {
-    "jalur": "SNBP",
-    "prodi": "Kesehatan Masyarakat",
-    "nama": "Hendra Gunawan",
-    "ptn": "UNDIP",
-    "nilai": 87.5,
-    "tahun": 2023
-  },
-  {
-    "jalur": "SNBT",
-    "prodi": "Teknik Informatika",
-    "nama": "Bagas Saputra",
-    "ptn": "UNS",
-    "nilai": 88.7,
-    "tahun": 2023
-  },
-  {
-    "nama": "Sari Wulandari",
-    "tahun": 2024,
-    "ptn": "UNS",
-    "nilai": 86.2,
-    "prodi": "Pendidikan Bahasa Indonesia",
+    "nilai": 0,
     "jalur": "SNBP"
   },
   {
     "jalur": "SNBP",
-    "prodi": "Farmasi",
-    "nama": "Ilham Pratama",
-    "ptn": "UGM",
-    "nilai": 91.2,
-    "tahun": 2023
-  },
-  {
-    "jalur": "SNBT",
-    "prodi": "Teknik Sipil",
-    "ptn": "UNTIRTA",
-    "nama": "Rizal Hakim",
     "tahun": 2023,
-    "nilai": 82.7
+    "nilai": 0,
+    "nama": "Najwa Syafa",
+    "prodi": "Hubungan Masyarakat",
+    "ptn": "UPNYK"
   },
   {
-    "nama": "Wawan Kurniawan",
-    "jalur": "SNBP",
-    "prodi": "Ilmu Komunikasi",
-    "ptn": "UNTIRTA",
-    "tahun": 2024,
-    "nilai": 85
-  },
-  {
-    "nilai": 86.9,
-    "nama": "Salma Nurjanah",
+    "ptn": "Poltekkes Kemenkes Surakarta",
+    "prodi": "Pendidikan Profesi Fisioterapi",
+    "nama": "Rachma Sayyida",
+    "nilai": 0,
     "tahun": 2023,
-    "jalur": "SNBP",
-    "prodi": "Pendidikan Agama Islam",
+    "jalur": "Poltekkes"
+  },
+  {
+    "prodi": "Keperawatan",
+    "jalur": "Poltekkes",
+    "nama": "Devasha Ananda Fithra",
+    "tahun": 2023,
+    "ptn": "Poltekkes Kemenkes Bandung",
+    "nilai": 0
+  },
+  {
+    "ptn": "Poltekkes Kemenkes Yogyakarta",
+    "prodi": "Keperawatan",
+    "nama": "Rustianti Maulidyah",
+    "nilai": 0,
+    "tahun": 2023,
+    "jalur": "Poltekkes"
+  },
+  {
+    "nama": "Refha Nuril",
+    "prodi": "Gizi",
+    "ptn": "Poltekkes Kemenkes Yogyakarta",
+    "tahun": 2023,
+    "nilai": 0,
+    "jalur": "Poltekkes"
+  },
+  {
+    "jalur": "Poltekkes",
+    "tahun": 2023,
+    "nilai": 0,
+    "nama": "Triana Imelda",
+    "prodi": "Rekam Medik dan Informasi Kesehatan D3",
+    "ptn": "Poltekkes Kemenkes Semarang"
+  },
+  {
+    "jalur": "SPAN-PTKIN",
+    "tahun": 2023,
+    "nilai": 0,
+    "nama": "Rustianti Maulidyah",
+    "prodi": "Keperawatan",
     "ptn": "UIN Jakarta"
   },
   {
-    "nilai": 90.4,
-    "nama": "Luthfi Hidayat",
+    "prodi": "Tadris Biologi",
+    "jalur": "SPAN-PTKIN",
+    "ptn": "UIN Siber Syekh Nurjati Cirebon",
+    "nama": "Kania Sepoa",
     "tahun": 2023,
-    "jalur": "SNBT",
-    "prodi": "Akuntansi",
-    "ptn": "UI"
+    "nilai": 0
   },
   {
-    "tahun": 2022,
-    "nilai": 89.5,
-    "ptn": "PKN STAN",
-    "nama": "Tegar Wahyudi",
-    "prodi": "Akuntansi Sektor Publik",
-    "jalur": "Kedinasan"
+    "nilai": 0,
+    "tahun": 2023,
+    "ptn": "UIN Siber Syekh Nurjati Cirebon",
+    "nama": "Rena Alisa",
+    "jalur": "SPAN-PTKIN",
+    "prodi": "Tasawuf dan Psikoterapi"
   },
   {
-    "jalur": "SNBP",
-    "prodi": "Manajemen",
-    "nilai": 89.2,
-    "tahun": 2024,
-    "ptn": "UB",
-    "nama": "Anisa Rahma"
+    "nilai": 0,
+    "ptn": "UIN Profesor Kiai Haji Saifuddin Zuhri Purwokerto",
+    "tahun": 2023,
+    "jalur": "SPAN-PTKIN",
+    "nama": "Hafsah Putri Nabilla",
+    "prodi": "Tadris Bahasa Inggris"
   },
   {
-    "jalur": "SNBP",
-    "prodi": "Bioteknologi",
-    "nama": "Zahra Salsabila",
-    "ptn": "UNAIR",
-    "nilai": 90.1,
+    "jalur": "Lainnya",
+    "tahun": 2023,
+    "nilai": 0,
+    "nama": "Nazwa Salika",
+    "prodi": "Administrasi Perkantoran",
+    "ptn": "Luar Negeri — Jerman"
+  },
+  {
+    "nama": "Kania Sepoa",
+    "prodi": "Administrasi Perkantoran",
+    "tahun": 2023,
+    "nilai": 0,
+    "ptn": "Luar Negeri — Jerman",
+    "jalur": "Lainnya"
+  },
+  {
+    "tahun": 2023,
+    "nama": "M. Rizky Supriadi",
+    "nilai": 0,
+    "jalur": "Lainnya",
+    "ptn": "Luar Negeri — Jerman",
+    "prodi": "Teknik"
+  },
+  {
+    "prodi": "Administrasi Perhotelan",
+    "nama": "M. Farhan Ali",
+    "ptn": "Luar Negeri — Jerman",
+    "nilai": 0,
+    "tahun": 2023,
+    "jalur": "Lainnya"
+  },
+  {
+    "nama": "M. Raihan Alfian",
+    "prodi": "Administrasi Perhotelan",
+    "tahun": 2023,
+    "ptn": "Luar Negeri — Jerman",
+    "nilai": 0,
+    "jalur": "Lainnya"
+  },
+  {
+    "nama": "M. Teguh Ardiansyah",
+    "prodi": "Administrasi Perhotelan",
+    "tahun": 2023,
+    "nilai": 0,
+    "ptn": "Luar Negeri — Jerman",
+    "jalur": "Lainnya"
+  },
+  {
+    "prodi": "Perhotelan dan Pariwisata",
+    "ptn": "Luar Negeri — Taiwan",
+    "jalur": "Lainnya",
+    "nilai": 0,
+    "nama": "Rohmah Rodhyatul Maula",
     "tahun": 2023
+  },
+  {
+    "nama": "Mega Fadliyah",
+    "prodi": "Perawat Rumah Sakit",
+    "tahun": 2023,
+    "nilai": 0,
+    "jalur": "Lainnya",
+    "ptn": "Luar Negeri — Taiwan"
+  },
+  {
+    "jalur": "SNBP",
+    "ptn": "UPI",
+    "nilai": 0,
+    "tahun": 2024,
+    "prodi": "Pendidikan Guru Sekolah Dasar",
+    "nama": "Hayna Nurfauziyah"
+  },
+  {
+    "jalur": "SNBP",
+    "tahun": 2024,
+    "nilai": 0,
+    "ptn": "POLINDRA",
+    "nama": "Annisa Nurhidayati",
+    "prodi": "Teknologi Rekayasa Instrumentasi dan Kontrol"
+  },
+  {
+    "nama": "Adiva Purnama Zahra",
+    "prodi": "Matematika",
+    "tahun": 2024,
+    "nilai": 0,
+    "ptn": "UPI",
+    "jalur": "SNBP"
+  },
+  {
+    "prodi": "Industri Pariwisata (Kampus Sumedang)",
+    "nama": "Diajeng Hanum Sulistya Ningrum",
+    "ptn": "UPI",
+    "nilai": 0,
+    "tahun": 2024,
+    "jalur": "SNBP"
+  },
+  {
+    "prodi": "Keperawatan (Kampus Sumedang)",
+    "jalur": "SNBP",
+    "nama": "Regina Venus Yuniar",
+    "tahun": 2024,
+    "nilai": 0,
+    "ptn": "UPI"
+  },
+  {
+    "prodi": "Teknik Geologi",
+    "ptn": "UNSOED",
+    "jalur": "SNBP",
+    "nilai": 0,
+    "nama": "Adittia Permana Putra",
+    "tahun": 2024
+  },
+  {
+    "tahun": 2024,
+    "nilai": 0,
+    "nama": "Meisya Salsabila Putri",
+    "jalur": "SNBP",
+    "ptn": "UPNYK",
+    "prodi": "Manajemen"
+  },
+  {
+    "ptn": "UNJ",
+    "prodi": "Pendidikan Bisnis",
+    "nama": "Meisya Salsabila Putri",
+    "nilai": 0,
+    "tahun": 2024,
+    "jalur": "Beasiswa Baznas"
+  },
+  {
+    "prodi": "Akademi Maritim",
+    "nama": "Mettha Artela Agnesia",
+    "jalur": "Kedinasan",
+    "tahun": 2024,
+    "ptn": "Akademi Maritim Suaka Bahari Cirebon",
+    "nilai": 0
+  },
+  {
+    "tahun": 2024,
+    "nama": "Muhammad Ubaidillah",
+    "nilai": 0,
+    "jalur": "Kedinasan",
+    "prodi": "D-IV Transportasi Laut",
+    "ptn": "Kemenhub Politeknik Negeri Surabaya"
+  },
+  {
+    "prodi": "D-IV Tata Laksana dan Kepelabuhan",
+    "jalur": "Kedinasan",
+    "nama": "Putra Andin Septianwar",
+    "ptn": "Politeknik Ilmu Pelayaran Semarang",
+    "tahun": 2024,
+    "nilai": 0
+  },
+  {
+    "jalur": "SPAN-PTKIN",
+    "nilai": 0,
+    "ptn": "UIN Siber Syekh Nurjati Cirebon",
+    "tahun": 2024,
+    "prodi": "Komunikasi dan Penyiaran Islam",
+    "nama": "Naela Azzahra"
+  },
+  {
+    "prodi": "Keperawatan",
+    "ptn": "Poltekkes Kemenkes Bandung",
+    "jalur": "Poltekkes",
+    "nama": "Masya Alfitri Gumilar",
+    "tahun": 2024,
+    "nilai": 0
+  },
+  {
+    "nilai": 0,
+    "tahun": 2024,
+    "nama": "Aliy Rafael",
+    "jalur": "PTS / Swasta",
+    "ptn": "Universitas Muhammadiyah Yogyakarta (UMY)",
+    "prodi": "Kedokteran"
+  },
+  {
+    "prodi": "Teknik Informasi",
+    "ptn": "Universitas Muhammadiyah Yogyakarta (UMY)",
+    "jalur": "PTS / Swasta",
+    "nilai": 0,
+    "tahun": 2024,
+    "nama": "Nafis Spalanzani"
+  },
+  {
+    "tahun": 2024,
+    "nama": "Hasna Fany Fadiah",
+    "nilai": 0,
+    "jalur": "PTS / Swasta",
+    "ptn": "Universitas Muhammadiyah Yogyakarta (UMY)",
+    "prodi": "Farmasi"
+  },
+  {
+    "prodi": "Teknik Perminyakan",
+    "jalur": "PTS / Swasta",
+    "nama": "Ayinun Juliyanti",
+    "ptn": "ITPB Balongan (Akamigas)",
+    "tahun": 2024,
+    "nilai": 0
+  },
+  {
+    "jalur": "PTS / Swasta",
+    "tahun": 2024,
+    "nilai": 0,
+    "ptn": "ITPB Balongan (Akamigas)",
+    "prodi": "Fire and Safety",
+    "nama": "Fhardly Syahriza"
+  },
+  {
+    "nama": "Raihan Ali",
+    "tahun": 2024,
+    "nilai": 0,
+    "jalur": "PTS / Swasta",
+    "ptn": "ITPB Balongan (Akamigas)",
+    "prodi": "Lingkungan"
+  },
+  {
+    "jalur": "PTS / Swasta",
+    "ptn": "Institut Teknologi PLN (ITPLN)",
+    "nilai": 0,
+    "tahun": 2024,
+    "prodi": "Teknik Informatika",
+    "nama": "Muhammad Ubaidillah"
+  },
+  {
+    "nilai": 0,
+    "tahun": 2024,
+    "nama": "Verra Febrihatin",
+    "ptn": "Universitas Wiralodra (UNWIR)",
+    "jalur": "PTS / Swasta",
+    "prodi": "Management Bisnis"
+  },
+  {
+    "tahun": 2024,
+    "nama": "Melani Puspita Sari",
+    "nilai": 0,
+    "jalur": "PTS / Swasta",
+    "ptn": "Universitas Wiralodra (UNWIR)",
+    "prodi": "Hukum"
+  },
+  {
+    "ptn": "Universitas Wiralodra (UNWIR)",
+    "prodi": "Manajemen",
+    "jalur": "PTS / Swasta",
+    "nilai": 0,
+    "nama": "Pujiana Lestari",
+    "tahun": 2024
+  },
+  {
+    "nilai": 0,
+    "ptn": "Universitas Muhammadiyah Cirebon (UMC)",
+    "tahun": 2024,
+    "jalur": "PTS / Swasta",
+    "nama": "Naimah Putri Khana",
+    "prodi": "Ilmu Olahraga"
+  },
+  {
+    "nilai": 0,
+    "tahun": 2024,
+    "ptn": "Universitas Muhammadiyah Cirebon (UMC)",
+    "nama": "Viah Astrie Septyaningsih",
+    "jalur": "PTS / Swasta",
+    "prodi": "PGSD"
+  },
+  {
+    "prodi": "Keperawatan",
+    "ptn": "Universitas Muhammadiyah Cirebon (UMC)",
+    "jalur": "PTS / Swasta",
+    "nilai": 0,
+    "nama": "Dinda Maharani",
+    "tahun": 2024
+  },
+  {
+    "jalur": "PTS / Swasta",
+    "ptn": "Universitas Islam Nusantara (UNINUS)",
+    "nilai": 0,
+    "tahun": 2024,
+    "prodi": "Perbankan Syariah",
+    "nama": "Arini Rizkia Kholqi"
+  },
+  {
+    "tahun": 2024,
+    "nilai": 0,
+    "nama": "Jessica Estiningtyas",
+    "jalur": "PTS / Swasta",
+    "ptn": "STTKD Yogyakarta",
+    "prodi": "Ground Handling"
+  },
+  {
+    "jalur": "PTS / Swasta",
+    "ptn": "UNJANI (Universitas Jenderal Achmad Yani)",
+    "nilai": 0,
+    "tahun": 2024,
+    "prodi": "Kesehatan Masyarakat",
+    "nama": "Safitri Azizah"
+  },
+  {
+    "tahun": 2024,
+    "nilai": 0,
+    "nama": "Kultsum Ameliana Putri",
+    "jalur": "PTS / Swasta",
+    "ptn": "UNJANI (Universitas Jenderal Achmad Yani)",
+    "prodi": "Hub. International"
+  },
+  {
+    "ptn": "UNJANI (Universitas Jenderal Achmad Yani)",
+    "prodi": "Keperawatan",
+    "nama": "Abidah Ardelia",
+    "nilai": 0,
+    "tahun": 2024,
+    "jalur": "PTS / Swasta"
+  },
+  {
+    "tahun": 2024,
+    "nama": "Rakhsanda Kesya",
+    "nilai": 0,
+    "jalur": "PTS / Swasta",
+    "prodi": "Teknologi Rekayasa Perangkat Lunak",
+    "ptn": "Politeknik Astra"
+  },
+  {
+    "nilai": 0,
+    "tahun": 2024,
+    "ptn": "STIKES Indramayu",
+    "nama": "Vitasya Nindani",
+    "jalur": "PTS / Swasta",
+    "prodi": "Profesi Keperawatan"
+  },
+  {
+    "jalur": "PTS / Swasta",
+    "nilai": 0,
+    "tahun": 2024,
+    "ptn": "Universitas Baturaja (UNBARA)",
+    "prodi": "-",
+    "nama": "Azka Naila Maulidyah"
+  },
+  {
+    "prodi": "Hubungan Internasional",
+    "nama": "Nadhif Putra Hidarpa",
+    "ptn": "Universitas Islam Indonesia (UII)",
+    "nilai": 0,
+    "tahun": 2024,
+    "jalur": "PTS / Swasta"
+  },
+  {
+    "tahun": 2024,
+    "nama": "Muhammad Nizar Zain",
+    "nilai": 0,
+    "jalur": "PTS / Swasta",
+    "ptn": "Universitas Buana Perjuangan (UBP Karawang)",
+    "prodi": "Sistem Informasi"
+  },
+  {
+    "nama": "Tauhid Firman",
+    "prodi": "Manajemen",
+    "tahun": 2024,
+    "ptn": "Universitas Dian Nuswantoro (UDINUS)",
+    "nilai": 0,
+    "jalur": "PTS / Swasta"
+  },
+  {
+    "prodi": "Management",
+    "jalur": "PTS / Swasta",
+    "nama": "Fauzy Ibrahimovic",
+    "tahun": 2024,
+    "nilai": 0,
+    "ptn": "Universitas Swadaya Gunung Jati (UGJ)"
+  },
+  {
+    "tahun": 2024,
+    "nama": "Sidik Bambang",
+    "nilai": 0,
+    "jalur": "PTS / Swasta",
+    "ptn": "Universitas Swadaya Gunung Jati (UGJ)",
+    "prodi": "Kedokteran"
+  },
+  {
+    "jalur": "PTS / Swasta",
+    "tahun": 2024,
+    "nilai": 0,
+    "ptn": "Telkom University",
+    "prodi": "Ilmu Komunikasi",
+    "nama": "Ayesha Danish Raya"
+  },
+  {
+    "nilai": 0,
+    "tahun": 2024,
+    "ptn": "Telkom University",
+    "nama": "Aghni Dina Ma'rifah",
+    "jalur": "PTS / Swasta",
+    "prodi": "Ilmu Komunikasi"
+  },
+  {
+    "jalur": "PTS / Swasta",
+    "ptn": "Universitas YARSI",
+    "nilai": 0,
+    "tahun": 2024,
+    "prodi": "Kedokteran",
+    "nama": "Diyanti Putri Shofiyah"
+  },
+  {
+    "prodi": "Kedokteran",
+    "jalur": "PTS / Swasta",
+    "nama": "Nayli Hidayati",
+    "ptn": "Universitas YARSI",
+    "tahun": 2024,
+    "nilai": 0
+  },
+  {
+    "nama": "Mutiara",
+    "tahun": 2024,
+    "nilai": 0,
+    "jalur": "Luar Negeri",
+    "prodi": "Keperawatan",
+    "ptn": "Luar Negeri — Taiwan"
+  },
+  {
+    "prodi": "Perhotelan",
+    "jalur": "Luar Negeri",
+    "nama": "Mohamad Ramadhan Mubarak",
+    "ptn": "Luar Negeri (Perhotelan / Kapal Pesiar)",
+    "tahun": 2024,
+    "nilai": 0
+  },
+  {
+    "jalur": "Luar Negeri",
+    "tahun": 2024,
+    "nilai": 0,
+    "ptn": "Luar Negeri (Perhotelan / Kapal Pesiar)",
+    "nama": "Leo Sutanto",
+    "prodi": "Perhotelan"
+  },
+  {
+    "nilai": 0,
+    "tahun": 2024,
+    "nama": "Nayla Hafizah",
+    "ptn": "Luar Negeri — Jepang",
+    "jalur": "Luar Negeri",
+    "prodi": "-"
+  },
+  {
+    "nilai": 0,
+    "ptn": "Luar Negeri — Jerman",
+    "tahun": 2024,
+    "jalur": "Luar Negeri",
+    "nama": "Keyza Febriana",
+    "prodi": "-"
+  },
+  {
+    "prodi": "-",
+    "ptn": "Luar Negeri — Jerman",
+    "nama": "Dina Shofiani",
+    "nilai": 0,
+    "tahun": 2024,
+    "jalur": "Luar Negeri"
+  },
+  {
+    "prodi": "Teknik Manufaktur",
+    "jalur": "SNBT",
+    "nama": "Amri Faqih",
+    "tahun": 2024,
+    "ptn": "UNY",
+    "nilai": 0
+  },
+  {
+    "prodi": "Manajemen Sumberdaya Perairan",
+    "jalur": "SNBT",
+    "ptn": "UNHAS",
+    "nama": "Labib Fadrurahmad",
+    "tahun": 2024,
+    "nilai": 0
+  },
+  {
+    "ptn": "POLINDRA",
+    "nilai": 0,
+    "tahun": 2024,
+    "jalur": "SNBT",
+    "nama": "M. Rezqi Robiansyah",
+    "prodi": "Teknik Informatika"
+  },
+  {
+    "nilai": 0,
+    "tahun": 2024,
+    "nama": "Irma Cantika",
+    "ptn": "UIN Walisongo",
+    "jalur": "UM-PTKIN",
+    "prodi": "Manajemen Haji dan Umroh"
+  },
+  {
+    "ptn": "UIN Siber Syekh Nurjati Cirebon",
+    "jalur": "UM-PTKIN",
+    "nilai": 0,
+    "tahun": 2024,
+    "prodi": "Bimbingan dan Konseling Islam",
+    "nama": "Jihaan Nur Shabrina"
+  },
+  {
+    "jalur": "UM-PTKIN",
+    "tahun": 2024,
+    "nilai": 0,
+    "nama": "Labib Fadlurrohman",
+    "prodi": "Perbankan Syariah",
+    "ptn": "UIN Siber Syekh Nurjati Cirebon"
+  },
+  {
+    "prodi": "Perbankan Syariah",
+    "jalur": "UM-PTKIN",
+    "ptn": "UIN Profesor Kiai Haji Saifuddin Zuhri Purwokerto",
+    "nama": "Luthfia Alfi Tsoraya",
+    "tahun": 2024,
+    "nilai": 0
+  },
+  {
+    "prodi": "Komunikasi dan Penyiaran Islam",
+    "ptn": "UINSA Surabaya",
+    "jalur": "UM-PTKIN",
+    "nama": "Rizka Dwi Ramadhani",
+    "tahun": 2024,
+    "nilai": 0
+  },
+  {
+    "ptn": "UIN Bandung",
+    "prodi": "Sejarah Peradaban Islam",
+    "nama": "Adika Sakhi",
+    "nilai": 0,
+    "tahun": 2024,
+    "jalur": "UM-PTKIN"
+  },
+  {
+    "nama": "Nayla Rizqiyah",
+    "prodi": "Bimbingan Konseling Islam",
+    "ptn": "UIN Profesor Kiai Haji Saifuddin Zuhri Purwokerto",
+    "nilai": 0,
+    "tahun": 2024,
+    "jalur": "UM-PTKIN"
+  },
+  {
+    "nilai": 0,
+    "tahun": 2024,
+    "ptn": "UIN Bandung",
+    "nama": "Ghifri Adi Ramadhan",
+    "jalur": "UM-PTKIN",
+    "prodi": "Ilmu Politik"
+  },
+  {
+    "nama": "Nur Lailla Lestari",
+    "prodi": "S1 Keperawatan (Kampus Sumedang)",
+    "tahun": 2025,
+    "ptn": "UPI",
+    "nilai": 0,
+    "jalur": "SNBP"
+  },
+  {
+    "prodi": "D4 Perbankan dan Keuangan",
+    "nama": "Tazkia Moza Nur Ikrima",
+    "ptn": "UNAIR",
+    "nilai": 0,
+    "tahun": 2025,
+    "jalur": "SNBP"
+  },
+  {
+    "prodi": "S1 Sastra Arab",
+    "ptn": "UIN Bandung",
+    "jalur": "SPAN-PTKIN",
+    "nama": "M. Zaenudin Almalibari",
+    "nilai": 0,
+    "tahun": 2025
+  },
+  {
+    "prodi": "S1 Perbankan Syariah",
+    "ptn": "UIN Siber Syekh Nurjati Cirebon",
+    "nama": "Amanda Putri Zazkia",
+    "nilai": 0,
+    "tahun": 2025,
+    "jalur": "SPAN-PTKIN"
+  },
+  {
+    "jalur": "SPAN-PTKIN",
+    "tahun": 2025,
+    "nilai": 0,
+    "nama": "Nida An Chofiyya Masyhud",
+    "prodi": "S1 Pendidikan Agama Islam",
+    "ptn": "UIN Siber Syekh Nurjati Cirebon"
+  },
+  {
+    "jalur": "SPAN-PTKIN",
+    "nilai": 0,
+    "ptn": "UIN Siber Syekh Nurjati Cirebon",
+    "tahun": 2025,
+    "prodi": "S1 Matematika Murni",
+    "nama": "M. Amry Samsudin"
+  },
+  {
+    "jalur": "Poltekkes",
+    "nilai": 0,
+    "ptn": "Poltekkes Kemenkes Bandung (PSDKU)",
+    "tahun": 2025,
+    "prodi": "D3 Kebidanan",
+    "nama": "Nazwa Habiba Humairo"
+  },
+  {
+    "jalur": "Poltekkes",
+    "ptn": "Poltekkes Kemenkes Tasikmalaya",
+    "nilai": 0,
+    "tahun": 2025,
+    "prodi": "D4/str Kebidanan Kampus Cirebon",
+    "nama": "Fathiya Rahmi Azmi"
+  },
+  {
+    "nilai": 0,
+    "tahun": 2025,
+    "nama": "Talitha Nafisa Rahma",
+    "ptn": "POLINES",
+    "jalur": "Politeknik",
+    "prodi": "D4 Administrasi Bisnis"
+  },
+  {
+    "jalur": "Politeknik",
+    "tahun": 2025,
+    "nilai": 0,
+    "ptn": "Politeknik AKA Bogor",
+    "nama": "Salwa Rahmatina",
+    "prodi": "D3 Analisis Kimia"
+  },
+  {
+    "jalur": "Politeknik",
+    "tahun": 2025,
+    "nilai": 0,
+    "nama": "Fajri Asshidiqy Basri",
+    "prodi": "D3 Analisis Kimia",
+    "ptn": "Politeknik AKA Bogor"
+  },
+  {
+    "prodi": "S1 Teknik Telekomunikasi",
+    "ptn": "Telkom University",
+    "jalur": "PTS / Swasta",
+    "nilai": 0,
+    "nama": "Pungki Perial",
+    "tahun": 2025
+  },
+  {
+    "tahun": 2025,
+    "nilai": 0,
+    "nama": "Aida Nursabrina",
+    "jalur": "PTS / Swasta",
+    "ptn": "STIKES Indramayu",
+    "prodi": "S1 Keperawatan"
+  },
+  {
+    "prodi": "S1 Keperawatan",
+    "ptn": "STIKES Indramayu",
+    "jalur": "PTS / Swasta",
+    "nama": "Nita Safitri",
+    "nilai": 0,
+    "tahun": 2025
+  },
+  {
+    "prodi": "S1 Hubungan Internasional",
+    "nama": "Valina Radhisty Susanto",
+    "jalur": "PTS / Swasta",
+    "tahun": 2025,
+    "nilai": 0,
+    "ptn": "Universitas Muhammadiyah Yogyakarta (UMY)"
+  },
+  {
+    "ptn": "Universitas Muhammadiyah Yogyakarta (UMY)",
+    "jalur": "PTS / Swasta",
+    "nilai": 0,
+    "tahun": 2025,
+    "prodi": "S1 Kedokteran",
+    "nama": "Nenti Nurhayati"
+  },
+  {
+    "prodi": "S1 Teknik Perminyakan",
+    "ptn": "ITPB Balongan (Akamigas)",
+    "jalur": "PTS / Swasta",
+    "nilai": 0,
+    "nama": "Rizky Nur Kamal",
+    "tahun": 2025
+  },
+  {
+    "jalur": "PTS / Swasta",
+    "ptn": "ITPB Balongan (Akamigas)",
+    "nilai": 0,
+    "tahun": 2025,
+    "prodi": "S1 Teknik Lingkungan",
+    "nama": "Fitrin Virgandini"
+  },
+  {
+    "prodi": "D4 Manajemen Transportasi Udara",
+    "jalur": "PTS / Swasta",
+    "ptn": "STTKD Yogyakarta",
+    "nama": "Daffa Hafidz Saputra",
+    "tahun": 2025,
+    "nilai": 0
+  },
+  {
+    "ptn": "STTKD Yogyakarta",
+    "prodi": "D3 Manajemen Transportasi",
+    "nama": "Selviana",
+    "nilai": 0,
+    "tahun": 2025,
+    "jalur": "PTS / Swasta"
+  },
+  {
+    "nilai": 0,
+    "ptn": "Universitas Swadaya Gunung Jati (UGJ)",
+    "tahun": 2025,
+    "nama": "Nazwa Rachma Halim",
+    "jalur": "PTS / Swasta",
+    "prodi": "S1 Manajemen Bisnis"
+  },
+  {
+    "nilai": 0,
+    "tahun": 2025,
+    "nama": "Nita Arti Afriliani",
+    "ptn": "Universitas Swadaya Gunung Jati (UGJ)",
+    "jalur": "PTS / Swasta",
+    "prodi": "S1 Pendidikan Bahasa Inggris"
+  },
+  {
+    "prodi": "S1 Farmasi",
+    "jalur": "PTS / Swasta",
+    "nama": "Alfia Dea Akmali",
+    "tahun": 2025,
+    "nilai": 0,
+    "ptn": "Universitas Muhammadiyah Kuningan"
+  },
+  {
+    "nilai": 0,
+    "tahun": 2025,
+    "nama": "Ghea Nauli Sabriyunita",
+    "ptn": "Universitas Mandiri Subang",
+    "jalur": "PTS / Swasta",
+    "prodi": "S1 Sistem Informasi"
+  },
+  {
+    "nama": "Hafiza Jamalita",
+    "prodi": "S1 PGSD (UT Karawang)",
+    "ptn": "Universitas Terbuka",
+    "nilai": 0,
+    "tahun": 2025,
+    "jalur": "PTS / Swasta"
+  },
+  {
+    "prodi": "S1 Teknologi Pangan",
+    "ptn": "Universitas Pasundan (UNPAS)",
+    "jalur": "PTS / Swasta",
+    "nilai": 0,
+    "nama": "Sabrina Fajrin",
+    "tahun": 2025
+  },
+  {
+    "jalur": "PTS / Swasta",
+    "tahun": 2025,
+    "nilai": 0,
+    "prodi": "S1 PGSD",
+    "ptn": "Universitas Buana Perjuangan (UBP Karawang)",
+    "nama": "Sakira Nuaima"
+  },
+  {
+    "prodi": "S1 Kebidanan",
+    "ptn": "UNJAYA Yogyakarta",
+    "jalur": "PTS / Swasta",
+    "nama": "Armel Auliya Suherman",
+    "nilai": 0,
+    "tahun": 2025
+  },
+  {
+    "prodi": "Perhotelan",
+    "nama": "Amelia Putri",
+    "ptn": "Cruise World International Institute Yogyakarta",
+    "nilai": 0,
+    "tahun": 2025,
+    "jalur": "PTS / Swasta"
+  },
+  {
+    "prodi": "Perhotelan",
+    "jalur": "PTS / Swasta",
+    "nama": "Nur Azizah",
+    "ptn": "Cruise World International Institute Yogyakarta",
+    "tahun": 2025,
+    "nilai": 0
+  },
+  {
+    "tahun": 2026,
+    "nama": "Siska Bunga",
+    "nilai": 0,
+    "jalur": "SNBP",
+    "ptn": "UNSOED",
+    "prodi": "S1 Akuakultur"
+  },
+  {
+    "prodi": "S1 Ilmu Administrasi",
+    "ptn": "UNRI",
+    "jalur": "SNBT",
+    "nama": "M. Ubaidillah Habibie",
+    "nilai": 0,
+    "tahun": 2026
+  },
+  {
+    "prodi": "S1 Gizi",
+    "jalur": "SNBT",
+    "nama": "Syarif Hidayatullah",
+    "ptn": "Universitas Singaperbangsa Karawang",
+    "tahun": 2026,
+    "nilai": 0
+  },
+  {
+    "prodi": "S1 Manajemen",
+    "jalur": "SNBT",
+    "nama": "Nabila Azzahra",
+    "tahun": 2026,
+    "ptn": "Universitas Singaperbangsa Karawang",
+    "nilai": 0
+  },
+  {
+    "jalur": "SNBT",
+    "tahun": 2026,
+    "nilai": 0,
+    "nama": "Zaskia Angelina",
+    "prodi": "S1 Ilmu Komunikasi",
+    "ptn": "UNSOED"
+  },
+  {
+    "ptn": "UIN Siber Syekh Nurjati Cirebon",
+    "prodi": "S1 Ekonomi Syariah",
+    "nama": "Ramdan Maulana Fadli",
+    "nilai": 0,
+    "tahun": 2026,
+    "jalur": "SPAN-PTKIN"
+  },
+  {
+    "prodi": "S1 Tadris Kimia",
+    "nama": "Syerin Amaria Setyaji",
+    "jalur": "SPAN-PTKIN",
+    "tahun": 2026,
+    "ptn": "UIN Siber Syekh Nurjati Cirebon",
+    "nilai": 0
+  },
+  {
+    "nama": "Aisyah",
+    "prodi": "S1 Hukum Ekonomi Syariah (mua'malah)",
+    "tahun": 2026,
+    "nilai": 0,
+    "ptn": "UIN Bandung",
+    "jalur": "SPAN-PTKIN"
+  },
+  {
+    "jalur": "SPAN-PTKIN",
+    "tahun": 2026,
+    "nilai": 0,
+    "ptn": "UIN Profesor Kiai Haji Saifuddin Zuhri Purwokerto",
+    "nama": "Nailal Muna",
+    "prodi": "S1 Pengembangan Masyarakat Islam"
+  },
+  {
+    "jalur": "Poltekkes",
+    "tahun": 2026,
+    "nilai": 0,
+    "nama": "Syerin Amaria Setyaji",
+    "prodi": "Teknik Laboratorium Medis Sarjana Terapan",
+    "ptn": "Poltekkes Kemenkes Semarang"
+  },
+  {
+    "nilai": 0,
+    "ptn": "Poltekkes Kemenkes Bandung",
+    "tahun": 2026,
+    "jalur": "Poltekkes",
+    "nama": "Almira Salsabil",
+    "prodi": "D4 Kebidanan"
+  },
+  {
+    "prodi": "S1 Farmasi",
+    "ptn": "Poltekkes Kemenkes Bandung",
+    "jalur": "Poltekkes",
+    "nilai": 0,
+    "tahun": 2026,
+    "nama": "Aghni Rihatul"
+  },
+  {
+    "nama": "Mawar Fadelia",
+    "prodi": "D4 Fisioterapi",
+    "tahun": 2026,
+    "ptn": "Poltekkes Kemenkes Jakarta III",
+    "nilai": 0,
+    "jalur": "Poltekkes"
+  },
+  {
+    "tahun": 2026,
+    "nilai": 0,
+    "nama": "Al-Fathi Zihni",
+    "jalur": "Mandiri PTN",
+    "ptn": "UB",
+    "prodi": "S1 Peternakan"
+  },
+  {
+    "prodi": "S1 Teknik Elektro",
+    "jalur": "Mandiri PTN",
+    "ptn": "UNNES",
+    "nama": "Suhardi Marta",
+    "tahun": 2026,
+    "nilai": 0
+  },
+  {
+    "prodi": "S1 Teknologi Industri Pertanian",
+    "ptn": "UNPAD",
+    "jalur": "Mandiri PTN",
+    "nilai": 0,
+    "nama": "Nida Assyfa",
+    "tahun": 2026
+  },
+  {
+    "prodi": "S1 Pariwisata Syari'ah",
+    "jalur": "Mandiri PTN",
+    "ptn": "UIN Siber Syekh Nurjati Cirebon",
+    "nama": "Nadila Asifa",
+    "tahun": 2026,
+    "nilai": 0
+  },
+  {
+    "ptn": "UNDIP",
+    "jalur": "Mandiri PTN",
+    "nilai": 0,
+    "tahun": 2026,
+    "prodi": "S1 Kimia",
+    "nama": "Zahra Alifah"
+  },
+  {
+    "ptn": "UIN Bandung",
+    "prodi": "S1 Administrasi Publik",
+    "nama": "Nailal Muna",
+    "nilai": 0,
+    "tahun": 2026,
+    "jalur": "Mandiri PTN"
+  },
+  {
+    "prodi": "S1 Manajemen Pendidikan Islam",
+    "jalur": "Mandiri PTN",
+    "ptn": "UIN Bandung",
+    "nama": "Novia Humairoh",
+    "tahun": 2026,
+    "nilai": 0
+  },
+  {
+    "nama": "Dudun Al-Hadad Alawi",
+    "prodi": "S1 Ekonomi Syariah",
+    "ptn": "UIN Bandung",
+    "nilai": 0,
+    "tahun": 2026,
+    "jalur": "Mandiri PTN"
+  },
+  {
+    "jalur": "Mandiri PTN",
+    "nilai": 0,
+    "ptn": "UNSOED",
+    "tahun": 2026,
+    "prodi": "S1 Farmasi",
+    "nama": "Nayla Fatika"
+  },
+  {
+    "prodi": "S1 Tarbiyah dan Keguruan",
+    "ptn": "UIN Bandung",
+    "jalur": "Mandiri PTN",
+    "nama": "Chikal Gio",
+    "tahun": 2026,
+    "nilai": 0
+  },
+  {
+    "nama": "Fatih Musyafa",
+    "prodi": "S1 Ekonomi dan Bisnis Islam",
+    "tahun": 2026,
+    "nilai": 0,
+    "jalur": "Mandiri PTN",
+    "ptn": "UIN Sultan Maulana Hasanuddin Banten"
+  },
+  {
+    "jalur": "PTS / Swasta",
+    "nilai": 0,
+    "ptn": "Telkom University",
+    "tahun": 2026,
+    "prodi": "S1 Bisnis Digital",
+    "nama": "Sugiarti"
+  },
+  {
+    "ptn": "Telkom University",
+    "prodi": "S1 Manajemen Bisnis",
+    "nama": "Aurora Fathania",
+    "nilai": 0,
+    "tahun": 2026,
+    "jalur": "PTS / Swasta"
+  },
+  {
+    "nama": "Aisyah",
+    "prodi": "S1 Hukum",
+    "tahun": 2026,
+    "ptn": "Universitas Muhammadiyah Yogyakarta (UMY)",
+    "nilai": 0,
+    "jalur": "PTS / Swasta"
+  },
+  {
+    "nama": "Delima",
+    "prodi": "S1 Farmasi",
+    "ptn": "Universitas Buana Perjuangan (UBP Karawang)",
+    "tahun": 2026,
+    "nilai": 0,
+    "jalur": "PTS / Swasta"
+  },
+  {
+    "prodi": "S1 Perawat",
+    "nama": "Farhana Azmi",
+    "jalur": "PTS / Swasta",
+    "tahun": 2026,
+    "ptn": "STIKES Indramayu",
+    "nilai": 0
+  },
+  {
+    "nama": "Tsita Fajri",
+    "prodi": "S1 Ilmu Hukum",
+    "tahun": 2026,
+    "ptn": "Universitas Wiralodra (UNWIR)",
+    "nilai": 0,
+    "jalur": "PTS / Swasta"
+  },
+  {
+    "prodi": "D3 Teknologi Laboratorium",
+    "jalur": "PTS / Swasta",
+    "ptn": "Institut Kesehatan Rajawali",
+    "nama": "Melinda Hardiyanti",
+    "tahun": 2026,
+    "nilai": 0
+  },
+  {
+    "prodi": "S1 Kedokteran Gigi",
+    "nama": "Ika Setia Putri",
+    "jalur": "PTS / Swasta",
+    "ptn": "UNJANI (Universitas Jenderal Achmad Yani)",
+    "tahun": 2026,
+    "nilai": 0
+  },
+  {
+    "prodi": "S1 Farmasi",
+    "nama": "Khanza Aul",
+    "ptn": "Universitas Muhammadiyah Ahmad Dahlan Cirebon",
+    "nilai": 0,
+    "tahun": 2026,
+    "jalur": "PTS / Swasta"
+  },
+  {
+    "nama": "Khanza Nuzul",
+    "tahun": 2026,
+    "nilai": 0,
+    "jalur": "PTS / Swasta",
+    "ptn": "Universitas Muhammadiyah Ahmad Dahlan Cirebon",
+    "prodi": "S1 Farmasi"
+  },
+  {
+    "prodi": "S1 Agribisnis",
+    "ptn": "Universitas Subang",
+    "jalur": "PTS / Swasta",
+    "nilai": 0,
+    "nama": "Raidah Nisa",
+    "tahun": 2026
+  },
+  {
+    "prodi": "S1 Farmasi",
+    "ptn": "Universitas YPIB Majalengka/Cirebon",
+    "jalur": "PTS / Swasta",
+    "nilai": 0,
+    "nama": "Sekar Sari",
+    "tahun": 2026
+  },
+  {
+    "prodi": "S1 Manajemen Pemasaran",
+    "ptn": "Universitas Komputer Indonesia (UNIKOM)",
+    "jalur": "PTS / Swasta",
+    "nilai": 0,
+    "nama": "Yeter Yulianti",
+    "tahun": 2026
+  },
+  {
+    "prodi": "S1 Pendidikan Kedokteran",
+    "ptn": "Universitas Swadaya Gunung Jati (UGJ)",
+    "jalur": "PTS / Swasta",
+    "nilai": 0,
+    "tahun": 2026,
+    "nama": "Shella Muflihatun"
+  },
+  {
+    "nilai": 0,
+    "tahun": 2026,
+    "ptn": "Universitas Swadaya Gunung Jati (UGJ)",
+    "nama": "Yasmin Putri Maharani",
+    "jalur": "PTS / Swasta",
+    "prodi": "S1 Pendidikan Kedokteran"
+  },
+  {
+    "prodi": "S1 Ilmu Komunikasi",
+    "nama": "Nawwal",
+    "jalur": "PTS / Swasta",
+    "tahun": 2026,
+    "ptn": "Universitas Yogyakarta",
+    "nilai": 0
+  },
+  {
+    "nilai": 0,
+    "tahun": 2026,
+    "nama": "Devi Sinthia",
+    "ptn": "Universitas Terbuka",
+    "jalur": "PTS / Swasta",
+    "prodi": "S1 Sastra Bahasa Indonesia"
+  },
+  {
+    "ptn": "UNJANI (Universitas Jenderal Achmad Yani)",
+    "prodi": "S1 Kesehatan Masyarakat",
+    "nama": "Khaleda",
+    "nilai": 0,
+    "tahun": 2026,
+    "jalur": "PTS / Swasta"
+  },
+  {
+    "nilai": 0,
+    "tahun": 2026,
+    "nama": "Asti Wiranti",
+    "ptn": "Institut Kesehatan Rajawali",
+    "jalur": "PTS / Swasta",
+    "prodi": "D3 Teknologi Laboratorium Medis"
+  },
+  {
+    "nama": "Ghina Febriana",
+    "prodi": "S1 DKV",
+    "tahun": 2026,
+    "ptn": "Telkom University",
+    "nilai": 0,
+    "jalur": "PTS / Swasta"
+  },
+  {
+    "jalur": "PTS / Swasta",
+    "tahun": 2026,
+    "nilai": 0,
+    "prodi": "S1 Kedokteran",
+    "ptn": "Universitas Trisakti",
+    "nama": "Lutfytha Medina"
+  },
+  {
+    "jalur": "PTS / Swasta",
+    "ptn": "Universitas Dian Nuswantoro (UDINUS)",
+    "nilai": 0,
+    "tahun": 2026,
+    "prodi": "S1 Kesehatan Masyarakat",
+    "nama": "Muadzah Aulia"
+  },
+  {
+    "nama": "Syifa Dea Syafira",
+    "ptn": "Universitas YPIB Majalengka/Cirebon",
+    "prodi": "S1 Farmasi",
+    "nilai": 0,
+    "tahun": 2026,
+    "jalur": "PTS / Swasta"
+  },
+  {
+    "tahun": 2026,
+    "nama": "Natasha Dea",
+    "nilai": 0,
+    "jalur": "PTS / Swasta",
+    "ptn": "Universitas Islam Bandung (UNISBA)",
+    "prodi": "S1 Kedokteran"
+  },
+  {
+    "prodi": "S1 Metalurgi",
+    "ptn": "UNJANI (Universitas Jenderal Achmad Yani)",
+    "jalur": "PTS / Swasta",
+    "nama": "Devano Jibriel",
+    "nilai": 0,
+    "tahun": 2026
+  },
+  {
+    "prodi": "S1 Manajemen",
+    "ptn": "Universitas Islam Bandung (UNISBA)",
+    "jalur": "PTS / Swasta",
+    "nilai": 0,
+    "nama": "Alwan",
+    "tahun": 2026
+  },
+  {
+    "prodi": "S1 Kedokteran Gigi",
+    "jalur": "PTS / Swasta",
+    "nama": "Dumiali",
+    "ptn": "UNJANI (Universitas Jenderal Achmad Yani)",
+    "tahun": 2026,
+    "nilai": 0
+  },
+  {
+    "nilai": 0,
+    "tahun": 2026,
+    "nama": "Muhammad Fadli",
+    "ptn": "President University",
+    "jalur": "PTS / Swasta",
+    "prodi": "S1 Interior Desain"
+  },
+  {
+    "jalur": "PTS / Swasta",
+    "tahun": 2026,
+    "nilai": 0,
+    "nama": "Andika",
+    "prodi": "S1 Teknik Lingkungan",
+    "ptn": "ITPB Balongan (Akamigas)"
+  },
+  {
+    "ptn": "Universitas Muhammadiyah Cirebon (UMC)",
+    "jalur": "PTS / Swasta",
+    "nilai": 0,
+    "tahun": 2026,
+    "prodi": "S1 Management",
+    "nama": "Fauzi Aziz"
+  },
+  {
+    "nilai": 0,
+    "ptn": "Telkom University",
+    "tahun": 2026,
+    "nama": "M. Fahdan Al Majid",
+    "jalur": "PTS / Swasta",
+    "prodi": "S1 Bisnis Digital"
+  },
+  {
+    "nama": "M. Budi Sutiyoso",
+    "prodi": "S1 Kedokteran",
+    "tahun": 2026,
+    "nilai": 0,
+    "jalur": "PTS / Swasta",
+    "ptn": "Universitas Islam Bandung (UNISBA)"
+  },
+  {
+    "prodi": "S1 Manajemen",
+    "ptn": "Universitas Buana Perjuangan (UBP Karawang)",
+    "nama": "Rafif Advyka",
+    "nilai": 0,
+    "tahun": 2026,
+    "jalur": "PTS / Swasta"
+  },
+  {
+    "prodi": "S1 Agribisnis",
+    "jalur": "PTS / Swasta",
+    "ptn": "Universitas Muhammadiyah Yogyakarta (UMY)",
+    "nama": "Sofyan Ali Murtado",
+    "tahun": 2026,
+    "nilai": 0
+  },
+  {
+    "prodi": "S1 Kedokteran Gigi",
+    "jalur": "PTS / Swasta",
+    "ptn": "Universitas Duta Bangsa Surakarta",
+    "nama": "Mughit Afiyah Nafis",
+    "tahun": 2026,
+    "nilai": 0
+  },
+  {
+    "prodi": "S1 Teknik Elektro",
+    "ptn": "Institut Teknologi PLN (ITPLN)",
+    "jalur": "PTS / Swasta",
+    "nilai": 0,
+    "tahun": 2026,
+    "nama": "Zhiko Ardio"
+  },
+  {
+    "jalur": "PTS / Swasta",
+    "tahun": 2026,
+    "nilai": 0,
+    "nama": "Ananggi Nur Nur",
+    "prodi": "S1 Teknik dan Ilmu Komputer",
+    "ptn": "Universitas Komputer Indonesia (UNIKOM)"
+  },
+  {
+    "jalur": "PTS / Swasta",
+    "tahun": 2026,
+    "nilai": 0,
+    "nama": "Ibnu Shina",
+    "prodi": "S1 Teknik Elektro",
+    "ptn": "Universitas Pertamina"
+  },
+  {
+    "ptn": "PTS / Kampus Swasta (Belum Terdata)",
+    "nilai": 0,
+    "tahun": 2026,
+    "jalur": "PTS / Swasta",
+    "nama": "Fidyan",
+    "prodi": "S1 Manajemen"
+  },
+  {
+    "nama": "M. Adnaf Syahputra",
+    "prodi": "S1 Teknik Industri",
+    "tahun": 2026,
+    "nilai": 0,
+    "ptn": "Universitas Pasundan (UNPAS)",
+    "jalur": "PTS / Swasta"
+  },
+  {
+    "nilai": 0,
+    "ptn": "Luar Negeri — Neijiang, China",
+    "tahun": 2026,
+    "nama": "Sucipto Adi Nugroho",
+    "jalur": "Beasiswa",
+    "prodi": "S1 Business Administration"
+  },
+  {
+    "prodi": "S1 Sistem Informasi Kota Cerdas",
+    "ptn": "POLINDRA",
+    "jalur": "Beasiswa",
+    "nama": "Nurcahyati",
+    "nilai": 0,
+    "tahun": 2026
+  },
+  {
+    "jalur": "Proses Raport",
+    "tahun": 2026,
+    "nilai": 0,
+    "ptn": "POLINES",
+    "prodi": "S1 Akuntansi (POLINES / UNY)",
+    "nama": "Resya Seftiyani"
   }
 ]

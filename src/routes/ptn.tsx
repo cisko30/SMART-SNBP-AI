@@ -699,7 +699,11 @@ function HalamanPTN() {
       </Panel>
 
       {/* Jejak Alumni */}
-      <Panel className="mt-5" title="Jejak Alumni SMA NU Kaplongan" description="Referensi historis penerimaan alumni sekolah pada seleksi sebelumnya">
+      <Panel
+        className="mt-5"
+        title="Jejak Alumni SMA NU Kaplongan"
+        description={`Rekam jejak ${ALUMNI.length} alumni SMA NU Kaplongan (2023–2026) di PTN, PTKIN, Poltekkes, Kedinasan, PTS, dan Luar Negeri`}
+      >
         <div className="overflow-auto rounded-xl border border-border">
           <table className="w-full min-w-[600px] text-sm">
             <thead className="bg-muted/70">
@@ -713,8 +717,8 @@ function HalamanPTN() {
               </tr>
             </thead>
             <tbody>
-              {ALUMNI.map((a) => (
-                <tr key={`${a.nama}-${a.tahun}`} className="border-t border-border/70 hover:bg-muted/30">
+              {ALUMNI.map((a, idx) => (
+                <tr key={`${a.nama}-${a.tahun}-${a.ptn}-${a.jalur}-${idx}`} className="border-t border-border/70 hover:bg-muted/30">
                   <td className="px-3 py-2 font-medium">{a.nama}</td>
                   <td className="px-3 py-2">{a.tahun}</td>
                   <td className="px-3 py-2 font-semibold text-primary">{a.ptn}</td>
@@ -722,7 +726,7 @@ function HalamanPTN() {
                   <td className="px-3 py-2">
                     <Pill tone="primary">{a.jalur}</Pill>
                   </td>
-                  <td className="px-3 py-2 font-bold text-foreground">{a.nilai}</td>
+                  <td className="px-3 py-2 font-bold text-foreground">{a.nilai > 0 ? a.nilai : "-"}</td>
                 </tr>
               ))}
             </tbody>
