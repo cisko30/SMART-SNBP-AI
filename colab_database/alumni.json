@@ -1,322 +1,322 @@
 [
   {
-    "nilai": 86.5,
-    "ptn": "POLINDRA",
     "nama": "Muhammad Arifin",
     "tahun": 2024,
+    "ptn": "POLINDRA",
+    "nilai": 86.5,
     "jalur": "SNBP",
     "prodi": "Rekayasa Perangkat Lunak"
   },
   {
     "nilai": 84.3,
-    "nama": "Bayu Pamungkas",
     "tahun": 2023,
+    "ptn": "POLINDRA",
     "jalur": "SNBP",
     "prodi": "D3 Teknik Pendingin dan Tata Udara",
-    "ptn": "POLINDRA"
+    "nama": "Bayu Pamungkas"
   },
   {
-    "nama": "Ikhwan Setiawan",
     "nilai": 85,
     "tahun": 2024,
-    "jalur": "SNBP",
+    "nama": "Ikhwan Setiawan",
     "prodi": "D4 Perancangan Manufaktur",
+    "jalur": "SNBP",
     "ptn": "POLINDRA"
   },
   {
-    "nilai": 85.8,
-    "ptn": "POLINDRA",
-    "prodi": "D4 Sistem Informasi Kota Cerdas",
-    "nama": "Dewi Safitri",
     "jalur": "SNBP",
-    "tahun": 2023
+    "prodi": "D4 Sistem Informasi Kota Cerdas",
+    "ptn": "POLINDRA",
+    "nama": "Dewi Safitri",
+    "tahun": 2023,
+    "nilai": 85.8
   },
   {
+    "nama": "Rahmat Hidayat",
     "ptn": "POLINDRA",
-    "jalur": "SNBT",
-    "prodi": "D3 Teknik Mesin",
     "tahun": 2022,
     "nilai": 83.2,
-    "nama": "Rahmat Hidayat"
+    "jalur": "SNBT",
+    "prodi": "D3 Teknik Mesin"
   },
   {
-    "nilai": 87.2,
-    "ptn": "UIN Siber Cirebon",
     "jalur": "SPAN",
     "prodi": "Perbankan Syariah",
+    "nilai": 87.2,
+    "ptn": "UIN Siber Cirebon",
     "tahun": 2024,
     "nama": "Siti Nur Aisyah"
   },
   {
-    "prodi": "Pendidikan Agama Islam (PAI)",
-    "jalur": "SPAN",
-    "tahun": 2024,
-    "ptn": "UIN Siber Cirebon",
     "nilai": 86.4,
-    "nama": "Faizal Akbar"
+    "tahun": 2024,
+    "nama": "Faizal Akbar",
+    "ptn": "UIN Siber Cirebon",
+    "prodi": "Pendidikan Agama Islam (PAI)",
+    "jalur": "SPAN"
   },
   {
-    "nilai": 85.6,
-    "ptn": "UIN Siber Cirebon",
     "nama": "Nurul Komariyah",
-    "jalur": "SPAN",
-    "prodi": "Komunikasi dan Penyiaran Islam (KPI)",
-    "tahun": 2023
-  },
-  {
     "ptn": "UIN Siber Cirebon",
-    "tahun": 2024,
-    "prodi": "Pendidikan Guru Madrasah Ibtidaiyah (PGMI)",
-    "jalur": "SPAN",
-    "nilai": 86,
-    "nama": "Imas Masitoh"
-  },
-  {
-    "nilai": 88.4,
-    "ptn": "UNPAD",
-    "tahun": 2024,
-    "prodi": "Ilmu Hukum",
-    "nama": "Fikri Maulana",
-    "jalur": "SNBP"
-  },
-  {
-    "prodi": "Farmasi",
-    "jalur": "SNBP",
     "tahun": 2023,
-    "ptn": "UNPAD",
-    "nama": "Kania Zahra",
-    "nilai": 90.5
+    "nilai": 85.6,
+    "prodi": "Komunikasi dan Penyiaran Islam (KPI)",
+    "jalur": "SPAN"
   },
   {
-    "nilai": 88.9,
-    "ptn": "UNPAD",
-    "nama": "Putri Anggraini",
+    "jalur": "SPAN",
+    "prodi": "Pendidikan Guru Madrasah Ibtidaiyah (PGMI)",
+    "ptn": "UIN Siber Cirebon",
+    "nama": "Imas Masitoh",
     "tahun": 2024,
-    "prodi": "Ilmu Gizi",
-    "jalur": "SNBP"
+    "nilai": 86
   },
   {
+    "ptn": "UNPAD",
+    "jalur": "SNBP",
+    "prodi": "Ilmu Hukum",
+    "tahun": 2024,
+    "nama": "Fikri Maulana",
+    "nilai": 88.4
+  },
+  {
+    "nilai": 90.5,
+    "nama": "Kania Zahra",
+    "tahun": 2023,
+    "jalur": "SNBP",
+    "prodi": "Farmasi",
+    "ptn": "UNPAD"
+  },
+  {
+    "ptn": "UNPAD",
+    "prodi": "Ilmu Gizi",
     "jalur": "SNBP",
     "tahun": 2024,
-    "prodi": "Pendidikan Guru SD",
-    "nama": "Rina Anggraeni",
-    "nilai": 87.6,
-    "ptn": "UPI"
+    "nilai": 88.9,
+    "nama": "Putri Anggraini"
   },
   {
+    "prodi": "Pendidikan Guru SD",
+    "jalur": "SNBP",
+    "ptn": "UPI",
+    "nama": "Rina Anggraeni",
+    "tahun": 2024,
+    "nilai": 87.6
+  },
+  {
+    "tahun": 2023,
+    "ptn": "UPI",
     "nilai": 88,
     "nama": "Budi Santoso",
-    "ptn": "UPI",
     "jalur": "SNBP",
-    "tahun": 2023,
     "prodi": "Pendidikan Matematika"
   },
   {
     "nilai": 86.8,
     "nama": "Mega Puspita",
-    "ptn": "UPI",
+    "tahun": 2024,
     "prodi": "Bimbingan dan Konseling",
-    "tahun": 2024,
-    "jalur": "SNBP"
+    "jalur": "SNBP",
+    "ptn": "UPI"
   },
   {
-    "ptn": "ITB",
-    "nilai": 93.8,
-    "nama": "Ahmad Fauzan",
     "prodi": "Teknik Mesin",
+    "jalur": "SNBP",
+    "nama": "Ahmad Fauzan",
+    "nilai": 93.8,
     "tahun": 2024,
-    "jalur": "SNBP"
+    "ptn": "ITB"
   },
   {
-    "nilai": 94.2,
-    "nama": "Faris Izzudin",
-    "ptn": "ITB",
-    "tahun": 2023,
+    "jalur": "SNBP",
     "prodi": "Teknik Informatika",
-    "jalur": "SNBP"
+    "ptn": "ITB",
+    "nama": "Faris Izzudin",
+    "tahun": 2023,
+    "nilai": 94.2
   },
   {
     "nilai": 88.1,
-    "ptn": "IPB",
     "nama": "Nabilah Zahrani",
+    "tahun": 2024,
+    "jalur": "SNBP",
     "prodi": "Agribisnis",
-    "jalur": "SNBP",
-    "tahun": 2024
+    "ptn": "IPB"
   },
   {
-    "jalur": "SNBP",
-    "tahun": 2023,
-    "prodi": "Teknologi Pangan",
-    "ptn": "IPB",
     "nilai": 89.4,
-    "nama": "Yusuf Maulana"
+    "tahun": 2023,
+    "ptn": "IPB",
+    "nama": "Yusuf Maulana",
+    "jalur": "SNBP",
+    "prodi": "Teknologi Pangan"
   },
   {
+    "nilai": 81.2,
     "nama": "Dimas Prakoso",
-    "prodi": "Teknik Elektro",
     "tahun": 2022,
     "jalur": "Mandiri",
-    "ptn": "POLBAN",
-    "nilai": 81.2
-  },
-  {
-    "jalur": "SNBP",
-    "tahun": 2024,
-    "prodi": "D4 Akuntansi Manajerial",
-    "nama": "Aldi Firmansyah",
-    "nilai": 86.2,
+    "prodi": "Teknik Elektro",
     "ptn": "POLBAN"
   },
   {
+    "prodi": "D4 Akuntansi Manajerial",
+    "jalur": "SNBP",
+    "ptn": "POLBAN",
+    "nama": "Aldi Firmansyah",
+    "tahun": 2024,
+    "nilai": 86.2
+  },
+  {
+    "nilai": 86.8,
+    "tahun": 2024,
     "nama": "Fitriyah Hasanah",
-    "tahun": 2024,
+    "ptn": "UIN Bandung",
     "jalur": "SPAN",
-    "prodi": "Hukum Ekonomi Syariah",
-    "ptn": "UIN Bandung",
-    "nilai": 86.8
+    "prodi": "Hukum Ekonomi Syariah"
   },
   {
-    "ptn": "UIN Bandung",
     "nilai": 85.5,
-    "nama": "Dede Rohman",
-    "prodi": "Ilmu Hukum",
-    "jalur": "SNBP",
-    "tahun": 2023
-  },
-  {
-    "nama": "Aris Munandar",
-    "jalur": "SNBP",
-    "prodi": "Kesehatan Masyarakat",
-    "tahun": 2024,
-    "ptn": "UNSIL",
-    "nilai": 85.3
-  },
-  {
     "tahun": 2023,
+    "ptn": "UIN Bandung",
     "jalur": "SNBP",
-    "prodi": "Manajemen",
-    "nama": "Tia Agustina",
-    "nilai": 84.7,
+    "prodi": "Ilmu Hukum",
+    "nama": "Dede Rohman"
+  },
+  {
+    "nilai": 85.3,
+    "tahun": 2024,
+    "nama": "Aris Munandar",
+    "prodi": "Kesehatan Masyarakat",
+    "jalur": "SNBP",
     "ptn": "UNSIL"
+  },
+  {
+    "prodi": "Manajemen",
+    "jalur": "SNBP",
+    "nama": "Tia Agustina",
+    "ptn": "UNSIL",
+    "nilai": 84.7,
+    "tahun": 2023
   },
   {
     "jalur": "SNBP",
     "prodi": "Keperawatan",
-    "tahun": 2024,
-    "nama": "Nadia Rahmawati",
-    "nilai": 85.1,
-    "ptn": "UNSOED"
-  },
-  {
-    "nilai": 87.8,
-    "nama": "Rizky Ramadhan",
     "ptn": "UNSOED",
-    "tahun": 2023,
-    "prodi": "Farmasi",
-    "jalur": "SNBP"
+    "nama": "Nadia Rahmawati",
+    "tahun": 2024,
+    "nilai": 85.1
   },
   {
+    "ptn": "UNSOED",
+    "jalur": "SNBP",
+    "prodi": "Farmasi",
+    "tahun": 2023,
+    "nama": "Rizky Ramadhan",
+    "nilai": 87.8
+  },
+  {
+    "ptn": "UNSOED",
     "jalur": "SNBP",
     "prodi": "Agribisnis",
     "tahun": 2024,
-    "nama": "Anjar Wibowo",
     "nilai": 84.6,
-    "ptn": "UNSOED"
+    "nama": "Anjar Wibowo"
   },
   {
-    "ptn": "UNDIP",
-    "nilai": 89,
-    "nama": "Dinda Lestari",
+    "jalur": "SNBP",
     "prodi": "Psikologi",
-    "tahun": 2024,
-    "jalur": "SNBP"
-  },
-  {
-    "nilai": 87.5,
+    "nilai": 89,
     "ptn": "UNDIP",
-    "nama": "Hendra Gunawan",
-    "jalur": "SNBP",
-    "tahun": 2023,
-    "prodi": "Kesehatan Masyarakat"
-  },
-  {
-    "tahun": 2023,
-    "prodi": "Teknik Informatika",
-    "jalur": "SNBT",
-    "nilai": 88.7,
-    "ptn": "UNS",
-    "nama": "Bagas Saputra"
-  },
-  {
-    "ptn": "UNS",
-    "prodi": "Pendidikan Bahasa Indonesia",
     "tahun": 2024,
+    "nama": "Dinda Lestari"
+  },
+  {
     "jalur": "SNBP",
+    "prodi": "Kesehatan Masyarakat",
+    "nama": "Hendra Gunawan",
+    "ptn": "UNDIP",
+    "nilai": 87.5,
+    "tahun": 2023
+  },
+  {
+    "jalur": "SNBT",
+    "prodi": "Teknik Informatika",
+    "nama": "Bagas Saputra",
+    "ptn": "UNS",
+    "nilai": 88.7,
+    "tahun": 2023
+  },
+  {
+    "nama": "Sari Wulandari",
+    "tahun": 2024,
+    "ptn": "UNS",
     "nilai": 86.2,
-    "nama": "Sari Wulandari"
+    "prodi": "Pendidikan Bahasa Indonesia",
+    "jalur": "SNBP"
   },
   {
     "jalur": "SNBP",
     "prodi": "Farmasi",
-    "tahun": 2023,
     "nama": "Ilham Pratama",
+    "ptn": "UGM",
     "nilai": 91.2,
-    "ptn": "UGM"
-  },
-  {
-    "ptn": "UNTIRTA",
-    "nilai": 82.7,
-    "nama": "Rizal Hakim",
-    "prodi": "Teknik Sipil",
-    "jalur": "SNBT",
     "tahun": 2023
   },
   {
-    "prodi": "Ilmu Komunikasi",
-    "jalur": "SNBP",
-    "nama": "Wawan Kurniawan",
-    "tahun": 2024,
+    "jalur": "SNBT",
+    "prodi": "Teknik Sipil",
     "ptn": "UNTIRTA",
+    "nama": "Rizal Hakim",
+    "tahun": 2023,
+    "nilai": 82.7
+  },
+  {
+    "nama": "Wawan Kurniawan",
+    "jalur": "SNBP",
+    "prodi": "Ilmu Komunikasi",
+    "ptn": "UNTIRTA",
+    "tahun": 2024,
     "nilai": 85
   },
   {
-    "jalur": "SNBP",
-    "tahun": 2023,
-    "prodi": "Pendidikan Agama Islam",
-    "nama": "Salma Nurjanah",
     "nilai": 86.9,
+    "nama": "Salma Nurjanah",
+    "tahun": 2023,
+    "jalur": "SNBP",
+    "prodi": "Pendidikan Agama Islam",
     "ptn": "UIN Jakarta"
   },
   {
     "nilai": 90.4,
     "nama": "Luthfi Hidayat",
-    "jalur": "SNBT",
     "tahun": 2023,
+    "jalur": "SNBT",
     "prodi": "Akuntansi",
     "ptn": "UI"
   },
   {
+    "tahun": 2022,
     "nilai": 89.5,
     "ptn": "PKN STAN",
     "nama": "Tegar Wahyudi",
-    "jalur": "Kedinasan",
     "prodi": "Akuntansi Sektor Publik",
-    "tahun": 2022
+    "jalur": "Kedinasan"
   },
   {
     "jalur": "SNBP",
     "prodi": "Manajemen",
-    "tahun": 2024,
-    "nama": "Anisa Rahma",
     "nilai": 89.2,
-    "ptn": "UB"
+    "tahun": 2024,
+    "ptn": "UB",
+    "nama": "Anisa Rahma"
   },
   {
-    "ptn": "UNAIR",
-    "prodi": "Bioteknologi",
-    "tahun": 2023,
     "jalur": "SNBP",
+    "prodi": "Bioteknologi",
+    "nama": "Zahra Salsabila",
+    "ptn": "UNAIR",
     "nilai": 90.1,
-    "nama": "Zahra Salsabila"
+    "tahun": 2023
   }
 ]
