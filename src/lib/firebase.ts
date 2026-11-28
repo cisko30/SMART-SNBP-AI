@@ -22,9 +22,25 @@ export interface FirebaseWebConfig {
 
 const RUNTIME_CONFIG_KEY = "smartsnbp.firebase.config.v1";
 
+/**
+ * Konfigurasi publik Web App Firebase resmi SMA NU Kaplongan (projectId: smart-snbp-kaplongan).
+ * Dipakai sebagai fallback otomatis pada deployment cloud (Lovable/Cloudflare/Vercel) dan semua
+ * perangkat lain agar tetap terhubung real-time meski file `.env` tidak ikut di-commit ke Git.
+ */
+const DEFAULT_FIREBASE_CONFIG: FirebaseWebConfig = {
+  apiKey: "AIzaSyBuHH06yj0uLDNuiXo9xSBDQkXW67I7VI8",
+  authDomain: "smart-snbp-kaplongan.firebaseapp.com",
+  projectId: "smart-snbp-kaplongan",
+  storageBucket: "smart-snbp-kaplongan.firebasestorage.app",
+  messagingSenderId: "323511192121",
+  appId: "1:323511192121:web:6ed2046b52736c2f129be8",
+};
+
+export type FirebaseConfigSource = "env" | "local" | "default" | "none";
+
 let cachedApp: FirebaseApp | null = null;
 let cachedDb: Firestore | null = null;
-let activeConfigSource: "env" | "local" | "none" = "none";
+let activeConfigSource: FirebaseConfigSource = "none";
 
 function getEnvString(key: string): string {
   // 1. Vite import.meta.env
@@ -91,13 +107,13 @@ export function getRuntimeFirebaseConfig(): FirebaseWebConfig | null {
 
 export function getFirebaseConfig(): {
   config: FirebaseWebConfig | null;
-  source: "env" | "local" | "none";
+  source: FirebaseConfigSource;
 } {
   const envCfg = getEnvFirebaseConfig();
   if (envCfg) return { config: envCfg, source: "env" };
   const localCfg = getRuntimeFirebaseConfig();
   if (localCfg) return { config: localCfg, source: "local" };
-  return { config: null, source: "none" };
+  return { config: DEFAULT_FIREBASE_CONFIG, source: "default" };
 }
 
 export function isFirebaseConfigured(): boolean {
@@ -107,7 +123,7 @@ export function isFirebaseConfigured(): boolean {
 export function getFirebaseProjectInfo(): {
   configured: boolean;
   projectId: string | null;
-  source: "env" | "local" | "none";
+  source: FirebaseConfigSource;
 } {
   const { config, source } = getFirebaseConfig();
   return {
@@ -201,7 +217,7 @@ export function clearRuntimeFirebaseConfig(): void {
 export function getFirebaseClient(): {
   app: FirebaseApp | null;
   db: Firestore | null;
-  source: "env" | "local" | "none";
+  source: FirebaseConfigSource;
 } {
   if (typeof window === "undefined") {
     return { app: null, db: null, source: "none" };

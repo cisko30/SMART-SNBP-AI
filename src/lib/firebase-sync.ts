@@ -688,6 +688,7 @@ function attachRealtimeListeners(db: Firestore) {
           const d = snap.data() as { items?: AlumniItem[] };
           if (Array.isArray(d.items) && d.items.length > 0) {
             applyCloudMasterData({ alumni: d.items });
+            markSynced();
           }
         }
       },

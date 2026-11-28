@@ -329,7 +329,9 @@ export function FirebaseBackupPanel() {
                 ? "Environment (.env)"
                 : projectInfo.source === "local"
                   ? "Konfigurasi UI"
-                  : "Cache Lokal"}
+                  : projectInfo.source === "default"
+                    ? "Built-in Project Config"
+                    : "Cache Lokal"}
             </p>
           </div>
 
