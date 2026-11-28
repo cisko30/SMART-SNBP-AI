@@ -137,7 +137,8 @@ PROFIL SISWA:
 - Nama: ${rekap.siswa.nama} (${rekap.siswa.jenisKelamin})
 - Kelas/Jurusan: ${rekap.siswa.kelas} (${rekap.siswa.jurusan})
 - Ranking Sekolah: #${rekap.rankSekolah} dari ${getRekapTotal()} siswa (Status: ${rekap.eligible})
-- Skor Akademik Rapor: ${rekap.skor.toFixed(2)} (Semester 1-5)
+- Skor Akademik Rapor: ${rekap.skor.toFixed(2)} (${hasil.hasSem5 ? "Semester 1-5 lengkap" : "Baru Semester 1-4; Semester 5 belum masuk!"})
+- Validasi TKA (Kemendikdasmen): ${hasil.rataTka !== null ? `Rata-rata ${hasil.rataTka.toFixed(1)}` : "Belum diisi"}
 - Tren Nilai Rapor: ${rekap.trendLabel} (${rekap.trend > 0 ? "+" : ""}${rekap.trend} poin), Konsistensi: ${rekap.konsistensi}%
 - Mapel Rapor Terkuat: ${rekap.terkuat.mapel} (${rekap.terkuat.nilai})
 - Mapel Rapor Terlemah: ${rekap.terlemah.mapel} (${rekap.terlemah.nilai})
@@ -149,9 +150,9 @@ TARGET PILIHAN (PILIHAN KE-${pilihanKe}):
 - Program Studi: ${prodi.nama} (${prodi.rumpun}) — Akreditasi Prodi: ${prodi.akreditasi}
 - Daya Tampung SNBP: ${prodi.kuotaSnbp} kursi | Total Peminat: ${prodi.peminat} (Rasio Keketatan: ${rasio} : 1)
 - Mapel Pendukung Resmi: ${prodi.mapelPendukung.join(", ")} (Nilai Rapor Siswa: ${hasil.nilaiPendukung})
-- Nilai Minimal Alumni Sebelumnya: ${prodi.minAlumni}
-- Alumni SMA NU Kaplongan di PTN ini: ${hasil.jumlahAlumni} orang (${hasil.alumniAda ? "Ada Track Record" : "Belum Ada Track Record"})
-- Estimasi Peluang Sistem: ${hasil.peluang}% (${hasil.kategori})
+- Patokan Target Terkalibrasi (Tier PTN + Keketatan): ${hasil.passingGradeTarget} (Selisih: ${hasil.selisihGrade >= 0 ? "+" : ""}${hasil.selisihGrade} poin)
+- Alumni SMA NU Kaplongan di PTN ini: ${hasil.jumlahAlumni} orang (${hasil.jumlahAlumniSnbp} jalur SNBP/rapor; Indeks Sekolah PTN bersifat rahasia)
+- Estimasi Indeks Peluang Sistem: ${hasil.peluang}% (${hasil.kategori}, Keyakinan Data ${hasil.confidence}%)
 - Status Lintas Jurusan: ${hasil.lintasJurusan}
 
 ATURAN RESMI SNPMB TAHUN INI YANG WAJIB DIJADIKAN PEDOMAN:
@@ -160,6 +161,7 @@ ATURAN RESMI SNPMB TAHUN INI YANG WAJIB DIJADIKAN PEDOMAN:
 3. Aturan 2 Pilihan: Jika siswa memilih 2 prodi dari PTN berbeda, salah satu PTN WAJIB berlokasi di provinsi yang sama dengan sekolah asal (Jawa Barat).
 4. Sanksi Mutlak Lolos SNBP: Siswa yang lolos SNBP TIDAK BISA mendaftar UTBK-SNBT maupun Jalur Mandiri di PTN mana pun. Jangan merekomendasikan prodi yang ragu-ragu diambil!
 5. Persaingan Internal & Syarat Kelayakan: Kuota eligible SMA NU Kaplongan adalah 40% terbaik karena sekolah terakreditasi A. Siswa dengan status SP 1 masih diperbolehkan masuk kuota eligible (dalam pembinaan), sedangkan siswa dengan sanksi SP 2 atau SP 3 otomatis didiskualifikasi dari kuota eligible SNBP.
+6. Prinsip Kejujuran Akademik: JANGAN memberikan harapan palsu atau menyatakan pasti diterima. Jelaskan risiko nyata (keketatan nasional, selisih target, alumni SNBP 0 jika ada, serta data Sem 5 / TKA yang belum lengkap) dan wajib arahkan kesiapan UTBK-SNBT.
 
 Berikan analisis dalam format JSON murni TANPA markdown formatting tambahan, dengan struktur persis berikut:
 {
@@ -260,20 +262,22 @@ function generateLocalExpertAnalysis(
 ): AnalisisGeminiResult {
   const isJabar = ptn.provinsi === "Jawa Barat";
   const rasio = (prodi.peminat / Math.max(1, prodi.diterima)).toFixed(1);
-  const pendukungCukup = hasil.nilaiPendukung >= prodi.minAlumni;
+  const pendukungCukup = hasil.nilaiPendukung >= hasil.passingGradeTarget;
 
   let ringkasan = "";
-  if (hasil.peluang >= 70) {
-    ringkasan = `Pilihan ${pilihanKe} untuk ${prodi.nama} di ${ptn.singkatan} tergolong SANGAT POTENSIAL. Nilai murni dan rekam jejak sekolah mendukung untuk diajukan di SNBP.`;
-  } else if (hasil.peluang >= 50) {
-    ringkasan = `Pilihan ${pilihanKe} berpeluang SEDANG. Persaingan ketat dengan rasio ${rasio}:1 menuntut keunggulan pada mapel pendukung (${prodi.mapelPendukung.join(", ")}).`;
+  if (rekap.eligible === "Diskualifikasi (Ada SP)") {
+    ringkasan = `Pilihan ${pilihanKe} di ${ptn.singkatan} tidak dapat diajukan lewat SNBP karena siswa terkena sanksi disipliner (${rekap.statusSP}). Alihkan seluruh fokus ke UTBK-SNBT dan Jalur Mandiri.`;
+  } else if (hasil.peluang >= 60) {
+    ringkasan = `Pilihan ${pilihanKe} untuk ${prodi.nama} di ${ptn.singkatan} termasuk KOMPETITIF (${hasil.peluang}%, rasio ${rasio}:1). Meski prospeknya baik, angka ini bukan jaminan diterima karena Semester 5/TKA & Indeks Sekolah PTN menentukan hasil akhir.`;
+  } else if (hasil.peluang >= 42) {
+    ringkasan = `Pilihan ${pilihanKe} berpeluang MODERAT (${hasil.peluang}%). Persaingan ketat dengan rasio ${rasio}:1 dan target terkalibrasi ${hasil.passingGradeTarget} menuntut Pilihan 2 pengaman dan persiapan UTBK-SNBT.`;
   } else {
-    ringkasan = `Pilihan ${pilihanKe} BERISIKO TINGGI di SNBP. Keketatan ${rasio}:1 dan nilai batas alumni (${prodi.minAlumni}) memerlukan strategi cadangan yang kuat di SNBT.`;
+    ringkasan = `Pilihan ${pilihanKe} BERISIKO TINGGI di SNBP (${hasil.peluang}%). Keketatan ${rasio}:1, patokan target ${hasil.passingGradeTarget}, serta ${hasil.jumlahAlumniSnbp} alumni SNBP di ${ptn.singkatan} membuat jalur SNBT wajib menjadi prioritas utama.`;
   }
 
-  const evalKomp1 = `Berdasarkan Permendikbudristek No. 48/2022, Komponen 1 (rata-rata seluruh mapel) berbobot minimal 50%. Nilai gabungan ${rekap.skor.toFixed(2)} menempatkan ${rekap.siswa.nama} di ranking #${rekap.rankSekolah} (${rekap.eligible}) dengan tren ${rekap.trendLabel} (${rekap.trend > 0 ? "+" : ""}${rekap.trend}).`;
+  const evalKomp1 = `Berdasarkan Permendikbudristek No. 48/2022, Komponen 1 (rata-rata seluruh mapel) berbobot minimal 50%. Nilai sementara ${hasil.hasSem5 ? "S1-S5" : "S1-S4 (Semester 5 belum masuk)"} sebesar ${rekap.skor.toFixed(2)} menempatkan ${rekap.siswa.nama} di ranking #${rekap.rankSekolah} (${rekap.eligible}) dengan tren ${rekap.trendLabel} (${rekap.trend > 0 ? "+" : ""}${rekap.trend}).`;
 
-  const evalKomp2 = `Komponen 2 (maksimal 50%) mengevaluasi mapel pendukung (${prodi.mapelPendukung.join(", ")}). Siswa memiliki rata-rata ${hasil.nilaiPendukung.toFixed(2)} (${pendukungCukup ? "memenuhi batas minimal alumni" : "di bawah nilai rata-rata alumni yang pernah diterima"}). Status jurusan: ${hasil.lintasJurusan}.`;
+  const evalKomp2 = `Komponen 2 (maksimal 50%) mengevaluasi mapel pendukung (${prodi.mapelPendukung.join(", ")}). Rata-rata siswa ${hasil.nilaiPendukung.toFixed(2)} vs target terkalibrasi ${hasil.passingGradeTarget} (${pendukungCukup ? `+${hasil.selisihGrade}` : hasil.selisihGrade} poin). Rekam jejak ${ptn.singkatan}: ${hasil.jumlahAlumniSnbp} alumni SNBP/rapor dari total ${hasil.jumlahAlumni} alumni. Validasi TKA: ${hasil.rataTka !== null ? hasil.rataTka.toFixed(1) : "belum diisi"}.`;
 
   let regulasi = `Ketentuan Pilihan: Kampus target berada di ${ptn.provinsi}. `;
   if (!isJabar && pilihanKe === "2") {

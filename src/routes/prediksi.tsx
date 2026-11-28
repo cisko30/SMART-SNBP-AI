@@ -409,7 +409,8 @@ function LembarCetakPrediksi({
   }).format(new Date());
 
   const rasio = (prodi.peminat / Math.max(1, prodi.diterima)).toFixed(1);
-  const pendukungCukup = hasil.nilaiPendukung >= prodi.minAlumni;
+  const targetKompetitif = hasil.passingGradeTarget ?? prodi.minAlumni;
+  const pendukungCukup = hasil.nilaiPendukung >= targetKompetitif;
 
   return (
     <div className="mx-auto max-w-[210mm] rounded-xl border border-neutral-300 bg-white p-6 text-black shadow-lg print:max-w-none print:rounded-none print:border-none print:p-0 print:shadow-none">
@@ -594,29 +595,29 @@ function LembarCetakPrediksi({
           <div className="rounded border border-neutral-300 p-1.5">
             <span className="block text-[8.5px] uppercase text-neutral-500">Komponen 2 (Mapel Pendukung)</span>
             <strong className="text-[13px] text-black">{hasil.nilaiPendukung.toFixed(2)}</strong>
-            <span className="block text-[8px] text-neutral-600">Batas Alumni: {prodi.minAlumni}</span>
+            <span className="block text-[8px] text-neutral-600">Target Kalibrasi: {targetKompetitif}</span>
           </div>
           <div className="rounded border border-neutral-300 p-1.5">
             <span className="block text-[8.5px] uppercase text-neutral-500">Kesesuaian Jurusan</span>
             <strong className="text-[13px] text-black">{hasil.lintasJurusan}</strong>
-            <span className="block text-[8px] text-neutral-600">Alumni: {hasil.jumlahAlumni} orang</span>
+            <span className="block text-[8px] text-neutral-600">Alumni: {hasil.jumlahAlumni} ({hasil.jumlahAlumniSnbp} SNBP)</span>
           </div>
           <div className="rounded border-2 border-black bg-neutral-100 p-1.5">
-            <span className="block text-[8.5px] font-bold uppercase text-neutral-700">Estimasi Peluang SNBP</span>
+            <span className="block text-[8.5px] font-bold uppercase text-neutral-700">Estimasi Indeks SNBP</span>
             <strong className="text-[15px] font-black text-black">{hasil.peluang}%</strong>
-            <span className="block text-[8px] text-neutral-600">Keyakinan: {hasil.confidence}%</span>
+            <span className="block text-[8px] text-neutral-600">Kelengkapan Data: {hasil.confidence}%</span>
           </div>
         </div>
 
         {/* Baris Status & Ketentuan Wilayah */}
         <div className="mt-2.5 flex items-center justify-between border-y border-neutral-300 bg-neutral-50 px-2 py-1.5">
           <div>
-            <span className="text-neutral-600">Kategori Kelayakan: </span>
+            <span className="text-neutral-600">Kategori Indeks: </span>
             <span className="ml-1 text-[11px] font-black uppercase text-black underline">
               {hasil.kategori}
             </span>
             <span className="ml-2 text-[8.5px] text-neutral-500">
-              ({pendukungCukup ? "Nilai pendukung melampaui batas alumni" : "Nilai pendukung di bawah batas alumni"})
+              ({pendukungCukup ? "Nilai pendukung melampaui target kalibrasi" : "Nilai pendukung di bawah target kalibrasi"})
             </span>
           </div>
           <div>
@@ -653,11 +654,11 @@ function LembarCetakPrediksi({
           <p>
             <strong>Kesimpulan Strategis AI:</strong>{" "}
             {geminiResult?.ringkasanStrategis ||
-              (hasil.peluang >= 70
-                ? `Pilihan ${pilihanKe} untuk ${prodi.nama} di ${ptn.singkatan} tergolong SANGAT POTENSIAL. Nilai murni dan rekam jejak sekolah mendukung untuk diajukan di SNBP.`
-                : hasil.peluang >= 50
-                ? `Pilihan ${pilihanKe} berpeluang SEDANG. Persaingan dengan rasio ${rasio}:1 menuntut keunggulan pada mapel pendukung (${prodi.mapelPendukung.join(", ")}).`
-                : `Pilihan ${pilihanKe} BERISIKO TINGGI di SNBP. Nilai batas alumni (${prodi.minAlumni}) dan keketatan 1:${rasio} memerlukan cadangan kuat di SNBT.`)}
+              (hasil.peluang >= 60
+                ? `Pilihan ${pilihanKe} untuk ${prodi.nama} di ${ptn.singkatan} termasuk KOMPETITIF (${hasil.peluang}%, rasio ${rasio}:1). Tetap siapkan Semester 5, validasi TKA, dan UTBK-SNBT karena estimasi ini bukan jaminan lolos.`
+                : hasil.peluang >= 42
+                ? `Pilihan ${pilihanKe} berpeluang MODERAT (${hasil.peluang}%). Persaingan dengan rasio ${rasio}:1 menuntut keunggulan pada mapel pendukung (${prodi.mapelPendukung.join(", ")}) serta cadangan SNBT.`
+                : `Pilihan ${pilihanKe} BERISIKO TINGGI di SNBP (${hasil.peluang}%). Target terkalibrasi (${targetKompetitif}) dan keketatan ${rasio}:1 memerlukan strategi utama di UTBK-SNBT.`)}
           </p>
           <p>
             <strong>Evaluasi Komponen 1 & 2:</strong>{" "}
@@ -698,7 +699,7 @@ function LembarCetakPrediksi({
                 <td className="border border-neutral-400 px-2 py-1">{alt.ptn.nama} ({alt.ptn.singkatan})</td>
                 <td
                   className={`border border-neutral-400 px-2 py-1 text-center font-bold ${
-                    alt.hasil.peluang >= 65 ? "text-emerald-700" : "text-amber-700"
+                    alt.hasil.peluang >= 60 ? "text-emerald-700" : "text-amber-700"
                   }`}
                 >
                   {alt.hasil.peluang}%
@@ -1180,7 +1181,7 @@ function HalamanPrediksi() {
   const alternatif = useMemo(() => rekomendasiAlternatif(rekap, p1Prodi), [rekap, p1Prodi]);
   const terdekat = useMemo(() => rekomendasiTerdekat(rekap, p1Prodi), [rekap, p1Prodi]);
   const rapor = useMemo(() => analisisRapor(rekap), [rekap]);
-  const cocok = hasilAsli.peluang >= 65;
+  const cocok = hasilAsli.peluang >= 60;
 
   const donut = [
     { nama: "Peluang", value: hasil.peluang },
@@ -1518,7 +1519,7 @@ function HalamanPrediksi() {
               </div>
             </div>
             <p className="mt-1 font-semibold text-xs text-foreground truncate">
-              Peluang Kumulatif (P1 + P2)
+              Indeks Gabungan (Non-Jaminan)
             </p>
             <div className="mt-2.5 flex items-center justify-between text-[11px] border-t border-border/50 pt-1.5">
               <span className={portofolio.kepatuhanWilayah.lolos ? "text-emerald-600 font-semibold" : "text-rose-600 font-semibold"}>
@@ -1529,6 +1530,17 @@ function HalamanPrediksi() {
               </span>
             </div>
           </button>
+        </div>
+
+        {/* Peringatan Realitas & Kelengkapan Data agar siswa tidak berharap berlebihan */}
+        <div className="mb-3 flex items-start gap-2.5 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-950 dark:text-amber-200">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <div className="leading-relaxed">
+            <strong>Disclaimer Objektivitas SNBP (Bukan Jaminan Diterima):</strong> Persentase di atas adalah <em>indeks daya saing internal terkalibrasi</em>, bukan kepastian kelulusan.
+            {!p1Hasil.hasSem5 && " Data rapor Semester 5 belum masuk (masih memakai S1–S4)."}
+            {p1Hasil.rataTka === null && " Nilai TKA Validator belum diisi."}
+            {" Indeks Sekolah resmi milik masing-masing PTN bersifat rahasia, sehingga siswa wajib tetap mempersiapkan UTBK-SNBT secara paralel."}
+          </div>
         </div>
 
         {/* Bar Penunjuk Mode Konfigurasi Target */}
@@ -2086,14 +2098,14 @@ function HalamanPrediksi() {
               <span className={`font-display text-4xl font-bold ${isP2Active ? "text-emerald-600 dark:text-emerald-400" : "text-gradient-brand"}`}>
                 {hasil.peluang}%
               </span>
-              <span className="text-xs text-muted-foreground">peluang diterima</span>
+              <span className="text-[11px] text-muted-foreground">indeks estimasi (non-jaminan)</span>
             </div>
           </div>
 
           {/* Badge Status */}
           <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
             <KategoriBadge kategori={hasil.kategori} />
-            <Pill tone="info">Confidence {hasil.confidence}%</Pill>
+            <Pill tone="info">Kelengkapan Data {hasil.confidence}%</Pill>
             {isP2Active ? (
               <Pill
                 tone={
@@ -2126,9 +2138,11 @@ function HalamanPrediksi() {
               <Pill tone="warning">Non-Eligible</Pill>
             )}
             {hasil.alumniAda ? (
-              <Pill tone="success">Alumni: {hasil.jumlahAlumni} Terdata</Pill>
+              <Pill tone={hasil.jumlahAlumniSnbp > 0 ? "success" : "warning"}>
+                Alumni: {hasil.jumlahAlumni} ({hasil.jumlahAlumniSnbp} SNBP)
+              </Pill>
             ) : (
-              <Pill tone="muted">Belum Ada Alumni</Pill>
+              <Pill tone="muted">Belum Ada Alumni (0 SNBP)</Pill>
             )}
             {Object.keys(simulasi).length ? (
               <Pill tone={hasil.peluang >= hasilAsli.peluang ? "success" : "danger"}>
@@ -2149,7 +2163,7 @@ function HalamanPrediksi() {
               <p className="font-display mt-1 text-sm font-bold text-foreground">{hasil.nilaiPendukung}</p>
             </div>
             <div className="rounded-xl bg-muted/60 p-2.5">
-              <p className="text-[11px] text-muted-foreground">Passing Grade Target</p>
+              <p className="text-[11px] text-muted-foreground">Target Kalibrasi (Tier & Rasio)</p>
               <p className="font-display mt-1 text-sm font-bold text-foreground">{hasil.passingGradeTarget ?? prodi.gradeSekarang}</p>
             </div>
             <div className="rounded-xl bg-muted/60 p-2.5">
@@ -2217,7 +2231,7 @@ function HalamanPrediksi() {
             <span>Biru: Pilihan 1 ({p1Hasil.peluang}%)</span>
             <span>Hijau: Pilihan 2 ({p2Hasil.peluang}%)</span>
             <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-              Sinergi: {portofolio.peluangKumulatif}%
+              Indeks Gabungan: {portofolio.peluangKumulatif}%
             </span>
           </div>
         </Panel>
@@ -2279,10 +2293,12 @@ function HalamanPrediksi() {
           </div>
           <div className="mt-3 rounded-lg bg-muted/40 p-2 text-[11px] text-muted-foreground flex flex-wrap items-center justify-between gap-1.5">
             <span>Rata-rata Pendukung: <strong className="text-foreground">{hasil.nilaiPendukung}</strong></span>
-            <span>Target Minimal: <strong className="text-foreground">{prodi.minAlumni}</strong></span>
+            <span>Target Kalibrasi: <strong className="text-foreground">{hasil.passingGradeTarget ?? prodi.minAlumni}</strong></span>
           </div>
           <p className="mt-2 text-[10px] text-muted-foreground text-center">
-            *Semester 5 sedang berjalan. Prediksi dihitung objektif dari nilai riil semester aktif (S1–S4).
+            {hasil.hasSem5
+              ? "*Semester 1–5 sudah lengkap; tetap pantau validasi TKA & ketetapan Indeks Sekolah PTN."
+              : "*Semester 5 belum masuk (masih S1–S4) dan/atau TKA belum lengkap. Hasil ini estimasi awal, bukan jaminan lolos."}
           </p>
         </Panel>
       </div>
@@ -2294,13 +2310,13 @@ function HalamanPrediksi() {
         className="mt-5 border-emerald-500/30 bg-gradient-to-br from-card via-card to-emerald-500/[0.02] shadow-sm"
         headerIcon={<Scale className="size-4 text-emerald-600" />}
         title="Evaluasi Sinergi Portofolio & Audit Regulasi SNBP (Pilihan 1 + Pilihan 2)"
-        description="Analisis matematis peluang kumulatif lolos SNBP, verifikasi kepatuhan wilayah Jawa Barat, dan audit hierarki keketatan jurusan."
+        description="Analisis matematis indeks gabungan berkorelasi, verifikasi kepatuhan wilayah Jawa Barat, dan audit hierarki keketatan jurusan."
       >
         {/* 3 Top Stat Cards */}
         <div className="grid gap-3 sm:grid-cols-3 mb-4">
           <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5">
             <div className="flex items-center justify-between text-xs text-emerald-900 dark:text-emerald-200">
-              <span className="font-semibold">Peluang Kumulatif SNBP</span>
+              <span className="font-semibold">Estimasi Indeks Gabungan (Non-Jaminan)</span>
               <ShieldCheck className="size-4 text-emerald-600" />
             </div>
             <div className="mt-2 flex items-baseline gap-2">
@@ -2311,8 +2327,8 @@ function HalamanPrediksi() {
                 {portofolio.kategoriKumulatif}
               </span>
             </div>
-            <p className="mt-1 text-[11px] text-emerald-800/80 dark:text-emerald-300/80">
-              Formula: 1 − ((1 − P1) × (1 − P2))
+            <p className="mt-1 text-[10.5px] leading-snug text-emerald-800/85 dark:text-emerald-300/85">
+              Model korelasi (ρ≈0,65): P_maks + 0,35×(1−P_maks)×P_min · Kap konservatif ≤{p1Hasil.hasSem5 ? "82%" : "76%"}
             </p>
           </div>
 
@@ -2435,7 +2451,7 @@ function HalamanPrediksi() {
                 </td>
               </tr>
               <tr>
-                <td className="py-2 px-3 font-medium text-muted-foreground">Peluang Diterima SNBP</td>
+                <td className="py-2 px-3 font-medium text-muted-foreground">Estimasi Indeks Peluang SNBP</td>
                 <td className="py-2 px-3 bg-primary/[0.02]">
                   <span className="font-extrabold text-base text-primary">{p1Hasil.peluang}%</span> ({p1Hasil.kategori})
                 </td>
@@ -2446,10 +2462,10 @@ function HalamanPrediksi() {
               <tr>
                 <td className="py-2 px-3 font-medium text-muted-foreground">Rekam Jejak Alumni SMA NU</td>
                 <td className="py-2 px-3 bg-primary/[0.02]">
-                  {p1Hasil.alumniAda ? `${p1Hasil.jumlahAlumni} Alumni diterima` : "Belum ada alumni"}
+                  {p1Hasil.alumniAda ? `${p1Hasil.jumlahAlumni} Alumni (${p1Hasil.jumlahAlumniSnbp} SNBP)` : "Belum ada alumni (0 SNBP)"}
                 </td>
                 <td className="py-2 px-3 bg-emerald-500/[0.02]">
-                  {p2Hasil.alumniAda ? `${p2Hasil.jumlahAlumni} Alumni diterima` : "Belum ada alumni"}
+                  {p2Hasil.alumniAda ? `${p2Hasil.jumlahAlumni} Alumni (${p2Hasil.jumlahAlumniSnbp} SNBP)` : "Belum ada alumni (0 SNBP)"}
                 </td>
               </tr>
             </tbody>

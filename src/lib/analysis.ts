@@ -13,6 +13,7 @@ import {
   type Siswa,
   type PTN,
 } from "./data";
+import { rataTKA } from "./tka";
 
 export type Kategori = "Sangat Tinggi" | "Tinggi" | "Sedang" | "Rendah" | "Sangat Rendah";
 export type StatusEligible = "Eligible" | "Cadangan" | "Belum Eligible" | "Diskualifikasi (Ada SP)";
@@ -229,6 +230,9 @@ export interface HasilPrediksi {
   lintasJurusan: "Linear" | "IPA ke Soshum" | "IPS ke Saintek";
   alumniAda: boolean;
   jumlahAlumni: number;
+  jumlahAlumniSnbp: number;
+  hasSem5: boolean;
+  rataTka: number | null;
   rekomendasiAksi: string;
   pilihanKe: "1" | "2";
   efekUrutan: EfekUrutanPilihan;
@@ -236,12 +240,58 @@ export interface HasilPrediksi {
   selisihGrade: number;
 }
 
+/** Hitung patokan nilai target terkalibrasi (menggabungkan rasio keketatan + Tier PTN). */
+export function hitungPassingGradeTarget(prodi: JurusanPTN): number {
+  const tier = getPtnTier(prodi.ptnId);
+  const tierFloor = tier === 1 ? 91.0 : tier === 2 ? 88.5 : tier === 3 ? 85.0 : 78.0;
+  return Math.round(Math.max(prodi.gradeSekarang, tierFloor) * 10) / 10;
+}
+
+function logistic(x: number) {
+  return 1 / (1 + Math.exp(-x));
+}
+
+function hitungRekamAlumni(ptn: PTN | undefined, ptnId: string) {
+  const s = (ptn?.singkatan ?? "").toLowerCase().trim();
+  const n = (ptn?.nama ?? "").toLowerCase().trim();
+  const idLow = ptnId.toLowerCase().trim();
+  const list = ALUMNI.filter((a) => {
+    const ap = a.ptn.toLowerCase().trim();
+    return (s && ap === s) || (n && ap === n) || ap === idLow;
+  });
+
+  let snbpCount = 0;
+  let spanCount = 0;
+  let snbtCount = 0;
+  let mandiriCount = 0;
+
+  for (const a of list) {
+    const j = a.jalur.toUpperCase();
+    if (j.includes("SNBP")) snbpCount++;
+    else if (j.includes("SPAN")) spanCount++;
+    else if (j.includes("SNBT")) snbtCount++;
+    else if (j.includes("MANDIRI") || j.includes("UM-PTKIN") || j.includes("POLTEK")) mandiriCount++;
+  }
+
+  // Jalur rapor (SNBP/SPAN) memberi bukti langsung Indeks Sekolah; SNBT/Mandiri hanya konteks sekunder.
+  const snbpEquivalent = snbpCount * 1.0 + spanCount * 0.7 + snbtCount * 0.35 + mandiriCount * 0.1;
+  return {
+    list,
+    total: list.length,
+    snbpCount,
+    spanCount,
+    raporCount: snbpCount + spanCount,
+    snbtCount,
+    mandiriCount,
+    snbpEquivalent,
+  };
+}
 
 export function kategoriOf(p: number): Kategori {
-  if (p >= 80) return "Sangat Tinggi";
-  if (p >= 65) return "Tinggi";
-  if (p >= 45) return "Sedang";
-  if (p >= 28) return "Rendah";
+  if (p >= 74) return "Sangat Tinggi";
+  if (p >= 60) return "Tinggi";
+  if (p >= 42) return "Sedang";
+  if (p >= 25) return "Rendah";
   return "Sangat Rendah";
 }
 
@@ -268,15 +318,11 @@ export function prediksi(
   const pendukung = rataMapelPendukung(siswa, prodi, override);
   const rasio = prodi.peminat / Math.max(1, prodi.diterima);
   const ptn = ptnById(prodi.ptnId);
+  const tier = getPtnTier(prodi.ptnId);
 
-  // Rekam jejak alumni sekolah di kampus ini
-  const alumniMatching = ALUMNI.filter(
-    (a) =>
-      a.ptn.toLowerCase() === (ptn?.singkatan ?? "").toLowerCase() ||
-      a.ptn.toLowerCase() === (ptn?.nama ?? "").toLowerCase() ||
-      a.ptn.toLowerCase() === prodi.ptnId.toLowerCase(),
-  );
-  const adaAlumni = alumniMatching.length > 0;
+  // Rekam jejak alumni sekolah di kampus ini (dibedakan per jalur seleksi)
+  const alumniInfo = hitungRekamAlumni(ptn, prodi.ptnId);
+  const adaAlumni = alumniInfo.total > 0;
 
   // Deteksi Lintas Jurusan
   let lintasJurusan: HasilPrediksi["lintasJurusan"] = "Linear";
@@ -285,10 +331,10 @@ export function prediksi(
     lintasJurusan = "IPS ke Saintek";
     penaltiLintas = ["Kedokteran", "Kedokteran Gigi", "Farmasi", "Teknik Elektro", "Teknik Sipil", "Teknik Mesin", "Teknik Kimia"].includes(prodi.nama)
       ? 0.45
-      : 0.72;
+      : 0.65;
   } else if (siswa.jurusan === "IPA" && prodi.rumpun === "Soshum") {
     lintasJurusan = "IPA ke Soshum";
-    penaltiLintas = 0.96;
+    penaltiLintas = 0.88;
   }
 
   // Linearitas: keselarasan mapel pendukung terhadap rata-rata semua mapel
@@ -299,43 +345,46 @@ export function prediksi(
   );
   const linearitas = clamp(50 + (pendukung - rataSemua) * 10);
 
-  const fAkademik = clamp(((rekap.skor - 70) / 25) * 100);
-  const fPendukung = clamp(((pendukung - 70) / 25) * 100);
-  const fRanking = clamp(100 - ((rekap.rankSekolah - 1) / totalSiswa) * 100);
-  const fTrend = clamp(50 + rekap.trend * 8);
+  const passingGradeTarget = hitungPassingGradeTarget(prodi);
+  const selisihGrade = Math.round((pendukung - passingGradeTarget) * 10) / 10;
+
+  // Skor kesiapan berjangkar pada patokan target terkalibrasi (bukan garis lurus 70..95)
+  const fAkademik = logistic((rekap.skor - (passingGradeTarget - 1.5)) / 3.0) * 100;
+  const fPendukung = logistic(selisihGrade / 3.0) * 100;
+  const fRanking = clamp(100 - ((rekap.rankSekolah - 1) / Math.max(1, totalSiswa - 1)) * 100);
+  const fTrend = clamp(45 + rekap.trend * 5);
   const fPrestasi = clamp((rekap.poinPrestasi / 6) * 100);
-  const fKeketatan = clamp(100 - (rasio / 30) * 100);
+  const fKeketatan = clamp(106 - Math.log10(Math.max(1.5, rasio)) * 42);
+  const fAlumni = clamp(
+    24 + Math.min(48, alumniInfo.snbpEquivalent * 9) + clamp(selisihGrade * 3.5, -20, 22),
+  );
 
-  // Bonus indeks alumni SMA NU Kaplongan
-  const bonusAlumni = adaAlumni ? Math.min(16, alumniMatching.length * 6) : 0;
-  const fAlumni = clamp(50 + (pendukung - prodi.minAlumni) * 5 + bonusAlumni);
-
-  // Bobot penilaian DSS komposit
-  let peluang =
-    fAkademik * 0.17 +
-    fPendukung * 0.22 +
+  // Kesiapan akademik & portofolio komposit
+  const readiness =
+    fAkademik * 0.22 +
+    fPendukung * 0.28 +
     linearitas * 0.08 +
-    fRanking * 0.16 +
-    fTrend * 0.07 +
-    fPrestasi * 0.06 +
-    fKeketatan * 0.12 +
-    fAlumni * 0.12;
+    fRanking * 0.14 +
+    fTrend * 0.06 +
+    fPrestasi * 0.07 +
+    fAlumni * 0.15;
 
-  // Lintas jurusan
-  peluang *= penaltiLintas;
+  // Selektivitas nasional (1 / rasio) + Tier PTN + Penalti defisit nilai pendukung
+  const kFactor = clamp(1.06 - Math.log10(Math.max(1.5, rasio)) * 0.28, 0.44, 1.0);
+  const tierFactor = tier === 1 ? 0.76 : tier === 2 ? 0.87 : tier === 3 ? 0.96 : 1.0;
+  const gapPenalty = selisihGrade < 0 ? Math.max(0.55, 1 + selisihGrade * 0.045) : 1.0;
+  const akredFactor = prodi.akreditasi === "Unggul" ? 0.97 : 1.0;
 
-  // Status Kelayakan Kuota Sekolah:
-  // Seluruh peserta didik (Eligible, Cadangan, maupun Belum Eligible / Diskualifikasi SP)
-  // tetap mendapatkan prediksi peluang potensi akademik secara utuh dan adil.
-  // Faktor ranking sekolah (fRanking) sudah secara proporsional memperhitungkan posisi kompetitif siswa.
-
-  // Akreditasi prodi
-  if (prodi.akreditasi === "Unggul") peluang *= 0.95;
-
-  // Bobot reputasi & keketatan Tier PTN (UI/ITB/UGM Tier 1 memiliki persaingan nasional jauh lebih berat)
-  const tier = getPtnTier(prodi.ptnId);
-  const tierFactor = tier === 1 ? 0.83 : tier === 2 ? 0.94 : tier === 3 ? 1.02 : 1.10;
-  peluang *= tierFactor;
+  // Kelengkapan Semester 5 & Validasi TKA (aturan terbaru SNPMB/Kemendikdasmen)
+  const hasSem5 = Object.keys(siswa.nilai[5] ?? {}).length > 0;
+  const rataTka = rataTKA(siswa.id, siswa.jurusan);
+  const sem5Factor = hasSem5 ? 1.0 : 0.96;
+  let tkaFactor = 0.96;
+  if (rataTka !== null) {
+    if (rataTka >= 72) tkaFactor = Math.min(1.04, 1.0 + (rataTka - 75) * 0.002);
+    else if (rataTka < 60 && rekap.skor >= 88) tkaFactor = 0.85;
+    else tkaFactor = 0.9;
+  }
 
   // Analisis Daya Serap & Posisi Urutan Pilihan (Pilihan 1 vs Pilihan 2)
   let faktorPilihan2 = 1.0;
@@ -345,93 +394,150 @@ export function prediksi(
 
   if (pilihanKe === "2") {
     if (tier === 1) {
-      faktorPilihan2 = 0.38;
+      faktorPilihan2 = 0.34;
       statusUrutan = "Bahaya (Blunder)";
       labelDayaSerap = "Daya Serap Pilihan 2 Nyaris 0% (Tier 1 Flagship)";
       penjelasanUrutan = `PERINGATAN KRITIS: Kampus ${ptn?.singkatan ?? "ini"} (Tier 1) hampir 100% mengisi kuota dari pelamar Pilihan 1. Menempatkan prodi ini di Pilihan 2 berisiko tinggi gugur otomatis karena kuota habis di tahap 1.`;
     } else if (tier === 2) {
-      faktorPilihan2 = 0.74;
+      faktorPilihan2 = 0.7;
       statusUrutan = "Peringatan";
       labelDayaSerap = "Daya Serap Pilihan 2 Terbatas (~15%)";
       penjelasanUrutan = `Kampus ${ptn?.singkatan ?? "ini"} (Tier 2) sangat kompetitif; porsi kuota untuk Pilihan 2 hanya sekitar 10-15%. Peluang terkoreksi lebih ketat.`;
     } else if (tier === 3) {
-      faktorPilihan2 = 0.90;
+      faktorPilihan2 = 0.88;
       statusUrutan = "Optimal";
       labelDayaSerap = "Daya Serap Pilihan 2 Terbuka (~30%)";
       penjelasanUrutan = `Kampus ${ptn?.singkatan ?? "ini"} (Tier 3) cukup akomodatif terhadap pelamar Pilihan 2 dengan peluang penerimaan realistis.`;
     } else {
-      faktorPilihan2 = 0.98;
+      faktorPilihan2 = 0.94;
       statusUrutan = "Optimal";
       labelDayaSerap = "Daya Serap Pilihan 2 Sangat Terbuka (Ideal Safety Net)";
-      penjelasanUrutan = `Kampus ${ptn?.singkatan ?? "ini"} (Tier 4 / Politeknik / PTKIN / Daerah) sangat ramah bagi pelamar Pilihan 2. Berfungsi optimal sebagai jaring pengaman utama kelulusan SNBP.`;
+      penjelasanUrutan = `Kampus ${ptn?.singkatan ?? "ini"} (Tier 4 / Politeknik / PTKIN / Daerah) lebih ramah bagi pelamar Pilihan 2, namun tetap menyaring dari sisa kuota tahap 1.`;
     }
   }
 
-  peluang *= faktorPilihan2;
-  peluang = Math.round(clamp(peluang) * 10) / 10;
-  const confidence = Math.round(
-    clamp(58 + rekap.konsistensi * 0.22 + (rekap.siswa.prestasi.length ? 6 : 0) + (adaAlumni ? 5 : 0)),
-  );
+  let peluang =
+    readiness *
+    kFactor *
+    tierFactor *
+    gapPenalty *
+    akredFactor *
+    penaltiLintas *
+    sem5Factor *
+    tkaFactor *
+    faktorPilihan2;
 
-  const passingGradeTarget = prodi.gradeSekarang;
-  const selisihGrade = Math.round((pendukung - passingGradeTarget) * 10) / 10;
+  // Batas realistis berdasarkan Tier, Keketatan, & Status Kuota Eligible Sekolah
+  let cap =
+    tier === 1
+      ? 58
+      : tier === 2
+        ? alumniInfo.snbpCount > 0
+          ? 68
+          : 60
+        : tier === 3
+          ? 76
+          : 82;
+  if (!hasSem5) cap -= 3;
+  if (rasio >= 35) cap = Math.min(cap, selisihGrade < 0 ? 40 : 54);
+
+  if (rekap.eligible === "Diskualifikasi (Ada SP)") {
+    peluang = 0;
+  } else if (rekap.eligible === "Belum Eligible") {
+    peluang = Math.min(24, peluang * 0.35);
+  } else if (rekap.eligible === "Cadangan") {
+    peluang = Math.min(46, peluang * 0.72);
+  } else {
+    peluang = Math.min(cap, peluang);
+  }
+
+  peluang = Math.round(clamp(peluang) * 10) / 10;
+
+  // Confidence berbasis kelengkapan data riil & rekam jejak SNBP sekolah (bukan keyakinan lulus!)
+  let rawConf = 38 + rekap.konsistensi * 0.16;
+  if (hasSem5) rawConf += 15;
+  if (rataTka !== null) rawConf += 12;
+  if (alumniInfo.raporCount >= 3) rawConf += 12;
+  else if (alumniInfo.raporCount >= 1) rawConf += 7;
+  else if (alumniInfo.snbtCount > 0) rawConf += 3;
+  if (rekap.siswa.prestasi.length) rawConf += 4;
+  if (tier <= 2) rawConf -= 5;
+  const confidence = Math.round(clamp(rawConf, 25, 92));
 
   const narasi = [
-    `Skor akademik gabungan semester 1-5 sebesar ${rekap.skor.toFixed(2)} menempatkan siswa pada ranking ${rekap.rankSekolah} dari ${totalSiswa} siswa (${rekap.eligible}).`,
+    `Skor akademik ${hasSem5 ? "semester 1-5" : "sementara semester 1-4"} sebesar ${rekap.skor.toFixed(2)} menempatkan siswa pada ranking #${rekap.rankSekolah} dari ${totalSiswa} siswa (${rekap.eligible}).`,
     rekap.eligible === "Diskualifikasi (Ada SP)"
-      ? `Perhatian Kedisiplinan: Siswa tercatat memiliki sanksi (${rekap.statusSP !== "Tidak Ada" ? rekap.statusSP : "Pelanggaran"}) sehingga DIDISKUALIFIKASI dari kuota eligible SNBP sekolah sesuai ketentuan tata tertib.`
-      : `Status Kelayakan: ${rekap.alasanStatus ?? rekap.eligible}.`,
-    `Rata-rata mata pelajaran pendukung (${prodi.mapelPendukung.join(", ")}) adalah ${pendukung.toFixed(2)}, ${
-      pendukung >= prodi.minAlumni ? "di atas" : "di bawah"
-    } batas minimal alumni yang diterima (${prodi.minAlumni}) (selisih: ${selisihGrade >= 0 ? "+" : ""}${selisihGrade} poin).`,
+      ? `Perhatian Kedisiplinan: Siswa tercatat memiliki sanksi (${rekap.statusSP !== "Tidak Ada" ? rekap.statusSP : "Pelanggaran"}) sehingga DIDISKUALIFIKASI dari kuota eligible SNBP sekolah — peluang SNBP efektif 0%.`
+      : rekap.eligible === "Belum Eligible"
+        ? `Status Non-Eligible: Posisi #${rekap.rankSekolah} saat ini di luar kuota 40% sekolah, sehingga peluang SNBP terbatasi (<25%) sampai berhasil masuk kuota lewat nilai Semester 5.`
+        : `Status Kelayakan: ${rekap.alasanStatus ?? rekap.eligible}.`,
+    `Rata-rata mapel pendukung (${prodi.mapelPendukung.join(", ")}) = ${pendukung.toFixed(2)}, ${
+      pendukung >= passingGradeTarget ? "di atas" : "DI BAWAH"
+    } patokan target terkalibrasi (${passingGradeTarget}) (selisih: ${selisihGrade >= 0 ? "+" : ""}${selisihGrade} poin).`,
     `Linearitas ${Math.round(linearitas)}%: nilai mapel pendukung ${
       pendukung >= rataSemua ? "lebih tinggi" : "lebih rendah"
     } ${Math.abs(pendukung - rataSemua).toFixed(2)} poin dibanding rata-rata seluruh mapel. Status: ${lintasJurusan}.`,
-    adaAlumni
-      ? `Rekam Jejak Alumni: Ditemukan ${alumniMatching.length} alumni SMA NU Kaplongan yang pernah diterima di ${ptn?.singkatan ?? "PTN ini"}, memperkuat indeks sekolah.`
-      : `Rekam Jejak Alumni: Belum ada data alumni di ${ptn?.singkatan ?? "PTN ini"}, seleksi bergantung murni pada skor individu dan ranking siswa.`,
-    `Rasio keketatan prodi ini ${rasio.toFixed(1)} : 1 dengan kuota SNBP ${prodi.kuotaSnbp} kursi dan ${prodi.peminat} peminat (Akreditasi ${prodi.akreditasi}).`,
+    alumniInfo.raporCount > 0
+      ? `Rekam Jejak Alumni: Tercatat ${alumniInfo.raporCount} alumni jalur SNBP/rapor (total ${alumniInfo.total} alumni) di ${ptn?.singkatan ?? "PTN ini"}, memberi sinyal historis indeks sekolah.`
+      : adaAlumni
+        ? `Rekam Jejak Alumni: Tercatat ${alumniInfo.total} alumni di ${ptn?.singkatan ?? "PTN ini"} via jalur non-SNBP (SNBT/Mandiri), namun 0 alumni jalur SNBP — indeks sekolah SNBP di kampus ini belum teruji.`
+        : `Rekam Jejak Alumni: Belum ada alumni SMA NU Kaplongan tercatat di ${ptn?.singkatan ?? "PTN ini"} (2023–2026) — indeks sekolah bersifat netral/belum teruji.`,
+    `Rasio keketatan prodi ini ${rasio.toFixed(1)} : 1 (penerimaan nasional ~${((1 / Math.max(1, rasio)) * 100).toFixed(1)}%, kuota ${prodi.kuotaSnbp} kursi dari ${prodi.peminat} peminat, Akreditasi ${prodi.akreditasi}).`,
+    !hasSem5
+      ? "Catatan Data Semester 5: Rapor Semester 5 belum diinput, sehingga angka ini bersifat estimasi awal dan berpotensi berubah saat PDSS difinalisasi."
+      : "Kelengkapan Rapor: Nilai Semester 1-5 sudah lengkap terdata.",
+    rataTka === null
+      ? "Validasi TKA (Kemendikdasmen): Nilai TKA belum terdata. Dalam seleksi SNBP terbaru, TKA berperan memvalidasi objektivitas nilai rapor di tingkat PTN."
+      : `Validasi TKA Terdata: Rata-rata TKA siswa ${rataTka.toFixed(1)} (${rataTka >= 72 ? "mendukung validitas rapor" : "perlu penguatan agar tidak menurunkan validitas rapor"}).`,
     `Posisi Urutan SNBP: ${pilihanKe === "1" ? "Pilihan 1 (Utama)" : "Pilihan 2 (Cadangan)"} · ${penjelasanUrutan}`,
-    "Hasil ini adalah estimasi Decision Support System berbasis data resmi, bukan kepastian diterima.",
+    "PENTING: Angka persentase adalah estimasi indeks kesesuaian data terbatas (bukan kepastian diterima), karena Indeks Sekolah PTN bersifat rahasia dan dinamis setiap tahun.",
   ];
 
   const regulasi = [
     "Kuota siswa eligible ditentukan akreditasi sekolah (Unggul/A: 40% terbaik). Siswa dengan SP 1 masih berhak masuk eligible (dalam pembinaan), sedangkan SP 2 dan SP 3 menggugurkan hak eligible.",
     "Setiap siswa memilih maksimal 2 program studi; jika memilih 2 PTN, salah satunya WAJIB berada di provinsi yang sama dengan sekolah asal (Jawa Barat).",
-    "Penilaian SNBP minimal 50% dari rata-rata rapor seluruh mata pelajaran, ditambah mapel pendukung prodi, prestasi, dan indeks sekolah alumni.",
+    "Penilaian SNBP minimal 50% dari rata-rata rapor seluruh mata pelajaran, ditambah mapel pendukung prodi, prestasi, indeks sekolah alumni, serta validasi TKA.",
     "Siswa yang dinyatakan lulus SNBP tidak dapat mendaftar UTBK-SNBT maupun jalur Mandiri di PTN mana pun di Indonesia.",
     "Pilihan 1 diprioritaskan penuh pada seleksi tahap 1; Pilihan 2 hanya dipertimbangkan jika prodi bersangkutan masih memiliki sisa kuota belum terpenuhi.",
   ];
 
   let rekomendasiAksi = "";
-  if (pilihanKe === "1") {
-    if (peluang >= 80) {
-      rekomendasiAksi = "Pilihan 1 Sangat Kuat — Peluang kelulusan tinggi di tahap pertama. Pertahankan konsistensi nilai rapor dan siapkan sertifikat pendukung.";
-    } else if (peluang >= 65) {
-      rekomendasiAksi = "Pilihan 1 Kompetitif — Layak dijadikan target impian utama, namun WAJIB didampingi Pilihan 2 yang berpeluang lebih aman (>75%) sebagai jaring pengaman.";
-    } else if (peluang >= 45) {
-      rekomendasiAksi = "Pilihan 1 Berisiko Tinggi — Persaingan ketat. Jika tetap memilih prodi ini di Pilihan 1, pastikan Pilihan 2 diletakkan pada PTN Tier 3/4 dengan peluang aman.";
+  if (rekap.eligible === "Diskualifikasi (Ada SP)") {
+    rekomendasiAksi =
+      "Tidak dapat diusulkan ke PDSS SNBP karena status sanksi SP. Fokuskan seluruh persiapan menuju UTBK-SNBT atau Jalur Mandiri.";
+  } else if (pilihanKe === "1") {
+    if (peluang >= 74) {
+      rekomendasiAksi =
+        "Pilihan 1 Kompetitif Kuat — Nilai dan posisi mendukung, namun tetap wajib didampingi Pilihan 2 pengaman dan persiapan UTBK-SNBT (Indeks Sekolah PTN tidak dapat dipastikan).";
+    } else if (peluang >= 60) {
+      rekomendasiAksi =
+        "Pilihan 1 Kompetitif — Layak diperjuangkan jika sesuai minat kuat, namun WAJIB didampingi Pilihan 2 di Tier 3/4 yang jauh lebih aman serta persiapan UTBK-SNBT.";
+    } else if (peluang >= 40) {
+      rekomendasiAksi =
+        "Pilihan 1 Berisiko Tinggi — Keketatan seleksi sangat berat dibanding posisi nilai saat ini. Wajib siapkan Pilihan 2 pengaman dan jadikan UTBK-SNBT target utama.";
     } else {
-      rekomendasiAksi = "Pilihan 1 Sangat Berisiko — Peluang kecil. Disarankan mencari prodi alternatif di Pilihan 1 atau fokus ke persiapan UTBK-SNBT.";
+      rekomendasiAksi =
+        "Pilihan 1 Berisiko Sangat Tinggi (Peluang Tipis) — Keketatan sangat ekstrem atau nilai pendukung masih di bawah target. Evaluasi opsi yang lebih realistis dan fokus UTBK-SNBT.";
     }
   } else {
     if (statusUrutan === "Bahaya (Blunder)") {
-      rekomendasiAksi = `BLUNDER STRATEGI PILIHAN 2: Menempatkan ${ptn?.singkatan ?? "PTN ini"} di Pilihan 2 berisiko gugur sia-sia karena kuotanya selalu habis oleh pelamar Pilihan 1. Ganti Pilihan 2 ke kampus yang ramah pilihan kedua!`;
-    } else if (peluang >= 75) {
-      rekomendasiAksi = "Pilihan 2 Sempurna (Safety Net) — Peluang tinggi dan kuota ramah pilihan kedua. Berfungsi sangat baik mengamankan kelulusan jika Pilihan 1 tidak lolos.";
-    } else if (peluang >= 55) {
-      rekomendasiAksi = "Pilihan 2 Cukup Seimbang — Pilihan cukup aman, pastikan mapel pendukung sesuai dan minimal salah satu pilihan berada di Jawa Barat.";
+      rekomendasiAksi = `BLUNDER STRATEGI PILIHAN 2: Menempatkan ${ptn?.singkatan ?? "PTN ini"} di Pilihan 2 berisiko gugur sia-sia karena kuotanya umumnya habis oleh pelamar Pilihan 1. Ganti Pilihan 2 ke kampus yang ramah pilihan kedua!`;
+    } else if (peluang >= 60) {
+      rekomendasiAksi =
+        "Pilihan 2 Pengaman Realistis (Safety Net) — Relatif kompetitif dan ramah pilihan kedua, namun bukan jaminan diterima. Jaga nilai Semester 5 dan tetap siapkan UTBK-SNBT.";
+    } else if (peluang >= 42) {
+      rekomendasiAksi =
+        "Pilihan 2 Moderat — Persaingan masih cukup ketat di slot pilihan kedua. Pertimbangkan prodi dengan keketatan lebih longgar bila ingin jaring pengaman yang lebih aman.";
     } else {
-      rekomendasiAksi = "Pilihan 2 Terlalu Ketat — Di SNBP, Pilihan 2 harus lebih aman daripada Pilihan 1. Pindahkan pilihan ini atau cari opsi serumpun yang lebih longgar.";
+      rekomendasiAksi =
+        "Pilihan 2 Terlalu Ketat — Di SNBP, Pilihan 2 harus jauh lebih aman daripada Pilihan 1. Pindahkan pilihan ini atau cari prodi serumpun yang lebih realistis.";
     }
   }
 
   if (rekap.eligible === "Belum Eligible") {
-    rekomendasiAksi += ` (Catatan: Siswa di luar kuota 40% SNBP sekolah. Prediksi mengukur potensi rapor untuk strategi UTBK-SNBT / SPAN-PTKIN).`;
+    rekomendasiAksi += ` (Catatan: Siswa di luar kuota 40% SNBP sekolah. Wajib prioritaskan UTBK-SNBT sambil mengupayakan kenaikan nilai Semester 5).`;
   } else if (rekap.eligible === "Cadangan") {
-    rekomendasiAksi += ` (Catatan: Siswa berstatus Cadangan Kuota SNBP. Bersiap jika ada rotasi kuota, sekaligus mematangkan target SNBT).`;
-  } else if (rekap.eligible.includes("Diskualifikasi")) {
-    rekomendasiAksi += ` (Catatan: Siswa dibatasi dari kuota SNBP sekolah karena sanksi. Gunakan target prodi ini untuk acuan UTBK-SNBT & Mandiri).`;
+    rekomendasiAksi += ` (Catatan: Siswa berstatus Cadangan Kuota SNBP. Bersiap jika ada pergeseran kuota, sekaligus mematangkan target SNBT).`;
   }
 
   const efekUrutan: EfekUrutanPilihan = {
@@ -465,7 +571,10 @@ export function prediksi(
     linearitas: Math.round(linearitas),
     lintasJurusan,
     alumniAda: adaAlumni,
-    jumlahAlumni: alumniMatching.length,
+    jumlahAlumni: alumniInfo.total,
+    jumlahAlumniSnbp: alumniInfo.raporCount,
+    hasSem5,
+    rataTka,
     rekomendasiAksi,
     pilihanKe,
     efekUrutan,
@@ -522,10 +631,22 @@ export function evaluasiPortofolioSNBP(
   const p1Ptn = ptnById(p1Prodi.ptnId)!;
   const p2Ptn = ptnById(p2Prodi.ptnId)!;
 
-  // Peluang Kumulatif: P(Lolos SNBP) = 1 - (1 - P1) * (1 - P2)
-  const p1Prob = p1Hasil.peluang / 100;
-  const p2Prob = p2Hasil.peluang / 100;
-  const kumulatif = Math.min(99.5, Math.round((1 - (1 - p1Prob) * (1 - p2Prob)) * 1000) / 10);
+  // Peluang Gabungan Portofolio (memperhitungkan korelasi kuat karena berbagi rapor, tren,
+  // TKA, dan indeks sekolah yang sama — bukan dua kejadian acak independen)
+  const pMax = Math.max(p1Hasil.peluang, p2Hasil.peluang) / 100;
+  const pMin = Math.min(p1Hasil.peluang, p2Hasil.peluang) / 100;
+  const rawGabungan = (pMax + (1 - pMax) * pMin * 0.35) * 100;
+  const maxPortfolioCap =
+    rekap.eligible === "Diskualifikasi (Ada SP)"
+      ? 0
+      : rekap.eligible === "Belum Eligible"
+        ? 25
+        : rekap.eligible === "Cadangan"
+          ? 48
+          : p1Hasil.hasSem5
+            ? 82
+            : 76;
+  const kumulatif = Math.round(Math.min(maxPortfolioCap, rawGabungan) * 10) / 10;
 
   // Regulasi Wilayah SNPMB: Jika memilih 2 PTN berbeda, minimal 1 PTN harus berada di Jawa Barat
   const p1Jabar = p1Ptn.provinsi === "Jawa Barat";
@@ -577,13 +698,19 @@ export function evaluasiPortofolioSNBP(
   if (statusHierarki === "Blunder Strategi") {
     rekomendasiStrategisBK.push(`Tukar urutan pilihan: Jadikan ${p2Ptn.singkatan} sebagai Pilihan 1, lalu cari prodi pengaman di Tier 3/4 untuk Pilihan 2.`);
   } else if (statusHierarki === "Sangat Ideal") {
-    rekomendasiStrategisBK.push(`Kombinasi ini sangat kokoh (peluang kumulatif ${kumulatif}%). Pertahankan nilai rapor semester 5 dan optimalkan sertifikat prestasi.`);
+    rekomendasiStrategisBK.push(`Struktur urutan sudah ideal secara strategi (Indeks Gabungan ${kumulatif}%), namun ini BUKAN jaminan lulus. Pertahankan nilai Semester 5, siapkan validasi TKA, dan tetap kejar persiapan UTBK-SNBT.`);
   }
 
-  if (p1Hasil.alumniAda && p2Hasil.alumniAda) {
-    rekomendasiStrategisBK.push(`Kedua pilihan didukung rekam jejak alumni SMA NU Kaplongan (${p1Hasil.jumlahAlumni} alumni di ${p1Ptn.singkatan} & ${p2Hasil.jumlahAlumni} alumni di ${p2Ptn.singkatan}), memberikan dorongan indeks sekolah ganda.`);
-  } else if (p2Hasil.alumniAda) {
-    rekomendasiStrategisBK.push(`Pilihan 2 diperkuat oleh ${p2Hasil.jumlahAlumni} alumni SMA NU di ${p2Ptn.singkatan}, memperkokoh proteksi cadangan.`);
+  if (p1Hasil.jumlahAlumniSnbp > 0 && p2Hasil.jumlahAlumniSnbp > 0) {
+    rekomendasiStrategisBK.push(`Kedua pilihan didukung alumni jalur SNBP/rapor (${p1Hasil.jumlahAlumniSnbp} alumni di ${p1Ptn.singkatan} & ${p2Hasil.jumlahAlumniSnbp} alumni di ${p2Ptn.singkatan}), memberi sinyal positif indeks sekolah.`);
+  } else if (p2Hasil.jumlahAlumniSnbp > 0) {
+    rekomendasiStrategisBK.push(`Pilihan 2 diperkuat ${p2Hasil.jumlahAlumniSnbp} alumni jalur SNBP/rapor di ${p2Ptn.singkatan}, sedangkan ${p1Ptn.singkatan} belum memiliki rekam jejak SNBP.`);
+  } else {
+    rekomendasiStrategisBK.push(`Belum ada alumni jalur SNBP/rapor di ${p1Ptn.singkatan} maupun ${p2Ptn.singkatan} — indeks sekolah SNBP belum teruji, sehingga persiapan UTBK-SNBT wajib menjadi prioritas.`);
+  }
+
+  if (!p1Hasil.hasSem5 || p1Hasil.rataTka === null) {
+    rekomendasiStrategisBK.push(`Kelengkapan Data Terbatas (Keyakinan Data ${Math.min(p1Hasil.confidence, p2Hasil.confidence)}%): ${!p1Hasil.hasSem5 ? "Rapor Semester 5 belum diinput" : "Semester 5 lengkap"}${p1Hasil.rataTka === null ? " & Nilai TKA Validator belum diisi" : ""}. Hasil dapat bergeser setelah data lengkap.`);
   }
 
   return {
@@ -741,13 +868,8 @@ export function rekomendasiAlternatif(
     const ptnTarget = ptnById(p.ptnId)!;
     const hasil = prediksi(rekap, p);
 
-    const alumniList = ALUMNI.filter(
-      (a) =>
-        a.ptn.toLowerCase() === ptnTarget.singkatan.toLowerCase() ||
-        a.ptn.toLowerCase() === ptnTarget.nama.toLowerCase() ||
-        a.ptn.toLowerCase() === ptnTarget.id.toLowerCase(),
-    );
-    const adaAlumni = alumniList.length > 0;
+    const alumniInfo = hitungRekamAlumni(ptnTarget, ptnTarget.id);
+    const adaAlumni = alumniInfo.total > 0;
     const cocokMapel = p.mapelPendukung.filter((m) => mapelKuat.includes(m)).length;
     const isJabar = ptnTarget.provinsi === "Jawa Barat";
 
@@ -755,19 +877,19 @@ export function rekomendasiAlternatif(
     let tag: RekomendasiAlternatif["tag"] = "Opsi Kompetitif";
     if (ptnAsalDiLuarJabar && isJabar) {
       tag = "Sesuai Regulasi Jabar";
-    } else if (adaAlumni) {
+    } else if (alumniInfo.raporCount > 0) {
       tag = "Rekomendasi Alumni";
-    } else if (hasil.peluang >= 70) {
+    } else if (hasil.peluang >= 60) {
       tag = "Opsi Aman (Safety)";
     }
 
     let alasan = "";
     if (ptnAsalDiLuarJabar && isJabar) {
-      alasan = `Memenuhi syarat SNBP Pilihan 2 (PTN Jawa Barat) · Peluang ${hasil.peluang}% · Keketatan ${hasil.rasioKeketatan}:1`;
-    } else if (adaAlumni) {
-      alasan = `Didukung rekam jejak ${alumniList.length} alumni SMA NU Kaplongan · Mapel kuat cocok: ${p.mapelPendukung.filter((m) => mapelKuat.includes(m)).join(", ") || p.mapelPendukung[0]}`;
-    } else if (hasil.peluang >= 70) {
-      alasan = `Peluang tinggi (${hasil.peluang}%) sangat ideal sebagai jaring pengaman (safety net) Pilihan 2`;
+      alasan = `Memenuhi syarat SNBP Pilihan 2 (PTN Jawa Barat) · Estimasi ${hasil.peluang}% · Keketatan ${hasil.rasioKeketatan}:1`;
+    } else if (alumniInfo.raporCount > 0) {
+      alasan = `Didukung ${alumniInfo.raporCount} alumni jalur SNBP/rapor (total ${alumniInfo.total}) · Mapel cocok: ${p.mapelPendukung.filter((m) => mapelKuat.includes(m)).join(", ") || p.mapelPendukung[0]}`;
+    } else if (hasil.peluang >= 60) {
+      alasan = `Kompetitif realistis (${hasil.peluang}%) sebagai jaring pengaman (safety net) Pilihan 2`;
     } else {
       alasan = `Kesesuaian mapel pendukung ${p.mapelPendukung.slice(0, 2).join(", ")} · Daya tampung SNBP ${p.kuotaSnbp} kursi`;
     }
@@ -776,7 +898,8 @@ export function rekomendasiAlternatif(
     const skorAlternatif =
       hasil.peluang * 0.5 +
       (ptnAsalDiLuarJabar && isJabar ? 35 : isJabar ? 15 : 0) +
-      (adaAlumni ? 25 : 0) +
+      alumniInfo.raporCount * 6 +
+      (adaAlumni ? 10 : 0) +
       cocokMapel * 8;
 
     return {
@@ -786,7 +909,7 @@ export function rekomendasiAlternatif(
       alasan,
       tag,
       adaAlumni,
-      jumlahAlumni: alumniList.length,
+      jumlahAlumni: alumniInfo.total,
       skorAlternatif,
     };
   });
@@ -855,13 +978,8 @@ export function rekomendasiTerdekat(
     const klusterTarget = klusterOf(p.nama);
     const hasil = prediksi(rekap, p, undefined, undefined, "2");
 
-    const alumniList = ALUMNI.filter(
-      (a) =>
-        a.ptn.toLowerCase() === ptnTarget.singkatan.toLowerCase() ||
-        a.ptn.toLowerCase() === ptnTarget.nama.toLowerCase() ||
-        a.ptn.toLowerCase() === ptnTarget.id.toLowerCase(),
-    );
-    const adaAlumni = alumniList.length > 0;
+    const alumniInfo = hitungRekamAlumni(ptnTarget, ptnTarget.id);
+    const adaAlumni = alumniInfo.total > 0;
     const isJabar = ptnTarget.provinsi === "Jawa Barat";
     const samaKluster = klusterAsal === klusterTarget;
     const isSameName = p.nama.toLowerCase().trim() === prodi.nama.toLowerCase().trim();
@@ -876,7 +994,7 @@ export function rekomendasiTerdekat(
     const skorKluster = samaKluster ? 35 : p.rumpun === prodi.rumpun ? 15 : 0;
     const irisanMapel = p.mapelPendukung.filter((m) => prodi.mapelPendukung.includes(m)).length;
     const skorMapel = Math.round((irisanMapel / Math.max(1, prodi.mapelPendukung.length)) * 20);
-    const skorAlumni = adaAlumni ? Math.min(15, alumniList.length * 5) : 0;
+    const skorAlumni = alumniInfo.raporCount > 0 ? Math.min(15, alumniInfo.raporCount * 5) : adaAlumni ? 3 : 0;
 
     const kemiripan = clamp(skorKluster + skorNama + skorMapel + skorAlumni, 20, 98);
     const selisihPeluang = Number((hasil.peluang - hasilAsli.peluang).toFixed(1));
@@ -887,7 +1005,8 @@ export function rekomendasiTerdekat(
       hasil,
       kemiripan,
       adaAlumni,
-      jumlahAlumni: alumniList.length,
+      jumlahAlumni: alumniInfo.total,
+      jumlahAlumniSnbp: alumniInfo.raporCount,
       kluster: klusterTarget,
       isJabar,
       samaKluster,
@@ -948,10 +1067,10 @@ export function rekomendasiTerdekat(
 
   // 1. SLOT 1: 🛡️ Opsi Pengaman Utama (Safety Net Pilihan 2)
   pickBest(
-    (c) => !c.isSameName && (c.hasil.peluang >= 70 || c.selisihPeluang >= 3.5),
+    (c) => !c.isSameName && (c.hasil.peluang >= 60 || c.selisihPeluang >= 3.5),
     "Opsi Pengaman (Safety)",
     (c) =>
-      `Jaring Pengaman Utama: Peluang diterima ${c.hasil.peluang}% (${c.selisihPeluang >= 0 ? "+" : ""}${c.selisihPeluang}% vs Pilihan 1) dengan keketatan ${c.hasil.rasioKeketatan}:1, sangat tepat untuk mengamankan kelulusan SNBP.`,
+      `Jaring Pengaman Utama: Estimasi indeks ${c.hasil.peluang}% (${c.selisihPeluang >= 0 ? "+" : ""}${c.selisihPeluang}% vs Pilihan 1) dengan keketatan ${c.hasil.rasioKeketatan}:1, lebih realistis sebagai opsi pengaman Pilihan 2.`,
     (c) => c.hasil.peluang * 1.5 - c.hasil.rasioKeketatan,
   );
 
@@ -961,34 +1080,36 @@ export function rekomendasiTerdekat(
       (c) => c.isJabar && !c.isSameName,
       "Wajib Jawa Barat (Regulasi)",
       (c) =>
-        `Kepatuhan Regulasi SNPMB: Pilihan 1 (${ptnAsal.singkatan}) di luar Jabar, sehingga Pilihan 2 WAJIB di Jawa Barat (${c.ptn.singkatan}) · Peluang ${c.hasil.peluang}%.`,
-      (c) => c.hasil.peluang + (c.adaAlumni ? 25 : 0),
+        `Kepatuhan Regulasi SNPMB: Pilihan 1 (${ptnAsal.singkatan}) di luar Jabar, sehingga Pilihan 2 WAJIB di Jawa Barat (${c.ptn.singkatan}) · Estimasi ${c.hasil.peluang}%.`,
+      (c) => c.hasil.peluang + (c.jumlahAlumniSnbp > 0 ? 25 : c.adaAlumni ? 5 : 0),
     );
   } else {
     pickBest(
       (c) => c.isJabar && !c.isSameName,
       "Wajib Jawa Barat (Regulasi)",
       (c) =>
-        `Optimasi Kuota Jawa Barat: PTN unggulan di provinsi asal sekolah (${c.ptn.singkatan}) dengan peluang ${c.hasil.peluang}% dan daya tampung ${c.prodi.kuotaSnbp} kursi.`,
-      (c) => c.hasil.peluang + (c.adaAlumni ? 20 : 0),
+        `Optimasi Kuota Jawa Barat: PTN di provinsi asal sekolah (${c.ptn.singkatan}) dengan estimasi ${c.hasil.peluang}% dan daya tampung ${c.prodi.kuotaSnbp} kursi.`,
+      (c) => c.hasil.peluang + (c.jumlahAlumniSnbp > 0 ? 20 : c.adaAlumni ? 5 : 0),
     );
   }
 
-  // 3. SLOT 3: 🎓 Rekam Jejak Alumni SMA NU Kaplongan
+  // 3. SLOT 3: 🎓 Rekam Jejak Alumni SMA NU Kaplongan (utamakan jalur SNBP/rapor)
   pickBest(
     (c) => c.adaAlumni,
     "Rekam Jejak Alumni",
     (c) =>
-      `Didukung rekam jejak ${c.jumlahAlumni} alumni SMA NU Kaplongan di ${c.ptn.singkatan}, mendongkrak bobot indeks sekolah pada seleksi SNBP · Peluang ${c.hasil.peluang}%.`,
-    (c) => c.jumlahAlumni * 25 + c.hasil.peluang,
+      c.jumlahAlumniSnbp > 0
+        ? `Didukung ${c.jumlahAlumniSnbp} alumni jalur SNBP/rapor (total ${c.jumlahAlumni} alumni) di ${c.ptn.singkatan} · Estimasi ${c.hasil.peluang}%.`
+        : `Tercatat ${c.jumlahAlumni} alumni non-SNBP (belum ada alumni SNBP) di ${c.ptn.singkatan} · Estimasi ${c.hasil.peluang}%.`,
+    (c) => c.jumlahAlumniSnbp * 30 + c.jumlahAlumni * 5 + c.hasil.peluang,
   );
 
   // 4. SLOT 4: ⚖️ Target Setara (Realistis)
   pickBest(
-    (c) => !c.isSameName && c.hasil.peluang >= 55,
+    (c) => !c.isSameName && c.hasil.peluang >= 45,
     "Target Setara (Realistis)",
     (c) =>
-      `Pilihan Setara Realistis: Passing grade ${c.prodi.gradeSekarang} selaras dengan modal nilai rapor siswa di kluster ${c.kluster} · Peluang ${c.hasil.peluang}%.`,
+      `Pilihan Setara Realistis: Target terkalibrasi ${c.hasil.passingGradeTarget} di kluster ${c.kluster} · Estimasi ${c.hasil.peluang}%.`,
     (c) => c.kemiripan * 0.6 + c.hasil.peluang * 0.4,
   );
 
@@ -1109,9 +1230,9 @@ export function strategiAlternatif(hasil: HasilPrediksi, rekap?: RekapSiswa) {
       out.push("Lengkapi bukti prestasi/organisasi; komponen ini masih kosong dan bisa menambah nilai SNBP.");
   }
 
-  if (hasil.peluang >= 65) {
-    out.push("Pertahankan nilai semester akhir dan lengkapi berkas prestasi untuk memperkuat portofolio SNBP.");
-    out.push("Tetap siapkan SNBT sebagai jalur pengaman.");
+  if (hasil.peluang >= 60) {
+    out.push("Pertahankan nilai semester 5 dan lengkapi berkas prestasi; tetap siapkan UTBK-SNBT karena estimasi ini bukan jaminan lolos.");
+    out.push("Jaga konsistensi nilai dan siapkan validasi TKA secara maksimal.");
   } else {
     out.push("Pilih prodi kedua dengan keketatan lebih rendah (satu di PTN provinsi yang sama) untuk menaikkan peluang SNBP.");
     out.push("Fokuskan persiapan SNBT pada subtes Penalaran Matematika dan Literasi Bahasa Inggris.");
