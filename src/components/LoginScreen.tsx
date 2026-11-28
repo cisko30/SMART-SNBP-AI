@@ -25,7 +25,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { SISWA, useProfilSekolah } from "@/lib/data";
-import { initCloudSync } from "@/lib/cloud-sync";
+import { initFirebaseSync } from "@/lib/firebase-sync";
 import {
   authenticateUnified,
   hasCustomStudentPassword,
@@ -36,7 +36,7 @@ export function LoginScreen() {
   const profil = useProfilSekolah();
 
   useEffect(() => {
-    initCloudSync();
+    void initFirebaseSync();
   }, []);
 
   // Form states

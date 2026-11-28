@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { PageHeader, Panel, Pill, StatCard } from "@/components/kit";
 import { Button } from "@/components/ui/button";
-import { SEMESTERS, type Jurusan, type Semester } from "@/lib/data";
+import { SEMESTERS, getSiswaVersion, subscribeSiswa, type Jurusan, type Semester } from "@/lib/data";
 import { getNilaiVersion, subscribeNilai } from "@/lib/import-nilai";
 import { getTKAVersion, loadTKA, subscribeTKA, tkaMapelOf } from "@/lib/tka";
 import { PemetaanPanel } from "@/components/PemetaanPanel";
@@ -50,14 +50,17 @@ function SNBPPage() {
   useEffect(() => {
     loadTKA();
     loadPemetaan();
-    const bump = () => setV(getNilaiVersion() + getTKAVersion() + getPemetaanVersion());
+    const bump = () =>
+      setV(getNilaiVersion() + getTKAVersion() + getPemetaanVersion() + getSiswaVersion());
     const a = subscribeNilai(bump);
     const b = subscribeTKA(bump);
     const c = subscribePemetaan(bump);
+    const d = subscribeSiswa(bump);
     return () => {
       a();
       b();
       c();
+      d();
     };
   }, []);
 

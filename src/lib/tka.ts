@@ -91,10 +91,54 @@ export function loadTKA() {
 }
 
 function persist() {
-  if (typeof window !== "undefined") window.localStorage.setItem(KEY, JSON.stringify(data));
+  if (typeof window !== "undefined") {
+    window.localStorage.setItem(KEY, JSON.stringify(data));
+    import("./firebase-sync")
+      .then((m) => m.pushCloudSync("tka", { mapel, nilai: data }))
+      .catch(() => {});
+  }
 }
 function persistMapel() {
-  if (typeof window !== "undefined") window.localStorage.setItem(KEY_MAPEL, JSON.stringify(mapel));
+  if (typeof window !== "undefined") {
+    window.localStorage.setItem(KEY_MAPEL, JSON.stringify(mapel));
+    import("./firebase-sync")
+      .then((m) => m.pushCloudSync("tka", { mapel, nilai: data }))
+      .catch(() => {});
+  }
+}
+
+export function getTKASnapshot(): { mapel: MapelTKA; nilai: NilaiTKA } {
+  return {
+    mapel: { IPA: [...mapel.IPA], IPS: [...mapel.IPS] },
+    nilai: JSON.parse(JSON.stringify(data)) as NilaiTKA,
+  };
+}
+
+export function applyCloudTKA(payload: { mapel?: Partial<MapelTKA>; nilai?: NilaiTKA }) {
+  if (!payload || typeof payload !== "object") return;
+  if (payload.mapel) {
+    mapel = {
+      IPA:
+        Array.isArray(payload.mapel.IPA) && payload.mapel.IPA.length
+          ? [...payload.mapel.IPA]
+          : [...DEFAULT_MAPEL_TKA.IPA],
+      IPS:
+        Array.isArray(payload.mapel.IPS) && payload.mapel.IPS.length
+          ? [...payload.mapel.IPS]
+          : [...DEFAULT_MAPEL_TKA.IPS],
+    };
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(KEY_MAPEL, JSON.stringify(mapel));
+    }
+  }
+  if (payload.nilai && typeof payload.nilai === "object") {
+    data = payload.nilai;
+    loaded = true;
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(KEY, JSON.stringify(data));
+    }
+  }
+  notify();
 }
 
 export function tambahMapelTKA(jurusan: Jurusan, nama: string) {

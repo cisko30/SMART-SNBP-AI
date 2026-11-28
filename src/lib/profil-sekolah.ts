@@ -38,6 +38,8 @@ export interface ProfilSekolah {
   visi: string;
   misi: string[];
   daftarWaliKelas: WaliKelasItem[];
+  driveBackupFolderUrl?: string;
+  driveWebhookUrl?: string;
 }
 
 export const DEFAULT_WALI_KELAS: WaliKelasItem[] = [
@@ -80,6 +82,8 @@ export const DEFAULT_PROFIL_SEKOLAH: ProfilSekolah = {
     "Membangun kolaborasi strategis dengan dunia pendidikan tinggi dan industri.",
   ],
   daftarWaliKelas: DEFAULT_WALI_KELAS,
+  driveBackupFolderUrl: "",
+  driveWebhookUrl: "",
 };
 
 const STORAGE_KEY = "smartsnbp.profil_sekolah.v1";
@@ -196,7 +200,7 @@ export function saveProfilSekolah(next: Partial<ProfilSekolah>): ProfilSekolah {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(currentProfil));
       window.localStorage.setItem("smartsnbp.profil-sekolah.v1", JSON.stringify(currentProfil));
-      import("./cloud-sync")
+      import("./firebase-sync")
         .then((m) => {
           if (m.pushCloudSyncImmediate) {
             void m.pushCloudSyncImmediate("profil_sekolah", currentProfil);
@@ -216,7 +220,7 @@ export function saveProfilSekolah(next: Partial<ProfilSekolah>): ProfilSekolah {
 export async function saveProfilSekolahAsync(next: Partial<ProfilSekolah>): Promise<ProfilSekolah> {
   const res = saveProfilSekolah(next);
   if (typeof window !== "undefined") {
-    const syncModule = await import("./cloud-sync").catch(() => null);
+    const syncModule = await import("./firebase-sync").catch(() => null);
     if (syncModule?.pushCloudSyncImmediate) {
       await syncModule.pushCloudSyncImmediate("profil_sekolah", currentProfil);
     }
@@ -261,6 +265,10 @@ export function resetProfilSekolah(): ProfilSekolah {
   if (typeof window !== "undefined") {
     try {
       window.localStorage.removeItem(STORAGE_KEY);
+      window.localStorage.removeItem("smartsnbp.profil-sekolah.v1");
+      import("./firebase-sync")
+        .then((m) => m.pushCloudSyncImmediate("profil_sekolah", currentProfil))
+        .catch(() => {});
     } catch (e) {
       console.warn("Gagal mereset profil sekolah:", e);
     }

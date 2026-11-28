@@ -44,11 +44,48 @@ function notify() {
   version += 1;
   listeners.forEach((fn) => fn());
 }
-function persist() {
+function persist(changedSiswaId?: string) {
   if (typeof window !== "undefined") {
     window.localStorage.setItem(KEY, JSON.stringify(data));
-    import("./cloud-sync").then((m) => m.pushCloudSync("tryout", data)).catch(() => {});
+    import("./firebase-sync")
+      .then((m) => {
+        if (changedSiswaId) {
+          void m.pushTryOutDoc(changedSiswaId, data[changedSiswaId] ?? []);
+        } else {
+          m.pushCloudSync("tryout", data);
+        }
+      })
+      .catch(() => {});
   }
+}
+
+export function getTryOutSnapshot(): DataTryOut {
+  if (!loaded) loadTO();
+  return JSON.parse(JSON.stringify(data)) as DataTryOut;
+}
+
+export function applyCloudTryOut(nextData: DataTryOut) {
+  if (!nextData || typeof nextData !== "object") return;
+  data = nextData;
+  loaded = true;
+  if (typeof window !== "undefined") {
+    window.localStorage.setItem(KEY, JSON.stringify(data));
+  }
+  notify();
+}
+
+export function applyCloudSingleTryOut(siswaId: string, items: TryOut[]) {
+  if (!siswaId) return;
+  if (Array.isArray(items) && items.length > 0) {
+    data[siswaId] = items;
+  } else {
+    delete data[siswaId];
+  }
+  loaded = true;
+  if (typeof window !== "undefined") {
+    window.localStorage.setItem(KEY, JSON.stringify(data));
+  }
+  notify();
 }
 
 // ---------- data demo deterministik ----------
@@ -117,13 +154,13 @@ export function getTO(siswaId: string): TryOut[] {
 
 export function tambahTO(siswaId: string, to: Omit<TryOut, "id">) {
   data[siswaId] = [...(data[siswaId] ?? []), { ...to, id: `${siswaId}-${Date.now()}` }];
-  persist();
+  persist(siswaId);
   notify();
 }
 
 export function hapusTO(siswaId: string, id: string) {
   data[siswaId] = (data[siswaId] ?? []).filter((t) => t.id !== id);
-  persist();
+  persist(siswaId);
   notify();
 }
 

@@ -303,7 +303,29 @@ export function perluDiperbaiki(nilai: number | undefined): boolean {
   return typeof nilai !== "number" || Number.isNaN(nilai) || nilai < KKM;
 }
 
+export interface AlumniItem {
+  nama: string;
+  tahun: number;
+  ptn: string;
+  prodi: string;
+  jalur: string;
+  nilai: number;
+}
+
+export type FirebaseSiswaDoc = Siswa & {
+  deleted?: boolean;
+  updatedAt?: string;
+};
+
+export interface CompactProdiPayload {
+  m: string[];
+  a: string[];
+  j: string[];
+  p: unknown[][];
+}
+
 const DELETED_STORAGE_KEY = "smartsnbp.siswa.deleted.v1";
+const CLOUD_SISWA_CACHE_KEY = "smartsnbp.siswa.cloud_cache.v1";
 const ALL_SISWA_MASTER: Siswa[] = buildSiswa();
 let deletedIds: Set<string> = new Set();
 let siswaVersion = 0;
@@ -339,14 +361,25 @@ function loadDeletedIds(): Set<string> {
   return new Set();
 }
 
-function saveDeletedIds() {
+function saveDeletedIdsLocalOnly() {
   if (typeof window !== "undefined") {
     try {
       window.localStorage.setItem(DELETED_STORAGE_KEY, JSON.stringify([...deletedIds]));
-      import("./cloud-sync").then((m) => m.pushCloudSync("deleted_siswa", [...deletedIds])).catch(() => {});
     } catch (e) {
       console.warn("Gagal menyimpan daftar siswa terhapus:", e);
     }
+  }
+}
+
+function saveDeletedIds(affectedIds?: string[]) {
+  saveDeletedIdsLocalOnly();
+  if (typeof window !== "undefined") {
+    const targets = affectedIds?.length
+      ? ALL_SISWA_MASTER.filter((s) => affectedIds.includes(s.id))
+      : ALL_SISWA_MASTER;
+    import("./firebase-sync")
+      .then((m) => m.pushSiswaDocs(targets))
+      .catch(() => {});
   }
 }
 
@@ -382,7 +415,7 @@ export function loadCustomSiswa(): Record<string, Partial<Siswa>> {
           }
         });
         if (changed) {
-          saveCustomSiswa(parsed);
+          saveCustomSiswaLocalOnly(parsed);
         }
         return parsed;
       }
@@ -393,35 +426,269 @@ export function loadCustomSiswa(): Record<string, Partial<Siswa>> {
   return {};
 }
 
-function saveCustomSiswa(map: Record<string, Partial<Siswa>>) {
+function saveCustomSiswaLocalOnly(map: Record<string, Partial<Siswa>>) {
   if (typeof window !== "undefined") {
     try {
       window.localStorage.setItem(CUSTOM_SISWA_STORAGE_KEY, JSON.stringify(map));
-      import("./cloud-sync").then((m) => m.pushCloudSync("custom_siswa", map)).catch(() => {});
     } catch (e) {
       console.warn("Gagal menyimpan data edit siswa:", e);
     }
   }
 }
 
+function saveCustomSiswa(map: Record<string, Partial<Siswa>>, affectedIds?: string[]) {
+  saveCustomSiswaLocalOnly(map);
+  if (typeof window !== "undefined") {
+    const targets = affectedIds?.length
+      ? ALL_SISWA_MASTER.filter((s) => affectedIds.includes(s.id))
+      : ALL_SISWA_MASTER;
+    import("./firebase-sync")
+      .then((m) => m.pushSiswaDocs(targets))
+      .catch(() => {});
+  }
+}
+
 export const SISWA: Siswa[] = [];
 
-export function refreshSiswaList() {
+function saveCloudSiswaCache() {
+  if (typeof window === "undefined") return;
+  try {
+    const snapshot: FirebaseSiswaDoc[] = ALL_SISWA_MASTER.map((s) => ({
+      ...s,
+      deleted: deletedIds.has(s.id),
+    }));
+    window.localStorage.setItem(CLOUD_SISWA_CACHE_KEY, JSON.stringify(snapshot));
+  } catch {
+    // ignore quota errors
+  }
+}
+
+function rebuildActiveSiswa() {
+  const active = ALL_SISWA_MASTER.filter((s) => !deletedIds.has(s.id));
+  SISWA.length = 0;
+  SISWA.push(...active);
+  notifySiswa();
+}
+
+export function initSiswaFromLocalCache() {
   deletedIds = loadDeletedIds();
   const customMap = loadCustomSiswa();
 
-  // Terapkan perubahan custom (Jurusan, Kelas, Nama, dll) ke ALL_SISWA_MASTER
+  if (typeof window !== "undefined") {
+    try {
+      const cachedCloudRaw = window.localStorage.getItem(CLOUD_SISWA_CACHE_KEY);
+      if (cachedCloudRaw) {
+        const cachedDocs = JSON.parse(cachedCloudRaw) as FirebaseSiswaDoc[];
+        if (Array.isArray(cachedDocs) && cachedDocs.length > 0) {
+          mergeSiswaDocsIntoMaster(cachedDocs);
+        }
+      }
+    } catch {
+      // fallback ke baseline + customMap
+    }
+  }
+
+  // Terapkan perubahan custom lokal (jika ada perubahan offline sebelum sinkron)
   ALL_SISWA_MASTER.forEach((s) => {
     const patch = customMap[s.id];
     if (patch) {
       Object.assign(s, patch);
     }
+    if (typeof window !== "undefined") {
+      const bk = window.localStorage.getItem(`catatan_bk_${s.id}`);
+      if (bk !== null) s.catatanBK = bk;
+      const wl = window.localStorage.getItem(`catatan_wali_${s.id}`);
+      if (wl !== null) s.catatanWali = wl;
+    }
   });
 
-  const active = ALL_SISWA_MASTER.filter((s) => !deletedIds.has(s.id));
-  SISWA.length = 0;
-  SISWA.push(...active);
+  rebuildActiveSiswa();
+}
+
+export function refreshSiswaList() {
+  saveCloudSiswaCache();
+  rebuildActiveSiswa();
+}
+
+function mergeSiswaDocsIntoMaster(docs: FirebaseSiswaDoc[]) {
+  for (const docItem of docs) {
+    if (!docItem || !docItem.id) continue;
+    const { deleted, updatedAt: _u, ...cleanFields } = docItem;
+    const normalized: Siswa = {
+      id: cleanFields.id,
+      nis: cleanFields.nis ?? "",
+      nisn: cleanFields.nisn ?? "",
+      nama: cleanFields.nama ?? "",
+      jenisKelamin: cleanFields.jenisKelamin === "P" ? "P" : "L",
+      tempatLahir: cleanFields.tempatLahir ?? "-",
+      tanggalLahir: cleanFields.tanggalLahir ?? "-",
+      alamat: cleanFields.alamat ?? "-",
+      hp: cleanFields.hp ?? "-",
+      waOrtu: cleanFields.waOrtu ?? "-",
+      jurusan: cleanFields.jurusan === "IPS" ? "IPS" : "IPA",
+      kelas: cleanFields.kelas ?? "XII IPA 1",
+      rombel: cleanFields.rombel ?? "Rombel 1",
+      waliKelas: cleanFields.waliKelas || getNamaWali(cleanFields.kelas ?? "XII IPA 1"),
+      aktif: cleanFields.aktif ?? true,
+      prestasi: Array.isArray(cleanFields.prestasi) ? [...cleanFields.prestasi] : [],
+      organisasi: Array.isArray(cleanFields.organisasi) ? [...cleanFields.organisasi] : [],
+      nilai: cleanFields.nilai && typeof cleanFields.nilai === "object" ? cleanFields.nilai : {},
+      catatanBK: cleanFields.catatanBK ?? "",
+      catatanWali: cleanFields.catatanWali ?? "",
+      statusSP: cleanFields.statusSP ?? "Tidak Ada",
+      jumlahPelanggaran: Number(cleanFields.jumlahPelanggaran ?? 0),
+      catatanPelanggaran: cleanFields.catatanPelanggaran ?? "",
+    };
+
+    const existing = ALL_SISWA_MASTER.find((s) => s.id === normalized.id);
+    if (existing) {
+      Object.assign(existing, normalized);
+    } else {
+      ALL_SISWA_MASTER.push(normalized);
+    }
+
+    if (deleted) {
+      deletedIds.add(normalized.id);
+    } else {
+      deletedIds.delete(normalized.id);
+    }
+
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(`catatan_bk_${normalized.id}`, normalized.catatanBK);
+        window.localStorage.setItem(`catatan_wali_${normalized.id}`, normalized.catatanWali);
+      } catch {
+        // ignore storage quota errors
+      }
+    }
+  }
+}
+
+export function getAllSiswaMaster(): Siswa[] {
+  return ALL_SISWA_MASTER;
+}
+
+export function getDeletedSiswaIds(): string[] {
+  return [...deletedIds];
+}
+
+export function isSiswaDeleted(id: string): boolean {
+  return deletedIds.has(id);
+}
+
+export function applyCloudSiswaDocs(docs: FirebaseSiswaDoc[]): void {
+  if (!Array.isArray(docs) || docs.length === 0) return;
+  deletedIds = new Set();
+  mergeSiswaDocsIntoMaster(docs);
+  saveDeletedIdsLocalOnly();
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(CLOUD_SISWA_CACHE_KEY, JSON.stringify(docs));
+    } catch {
+      // ignore quota errors
+    }
+  }
+  rebuildActiveSiswa();
+}
+
+export function applyLegacyCloudCustomSiswa(map: Record<string, Partial<Siswa>>): void {
+  if (!map || typeof map !== "object") return;
+  saveCustomSiswaLocalOnly(map);
+  ALL_SISWA_MASTER.forEach((s) => {
+    const patch = map[s.id];
+    if (patch) Object.assign(s, patch);
+  });
+  rebuildActiveSiswa();
+}
+
+export function applyLegacyCloudDeletedIds(ids: string[]): void {
+  if (!Array.isArray(ids)) return;
+  deletedIds = new Set(ids);
+  saveDeletedIdsLocalOnly();
+  rebuildActiveSiswa();
+}
+
+export function restoreBaselineNilaiForAllSiswa(): void {
+  const baseline = buildSiswa();
+  const baseMap = new Map(baseline.map((s) => [s.id, s.nilai]));
+  for (const s of ALL_SISWA_MASTER) {
+    const orig = baseMap.get(s.id);
+    if (orig) {
+      s.nilai = JSON.parse(JSON.stringify(orig)) as Record<number, Record<string, number>>;
+    }
+  }
+  rebuildActiveSiswa();
+}
+
+/** Menyimpan catatan BK & catatan Wali Kelas siswa secara real-time ke Firebase */
+export function updateCatatanSiswa(
+  id: string,
+  catatan: { catatanBK?: string; catatanWali?: string },
+): Siswa | null {
+  const customMap = loadCustomSiswa();
+  const nextPatch: Partial<Siswa> = {
+    ...(customMap[id] || {}),
+    ...(catatan.catatanBK !== undefined ? { catatanBK: catatan.catatanBK } : {}),
+    ...(catatan.catatanWali !== undefined ? { catatanWali: catatan.catatanWali } : {}),
+  };
+  customMap[id] = nextPatch;
+
+  const targetMaster = ALL_SISWA_MASTER.find((s) => s.id === id);
+  if (targetMaster) Object.assign(targetMaster, nextPatch);
+
+  const targetAktif = SISWA.find((s) => s.id === id);
+  if (targetAktif) Object.assign(targetAktif, nextPatch);
+
+  if (typeof window !== "undefined") {
+    try {
+      if (catatan.catatanBK !== undefined) {
+        window.localStorage.setItem(`catatan_bk_${id}`, catatan.catatanBK);
+      }
+      if (catatan.catatanWali !== undefined) {
+        window.localStorage.setItem(`catatan_wali_${id}`, catatan.catatanWali);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  saveCustomSiswa(customMap, [id]);
+  saveCloudSiswaCache();
   notifySiswa();
+  return targetAktif ?? targetMaster ?? null;
+}
+
+/** Menambahkan siswa baru ke database Firebase */
+export function tambahSiswa(input: Omit<Siswa, "id"> & { id?: string }): Siswa {
+  const nextNum =
+    ALL_SISWA_MASTER.reduce((max, s) => {
+      const m = /^S(\d+)$/.exec(s.id);
+      return m ? Math.max(max, Number(m[1])) : max;
+    }, 0) + 1;
+  const id = input.id?.trim() || `S${String(nextNum).padStart(3, "0")}`;
+  const created: Siswa = {
+    ...input,
+    id,
+    waliKelas: input.waliKelas || getNamaWali(input.kelas),
+    prestasi: Array.isArray(input.prestasi) ? [...input.prestasi] : [],
+    organisasi: Array.isArray(input.organisasi) ? [...input.organisasi] : [],
+    nilai: input.nilai ?? { 1: {}, 2: {}, 3: {}, 4: {}, 5: {} },
+  };
+  const existingIdx = ALL_SISWA_MASTER.findIndex((s) => s.id === id);
+  if (existingIdx >= 0) {
+    ALL_SISWA_MASTER[existingIdx] = created;
+  } else {
+    ALL_SISWA_MASTER.push(created);
+  }
+  deletedIds.delete(id);
+  saveDeletedIdsLocalOnly();
+  rebuildActiveSiswa();
+  if (typeof window !== "undefined") {
+    import("./firebase-sync")
+      .then((m) => m.pushSiswaDocs([created]))
+      .catch(() => {});
+  }
+  return created;
 }
 
 /** Mengedit jurusan (IPA/IPS), kelas, identitas, dan status kedisiplinan/SP siswa */
@@ -467,7 +734,6 @@ export function updateSiswa(
   }
 
   customMap[id] = nextPatch;
-  saveCustomSiswa(customMap);
 
   const targetMaster = ALL_SISWA_MASTER.find((s) => s.id === id);
   if (targetMaster) {
@@ -479,6 +745,8 @@ export function updateSiswa(
     Object.assign(targetAktif, nextPatch);
   }
 
+  saveCustomSiswa(customMap, [id]);
+  saveCloudSiswaCache();
   notifySiswa();
   return targetAktif ?? targetMaster ?? null;
 }
@@ -517,7 +785,7 @@ export function updateBanyakSiswa(
     count++;
   }
 
-  saveCustomSiswa(customMap);
+  saveCustomSiswa(customMap, ids);
   notifySiswa();
   return count;
 }
@@ -530,21 +798,29 @@ export function resetCustomSiswa(id?: string): void {
   } else {
     Object.keys(customMap).forEach((k) => delete customMap[k]);
   }
-  saveCustomSiswa(customMap);
+  saveCustomSiswaLocalOnly(customMap);
 
   const fresh = buildSiswa();
   ALL_SISWA_MASTER.length = 0;
   ALL_SISWA_MASTER.push(...fresh);
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.removeItem(CLOUD_SISWA_CACHE_KEY);
+    } catch {
+      // ignore
+    }
+  }
   refreshSiswaList();
+  saveCustomSiswa(customMap, id ? [id] : undefined);
 }
 
 // Inisialisasi awal dataset siswa aktif
-refreshSiswaList();
+initSiswaFromLocalCache();
 
 /** Menghapus seorang siswa dari database berdasarkan ID */
 export function hapusSiswa(id: string): boolean {
   deletedIds.add(id);
-  saveDeletedIds();
+  saveDeletedIds([id]);
   refreshSiswaList();
   return true;
 }
@@ -552,7 +828,7 @@ export function hapusSiswa(id: string): boolean {
 /** Menghapus beberapa siswa sekaligus (batch delete) */
 export function hapusBanyakSiswa(ids: string[]): number {
   ids.forEach((id) => deletedIds.add(id));
-  saveDeletedIds();
+  saveDeletedIds(ids);
   refreshSiswaList();
   return ids.length;
 }
@@ -560,15 +836,16 @@ export function hapusBanyakSiswa(ids: string[]): number {
 /** Memulihkan siswa yang pernah dihapus */
 export function pulihkanSiswa(id: string): boolean {
   deletedIds.delete(id);
-  saveDeletedIds();
+  saveDeletedIds([id]);
   refreshSiswaList();
   return true;
 }
 
 /** Memulihkan seluruh siswa yang pernah dihapus kembali ke data asli */
 export function pulihkanSemuaSiswa(): void {
+  const prev = [...deletedIds];
   deletedIds.clear();
-  saveDeletedIds();
+  saveDeletedIds(prev);
   refreshSiswaList();
 }
 
@@ -594,7 +871,7 @@ subscribeProfil(() => {
 });
 
 // ---------- Master PTN Seluruh Indonesia (Sumber Resmi SNPMB: https://snpmb.id/snbp/daya-tampung-snbp) ----------
-export const PTN_LIST: PTN[] = SNPMB_PTN as PTN[];
+export const PTN_LIST: PTN[] = [...(SNPMB_PTN as PTN[])];
 
 export type PTNTier = 1 | 2 | 3 | 4;
 
@@ -623,9 +900,10 @@ export function getPtnTier(ptnId: string): PTNTier {
 }
 
 // Shared lookup maps for instant decoding of compact SNPMB prodi dataset
-const MAPEL_LIST: string[] = COMPACT_PRODI.m;
-const AKREDITASI_LIST = COMPACT_PRODI.a as ("Unggul" | "A" | "B")[];
-const JENJANG_LIST = COMPACT_PRODI.j;
+let MAPEL_LIST: string[] = COMPACT_PRODI.m;
+let AKREDITASI_LIST = COMPACT_PRODI.a as ("Unggul" | "A" | "B")[];
+let JENJANG_LIST = COMPACT_PRODI.j;
+let activeCompactProdi: CompactProdiPayload = COMPACT_PRODI as CompactProdiPayload;
 
 class ProdiModel implements JurusanPTN {
   id: string;
@@ -709,6 +987,61 @@ for (const p of PRODI_LIST) {
   PRODI_BY_PTN[p.ptnId].push(p);
 }
 
+export function getCompactProdiPayload(): CompactProdiPayload {
+  return activeCompactProdi;
+}
+
+export function applyCloudMasterData(payload: {
+  ptn?: PTN[];
+  prodiCompact?: CompactProdiPayload;
+  alumni?: AlumniItem[];
+}): void {
+  let changed = false;
+
+  if (Array.isArray(payload.ptn) && payload.ptn.length > 0) {
+    PTN_LIST.length = 0;
+    PTN_LIST.push(...payload.ptn);
+    changed = true;
+  }
+
+  if (
+    payload.prodiCompact &&
+    Array.isArray(payload.prodiCompact.m) &&
+    Array.isArray(payload.prodiCompact.a) &&
+    Array.isArray(payload.prodiCompact.j) &&
+    Array.isArray(payload.prodiCompact.p) &&
+    payload.prodiCompact.p.length > 0
+  ) {
+    activeCompactProdi = payload.prodiCompact;
+    MAPEL_LIST = payload.prodiCompact.m;
+    AKREDITASI_LIST = payload.prodiCompact.a as ("Unggul" | "A" | "B")[];
+    JENJANG_LIST = payload.prodiCompact.j;
+
+    const rebuilt = (payload.prodiCompact.p as any[][]).map((raw) => new ProdiModel(raw));
+    PRODI_LIST.length = 0;
+    PRODI_LIST.push(...rebuilt);
+
+    for (const key of Object.keys(PRODI_BY_PTN)) {
+      delete PRODI_BY_PTN[key];
+    }
+    for (const p of PRODI_LIST) {
+      if (!PRODI_BY_PTN[p.ptnId]) PRODI_BY_PTN[p.ptnId] = [];
+      PRODI_BY_PTN[p.ptnId].push(p);
+    }
+    changed = true;
+  }
+
+  if (Array.isArray(payload.alumni) && payload.alumni.length > 0) {
+    ALUMNI.length = 0;
+    ALUMNI.push(...payload.alumni);
+    changed = true;
+  }
+
+  if (changed) {
+    notifySiswa();
+  }
+}
+
 export function getProdiByPtn(ptnId: string): JurusanPTN[] {
   return PRODI_BY_PTN[ptnId] || [];
 }
@@ -721,7 +1054,7 @@ export function ptnById(id: string) {
  * Rekam Jejak Historis Alumni SMA NU Kaplongan:
  * Disesuaikan dengan sebaran alumni riil di kampus lokal Jawa Barat, regional terdekat, dan nasional.
  */
-export const ALUMNI = [
+export const ALUMNI: AlumniItem[] = [
   // Jawa Barat & Indramayu (Konsentrasi Utama Alumni SMA NU Kaplongan)
   { nama: "Muhammad Arifin", tahun: 2024, ptn: "POLINDRA", prodi: "Rekayasa Perangkat Lunak", jalur: "SNBP", nilai: 86.5 },
   { nama: "Bayu Pamungkas", tahun: 2023, ptn: "POLINDRA", prodi: "D3 Teknik Pendingin dan Tata Udara", jalur: "SNBP", nilai: 84.3 },

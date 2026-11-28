@@ -42,7 +42,9 @@ import {
   PTN_LIST,
   SISWA,
   TAHUN_PELAJARAN,
+  getSiswaVersion,
   ptnById,
+  subscribeSiswa,
   useProfilSekolah,
   type JurusanPTN,
 } from "@/lib/data";
@@ -134,7 +136,7 @@ function HalamanTryOut() {
   const [siswaId, setSiswaId] = useState(
     () => (session?.role === "siswa" && session.siswaId ? session.siswaId : (SISWA[0]?.id ?? "")),
   );
-  const [ver, setVer] = useState(getTOVersion());
+  const [ver, setVer] = useState(() => getTOVersion() + getSiswaVersion());
   const [siap, setSiap] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
 
@@ -190,14 +192,20 @@ function HalamanTryOut() {
   useEffect(() => {
     loadTO();
     setSiap(true);
-    return subscribeTO(() => setVer(getTOVersion()));
+    const bump = () => setVer(getTOVersion() + getSiswaVersion());
+    const unsubTO = subscribeTO(bump);
+    const unsubSiswa = subscribeSiswa(bump);
+    return () => {
+      unsubTO();
+      unsubSiswa();
+    };
   }, []);
 
   const siswa = SISWA.find((s) => s.id === siswaId) ?? SISWA[0];
   const rekapSiswa = useMemo(() => {
-    const all = getRekap();
+    const all = ver >= 0 ? getRekap() : [];
     return all.find((r) => r.siswa.id === siswaId) ?? all[0];
-  }, [siswaId]);
+  }, [siswaId, ver]);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const riwayat = useMemo(() => (siap ? getTO(siswaId) : []), [siswaId, ver, siap]);
@@ -778,11 +786,10 @@ function HalamanTryOut() {
                     <div className="flex justify-between text-muted-foreground">
                       <span>Surplus Proyeksi:</span>
                       <span
-                        className={`font-semibold ${
-                          rec.gap >= 0
-                            ? "text-emerald-600 dark:text-emerald-400"
-                            : "text-amber-600 dark:text-amber-400"
-                        }`}
+                        className={`font-semibold ${rec.gap >= 0
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : "text-amber-600 dark:text-amber-400"
+                          }`}
                       >
                         {rec.gap >= 0 ? "+" : ""}
                         {rec.gap} poin
@@ -1221,8 +1228,8 @@ function LembarCetakAnalisis({
                 butuh > 60
                   ? "Prioritas Tinggi (Perlu drill bank soal terstruktur)"
                   : butuh > 0
-                  ? "Cukup Berpeluang (Fokus pada akurasi & manajemen waktu)"
-                  : "Aman / Melampaui Nilai Ambang Target";
+                    ? "Cukup Berpeluang (Fokus pada akurasi & manajemen waktu)"
+                    : "Aman / Melampaui Nilai Ambang Target";
               return (
                 <tr key={t.key} className={idx % 2 === 0 ? "bg-white" : "bg-neutral-50/70"}>
                   <td className="border border-neutral-400 px-2 py-1 text-center font-medium">{idx + 1}</td>
@@ -1231,9 +1238,8 @@ function LembarCetakAnalisis({
                   <td className="border border-neutral-400 px-2 py-1 text-center font-bold">{t.sekarang}</td>
                   <td className="border border-neutral-400 px-2 py-1 text-center">{t.target}</td>
                   <td
-                    className={`border border-neutral-400 px-2 py-1 text-center font-bold ${
-                      butuh > 0 ? "text-rose-700" : "text-emerald-700"
-                    }`}
+                    className={`border border-neutral-400 px-2 py-1 text-center font-bold ${butuh > 0 ? "text-rose-700" : "text-emerald-700"
+                      }`}
                   >
                     {butuh > 0 ? `-${butuh}` : `+${Math.abs(butuh)}`}
                   </td>
@@ -1270,9 +1276,8 @@ function LembarCetakAnalisis({
                 <td className="border border-neutral-400 px-2 py-1">{r.ptn.nama} ({r.ptn.singkatan})</td>
                 <td className="border border-neutral-400 px-2 py-1 text-center font-medium">{r.ambang}</td>
                 <td
-                  className={`border border-neutral-400 px-2 py-1 text-center font-bold ${
-                    r.gap >= 0 ? "text-emerald-700" : "text-amber-700"
-                  }`}
+                  className={`border border-neutral-400 px-2 py-1 text-center font-bold ${r.gap >= 0 ? "text-emerald-700" : "text-amber-700"
+                    }`}
                 >
                   {r.gap >= 0 ? `+${r.gap}` : r.gap}
                 </td>

@@ -25,7 +25,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { getNilaiVersion, loadNilaiRapor, subscribeNilai } from "@/lib/import-nilai";
 import { NAMA_SEKOLAH, useProfilSekolah } from "@/lib/data";
 import { changeStudentPassword, useAuth } from "@/lib/auth";
-import { initCloudSync, subscribeSyncStatus, getSyncStatus, type SyncInfo } from "@/lib/cloud-sync";
+import { initFirebaseSync, subscribeSyncStatus, getSyncStatus, type SyncInfo } from "@/lib/firebase-sync";
 import { AksesTerbatas, LoginScreen } from "./LoginScreen";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -145,9 +145,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     setDrawerOpen(false);
   }, [pathname]);
 
-  // Inisialisasi Sinkronisasi Real-Time Cloudflare D1
+  // Inisialisasi Sinkronisasi Real-Time Firebase Cloud Firestore
   useEffect(() => {
-    initCloudSync();
+    void initFirebaseSync();
   }, []);
 
   // Nama & NIP Pengguna Tersinkronisasi Real-Time dengan Profil Sekolah
@@ -655,21 +655,36 @@ function SyncStatusBadge({ compact }: { compact?: boolean }) {
     return subscribeSyncStatus(setSyncInfo);
   }, []);
 
+  const badgeText = compact
+    ? syncInfo.state === "syncing"
+      ? "Sync..."
+      : syncInfo.state === "synced"
+        ? "Firebase Live"
+        : syncInfo.state === "unconfigured"
+          ? "Lokal"
+          : "Offline"
+    : syncInfo.message || "Firebase Realtime";
+
+  const tooltipText = syncInfo.lastSyncedAt
+    ? `Tersimpan di Firebase Firestore${syncInfo.projectId ? ` (${syncInfo.projectId})` : ""} · ${syncInfo.lastSyncedAt.toLocaleTimeString()}`
+    : syncInfo.state === "unconfigured"
+      ? "Firebase belum dikonfigurasi — klik untuk atur koneksi Firebase & Backup Drive/Colab"
+      : "Database Utama Firebase Firestore Real-Time";
+
   return (
-    <div
+    <Link
+      to="/laporan"
+      search={{ tab: "backup" }}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition-all shadow-2xs select-none",
+        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition-all shadow-2xs select-none hover:opacity-90",
         syncInfo.state === "syncing" && "bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/30",
         syncInfo.state === "synced" && "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30",
         syncInfo.state === "offline" && "bg-muted text-muted-foreground border border-border",
+        syncInfo.state === "unconfigured" && "bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/30",
         syncInfo.state === "error" && "bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/30",
         syncInfo.state === "idle" && "bg-muted text-muted-foreground border border-border",
       )}
-      title={
-        syncInfo.lastSyncedAt
-          ? `Tersimpan di Cloudflare D1 (${syncInfo.lastSyncedAt.toLocaleTimeString()})`
-          : "Database Cloud Real-Time SMA NU Kaplongan"
-      }
+      title={tooltipText}
     >
       <span
         className={cn(
@@ -677,19 +692,12 @@ function SyncStatusBadge({ compact }: { compact?: boolean }) {
           syncInfo.state === "syncing" && "bg-amber-500 animate-ping",
           syncInfo.state === "synced" && "bg-emerald-500",
           syncInfo.state === "offline" && "bg-slate-400",
+          syncInfo.state === "unconfigured" && "bg-amber-500",
           syncInfo.state === "error" && "bg-rose-500",
           syncInfo.state === "idle" && "bg-emerald-500",
         )}
       />
-      <span className="font-semibold tracking-tight">
-        {compact
-          ? syncInfo.state === "syncing"
-            ? "Sync..."
-            : syncInfo.state === "synced"
-              ? "Live"
-              : "Offline"
-          : syncInfo.message || "Tersimpan di Cloud"}
-      </span>
-    </div>
+      <span className="font-semibold tracking-tight">{badgeText}</span>
+    </Link>
   );
 }

@@ -19,7 +19,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/routes/siswa/index";
 import { getRekap } from "@/lib/analysis";
-import { SISWA } from "@/lib/data";
+import { SISWA, getSiswaVersion, subscribeSiswa } from "@/lib/data";
+import { getNilaiVersion, subscribeNilai } from "@/lib/import-nilai";
 import { exportCSV, exportExcel } from "@/lib/export";
 import { useAuth, type UserSession } from "@/lib/auth";
 import { cn } from "@/lib/utils";
@@ -73,10 +74,19 @@ function HalamanTKA() {
   const [kelas, setKelas] = useState("Semua");
   const [q, setQ] = useState("");
   const [ver, setVer] = useState(getTKAVersion());
+  const [siswaVer, setSiswaVer] = useState(() => getSiswaVersion() + getNilaiVersion());
 
   useEffect(() => {
     loadTKA();
-    return subscribeTKA(() => setVer(getTKAVersion()));
+    const unsubTka = subscribeTKA(() => setVer(getTKAVersion()));
+    const bumpSiswa = () => setSiswaVer(getSiswaVersion() + getNilaiVersion());
+    const unsubSiswa = subscribeSiswa(bumpSiswa);
+    const unsubNilai = subscribeNilai(bumpSiswa);
+    return () => {
+      unsubTka();
+      unsubSiswa();
+      unsubNilai();
+    };
   }, []);
 
   // Jika yang login adalah Siswa, tampilkan lembar nilai TKA mandiri (privat)
@@ -90,7 +100,7 @@ function HalamanTKA() {
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const mapels = useMemo(() => tkaMapelOf(jurusan as "IPA" | "IPS"), [jurusan, ver]);
-  const rekap = useMemo(() => getRekap(), []);
+  const rekap = useMemo(() => (siswaVer >= 0 ? getRekap() : []), [siswaVer]);
 
   const rows = useMemo(
     () =>
@@ -217,99 +227,99 @@ function HalamanTKA() {
             “Mapel Pilihan TKA” di atas.
           </p>
         ) : (
-        <>
-        {stats.belumLengkap > 0 && (
-          <p className="mb-3 flex items-center gap-2 rounded-xl bg-warning/10 px-3 py-2 text-sm text-warning">
-            <TriangleAlert className="size-4" />
-            {stats.belumLengkap} siswa belum lengkap: masih ada mapel pilihan {jurusan} yang kosong.
-          </p>
-        )}
-        <div className="overflow-auto rounded-xl border border-border">
-          <table className="w-full min-w-[900px] text-sm">
-            <thead className="bg-muted/70">
-              <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
-                <th className="sticky left-0 bg-muted/90 px-3 py-2.5">Nama</th>
-                <th className="px-3 py-2.5">Kelas</th>
-                {mapels.map((m) => (
-                  <th key={m} className="px-2 py-2.5 whitespace-nowrap">
-                    {m}
-                  </th>
-                ))}
-                <th className="px-3 py-2.5">Rata-rata</th>
-                <th className="px-3 py-2.5">Kelengkapan</th>
-                <th className="px-3 py-2.5">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => {
-                const nilai = getTKA(r.siswa.id);
-                const rata = rataTKA(r.siswa.id, r.siswa.jurusan);
-                const kurang = mapelBelumTerisi(r.siswa.id, r.siswa.jurusan);
-                const isMe = isSiswa && session?.siswaId === r.siswa.id;
-                return (
-                  <tr
-                    key={r.siswa.id}
-                    className={
-                      "border-t border-border/70 hover:bg-muted/40 transition-colors " +
-                      (isMe ? "bg-emerald-500/10 font-medium" : "")
-                    }
-                  >
-                    <td className="sticky left-0 bg-card px-3 py-2">
-                      {isSiswa ? (
-                        <div className="flex items-center gap-1.5">
-                          <span className={isMe ? "font-bold text-emerald-700 dark:text-emerald-300" : "font-medium text-foreground"}>
-                            {r.siswa.nama}
-                          </span>
-                          {isMe && (
-                            <span className="rounded bg-emerald-600 px-1.5 py-0.2 text-[10px] text-white font-bold">
-                              Anda
+          <>
+            {stats.belumLengkap > 0 && (
+              <p className="mb-3 flex items-center gap-2 rounded-xl bg-warning/10 px-3 py-2 text-sm text-warning">
+                <TriangleAlert className="size-4" />
+                {stats.belumLengkap} siswa belum lengkap: masih ada mapel pilihan {jurusan} yang kosong.
+              </p>
+            )}
+            <div className="overflow-auto rounded-xl border border-border">
+              <table className="w-full min-w-[900px] text-sm">
+                <thead className="bg-muted/70">
+                  <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
+                    <th className="sticky left-0 bg-muted/90 px-3 py-2.5">Nama</th>
+                    <th className="px-3 py-2.5">Kelas</th>
+                    {mapels.map((m) => (
+                      <th key={m} className="px-2 py-2.5 whitespace-nowrap">
+                        {m}
+                      </th>
+                    ))}
+                    <th className="px-3 py-2.5">Rata-rata</th>
+                    <th className="px-3 py-2.5">Kelengkapan</th>
+                    <th className="px-3 py-2.5">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r) => {
+                    const nilai = getTKA(r.siswa.id);
+                    const rata = rataTKA(r.siswa.id, r.siswa.jurusan);
+                    const kurang = mapelBelumTerisi(r.siswa.id, r.siswa.jurusan);
+                    const isMe = isSiswa && session?.siswaId === r.siswa.id;
+                    return (
+                      <tr
+                        key={r.siswa.id}
+                        className={
+                          "border-t border-border/70 hover:bg-muted/40 transition-colors " +
+                          (isMe ? "bg-emerald-500/10 font-medium" : "")
+                        }
+                      >
+                        <td className="sticky left-0 bg-card px-3 py-2">
+                          {isSiswa ? (
+                            <div className="flex items-center gap-1.5">
+                              <span className={isMe ? "font-bold text-emerald-700 dark:text-emerald-300" : "font-medium text-foreground"}>
+                                {r.siswa.nama}
+                              </span>
+                              {isMe && (
+                                <span className="rounded bg-emerald-600 px-1.5 py-0.2 text-[10px] text-white font-bold">
+                                  Anda
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <Link
+                              to="/siswa/$siswaId"
+                              params={{ siswaId: r.siswa.id }}
+                              className="font-medium text-primary hover:underline"
+                            >
+                              {r.siswa.nama}
+                            </Link>
+                          )}
+                        </td>
+                        <td className="px-3 py-2 text-muted-foreground">{r.siswa.kelas}</td>
+                        {mapels.map((m) => (
+                          <td key={m} className="px-1.5 py-1.5">
+                            <NilaiCell siswaId={r.siswa.id} mapel={m} nilai={nilai[m]} readOnly={isSiswa} />
+                          </td>
+                        ))}
+                        <td className="px-3 py-2 text-center font-semibold">
+                          {rata !== null ? rata.toFixed(1) : "-"}
+                        </td>
+                        <td className="px-3 py-2 whitespace-nowrap text-xs">
+                          {kurang.length === 0 ? (
+                            <span className="inline-flex items-center gap-1 text-success">
+                              <CheckCircle2 className="size-3.5" /> Lengkap
+                            </span>
+                          ) : (
+                            <span
+                              className="inline-flex items-center gap-1 text-warning"
+                              title={`Belum diisi: ${kurang.join(", ")}`}
+                            >
+                              <TriangleAlert className="size-3.5" /> Kurang {kurang.length} mapel
                             </span>
                           )}
-                        </div>
-                      ) : (
-                        <Link
-                          to="/siswa/$siswaId"
-                          params={{ siswaId: r.siswa.id }}
-                          className="font-medium text-primary hover:underline"
-                        >
-                          {r.siswa.nama}
-                        </Link>
-                      )}
-                    </td>
-                    <td className="px-3 py-2 text-muted-foreground">{r.siswa.kelas}</td>
-                    {mapels.map((m) => (
-                      <td key={m} className="px-1.5 py-1.5">
-                        <NilaiCell siswaId={r.siswa.id} mapel={m} nilai={nilai[m]} readOnly={isSiswa} />
-                      </td>
-                    ))}
-                    <td className="px-3 py-2 text-center font-semibold">
-                      {rata !== null ? rata.toFixed(1) : "-"}
-                    </td>
-                    <td className="px-3 py-2 whitespace-nowrap text-xs">
-                      {kurang.length === 0 ? (
-                        <span className="inline-flex items-center gap-1 text-success">
-                          <CheckCircle2 className="size-3.5" /> Lengkap
-                        </span>
-                      ) : (
-                        <span
-                          className="inline-flex items-center gap-1 text-warning"
-                          title={`Belum diisi: ${kurang.join(", ")}`}
-                        >
-                          <TriangleAlert className="size-3.5" /> Kurang {kurang.length} mapel
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-3 py-2">
-                      <EligibleBadge status={r.eligible} />
-                    </td>
+                        </td>
+                        <td className="px-3 py-2">
+                          <EligibleBadge status={r.eligible} />
+                        </td>
 
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        </>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </Panel>
     </AppShell>
@@ -516,11 +526,10 @@ function NilaiCell({
           if (hasil.valid) setTKA(siswaId, mapel, hasil.nilai);
         }}
         onBlur={() => setDraft(null)}
-        className={`h-9 w-[74px] rounded-lg border bg-background px-2 text-center text-sm font-medium outline-none focus:ring-2 ${
-          cek.valid
-            ? "border-border focus:border-primary focus:ring-primary/20"
-            : "border-destructive text-destructive focus:ring-destructive/20"
-        }`}
+        className={`h-9 w-[74px] rounded-lg border bg-background px-2 text-center text-sm font-medium outline-none focus:ring-2 ${cek.valid
+          ? "border-border focus:border-primary focus:ring-primary/20"
+          : "border-destructive text-destructive focus:ring-destructive/20"
+          }`}
       />
       {!cek.valid && (
         <span className="mt-0.5 block text-[10px] leading-tight text-destructive">{cek.pesan}</span>

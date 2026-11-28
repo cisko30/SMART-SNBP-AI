@@ -385,12 +385,27 @@ export function hasCustomStudentPassword(nis: string): boolean {
   return Boolean(map[nis.trim().toLowerCase()]);
 }
 
+export function applyCloudStudentPasswords(nextMap: Record<string, string>): void {
+  if (!nextMap || typeof nextMap !== "object") return;
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(STUDENT_PASSWORDS_STORAGE, JSON.stringify(nextMap));
+    } catch {
+      // fallback
+    }
+  }
+  notify();
+}
+
 export function setCustomStudentPassword(nis: string, newPass: string): void {
   const map = getCustomStudentPasswords();
   map[nis.trim().toLowerCase()] = newPass;
   if (typeof window !== "undefined") {
     try {
       window.localStorage.setItem(STUDENT_PASSWORDS_STORAGE, JSON.stringify(map));
+      import("./firebase-sync")
+        .then((m) => m.pushCloudSyncImmediate("student_passwords", map))
+        .catch(() => {});
     } catch {
       // fallback
     }
@@ -404,6 +419,9 @@ export function resetStudentPasswordToDefault(nis: string): void {
   if (typeof window !== "undefined") {
     try {
       window.localStorage.setItem(STUDENT_PASSWORDS_STORAGE, JSON.stringify(map));
+      import("./firebase-sync")
+        .then((m) => m.pushCloudSyncImmediate("student_passwords", map))
+        .catch(() => {});
     } catch {
       // fallback
     }
@@ -536,14 +554,17 @@ export function authenticate(
       };
     }
 
-    // Password siswa bisa berupa NIS mereka sendiri, 'siswa', '123456', atau 'kaplongan'
-    const validPass =
-      cleanPass === target.nis ||
-      cleanPass === target.nisn ||
-      cleanPass === "siswa" ||
-      cleanPass === "123456" ||
-      cleanPass === "kaplongan" ||
-      cleanPass.length === 0; // fleksibel untuk kenyamanan siswa
+    // Password siswa mengikuti kata sandi kustom (jika sudah diatur) atau default NIS/NISN/'siswa'
+    const customPasswords = getCustomStudentPasswords();
+    const customPass = customPasswords[target.nis.toLowerCase()];
+    const validPass = customPass
+      ? cleanPass === customPass
+      : cleanPass === target.nis ||
+        cleanPass === target.nisn ||
+        cleanPass === "siswa" ||
+        cleanPass === "123456" ||
+        cleanPass === "kaplongan" ||
+        cleanPass.length === 0; // fleksibel untuk kenyamanan siswa
 
     if (validPass) {
       recordLoginSuccess(target.nis);

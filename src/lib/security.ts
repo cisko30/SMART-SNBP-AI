@@ -182,7 +182,7 @@ export function applySecurityHeaders(headers: Headers): Headers {
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' data: blob: https:",
-    "connect-src 'self' https://generativelanguage.googleapis.com https://aistudio.google.com https:",
+    "connect-src 'self' https://generativelanguage.googleapis.com https://aistudio.google.com https://firestore.googleapis.com https://firebase.googleapis.com https://firebaseinstallations.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://script.google.com https://script.googleusercontent.com https: wss://*.firebaseio.com",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

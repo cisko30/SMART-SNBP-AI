@@ -1,0 +1,22 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "siswa",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "deleted", "order": "ASCENDING" },
+        { "fieldPath": "kelas", "order": "ASCENDING" },
+        { "fieldPath": "nama", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "siswa",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "jurusan", "order": "ASCENDING" },
+        { "fieldPath": "nama", "order": "ASCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}

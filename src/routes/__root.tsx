@@ -12,7 +12,7 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
-import { initCloudSync } from "../lib/cloud-sync";
+import { initFirebaseSync } from "../lib/firebase-sync";
 
 function NotFoundComponent() {
   return (
@@ -164,7 +164,7 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
   useEffect(() => {
-    initCloudSync();
+    void initFirebaseSync();
   }, []);
 
   return (

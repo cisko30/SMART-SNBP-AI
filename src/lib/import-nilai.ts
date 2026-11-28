@@ -1,7 +1,13 @@
 // Import nilai rapor (Excel/CSV) ke SMART SNBP AI.
-// Nilai hasil upload disimpan di localStorage lalu di-overlay ke dataset siswa.
+// Nilai hasil upload disimpan di Firebase Cloud Firestore & cache lokal lalu di-overlay ke dataset siswa.
 import * as XLSX from "xlsx";
-import { SEMESTERS, SISWA, mapelOf, subscribeSiswa } from "./data";
+import {
+  SEMESTERS,
+  SISWA,
+  mapelOf,
+  restoreBaselineNilaiForAllSiswa,
+  subscribeSiswa,
+} from "./data";
 import { resetRekapCache } from "./analysis";
 import { downloadFile, toCSV } from "./export";
 
@@ -62,10 +68,35 @@ export function loadNilaiRapor() {
   }
 }
 
-function persist() {
+function persist(affectedSiswaIds?: string[]) {
   if (typeof window === "undefined") return;
   window.localStorage.setItem(KEY, JSON.stringify(override));
-  import("./cloud-sync").then((m) => m.pushCloudSync("nilai_override", override)).catch(() => {});
+  import("./firebase-sync")
+    .then((m) => m.pushNilaiSync(override, affectedSiswaIds))
+    .catch(() => {});
+}
+
+export function getNilaiOverride(): NilaiOverride {
+  return JSON.parse(JSON.stringify(override)) as NilaiOverride;
+}
+
+export function applyCloudNilaiOverride(nextOverride: NilaiOverride) {
+  const next = nextOverride && typeof nextOverride === "object" ? nextOverride : {};
+  const wasNonEmpty = Object.keys(override).length > 0;
+  override = next;
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(KEY, JSON.stringify(override));
+    } catch {
+      // ignore
+    }
+  }
+  if (wasNonEmpty && Object.keys(override).length === 0) {
+    restoreBaselineNilaiForAllSiswa();
+  } else {
+    applyOverride();
+  }
+  notify();
 }
 
 export function hasNilaiRapor() {
@@ -94,14 +125,16 @@ export function setNilaiManual(
     override[siswaId][String(semester)][mapel] = v;
     siswa.nilai[semester] = { ...siswa.nilai[semester], [mapel]: v };
   }
-  persist();
+  persist([siswaId]);
   notify();
 }
 
 export function resetNilaiRapor() {
+  const affected = Object.keys(override);
   override = {};
-  persist();
-  if (typeof window !== "undefined") window.location.reload();
+  restoreBaselineNilaiForAllSiswa();
+  persist(affected);
+  notify();
 }
 
 // ---------- Parsing ----------
@@ -234,7 +267,7 @@ export async function importNilaiFile(file: File, semesterDefault: number): Prom
 
   hasil.siswaTerupdate = tersentuh.size;
   if (hasil.nilaiTerupdate) {
-    persist();
+    persist([...tersentuh]);
     applyOverride();
     notify();
   }

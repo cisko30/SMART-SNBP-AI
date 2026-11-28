@@ -1,5 +1,5 @@
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   Award,
@@ -45,14 +45,18 @@ import {
   SEMESTERS,
   SEMESTER_TERAKHIR,
   getNamaWali,
+  getSiswaVersion,
   hapusSiswa,
   mapelOf,
   perluDiperbaiki,
   ptnById,
+  subscribeSiswa,
+  updateCatatanSiswa,
   updateSiswa,
   type Jurusan,
   type StatusSP,
 } from "@/lib/data";
+import { getNilaiVersion, subscribeNilai } from "@/lib/import-nilai";
 import { exportCSV, printReport } from "@/lib/export";
 
 export const Route = createFileRoute("/siswa/$siswaId")({
@@ -114,6 +118,17 @@ function DetailSiswa() {
 
   const [persen] = useState(40);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [syncVer, setSyncVer] = useState(() => getSiswaVersion() + getNilaiVersion());
+
+  useEffect(() => {
+    const bump = () => setSyncVer(getSiswaVersion() + getNilaiVersion());
+    const u1 = subscribeSiswa(bump);
+    const u2 = subscribeNilai(bump);
+    return () => {
+      u1();
+      u2();
+    };
+  }, []);
 
   const rekap = getRekap(persen).find((r) => r.siswa.id === siswaId);
   if (!rekap) throw notFound();
@@ -121,12 +136,13 @@ function DetailSiswa() {
   const mapels = mapelOf(s.jurusan);
 
   const rekomendasi = useMemo(() => {
+    if (syncVer < 0) return [];
     const rumpun = s.jurusan === "IPA" ? "Saintek" : "Soshum";
     return PRODI_LIST.filter((p) => p.rumpun === rumpun)
       .map((p) => ({ prodi: p, hasil: prediksi(rekap, p) }))
       .sort((a, b) => b.hasil.peluang - a.hasil.peluang)
       .slice(0, 5);
-  }, [rekap, s.jurusan]);
+  }, [rekap, s.jurusan, syncVer]);
 
   const radarData = rekomendasi[0]?.hasil.faktor ?? [];
 
@@ -146,6 +162,13 @@ function DetailSiswa() {
   });
   const [isEditingNotes, setIsEditingNotes] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
+
+  useEffect(() => {
+    if (!isEditingNotes) {
+      setCatatanBK(s.catatanBK);
+      setCatatanWali(s.catatanWali);
+    }
+  }, [s.catatanBK, s.catatanWali, isEditingNotes]);
 
   // State untuk modal edit data siswa (Jurusan, Kelas, Kedisiplinan/SP, dan Prestasi)
   const [showEditModal, setShowEditModal] = useState(false);
@@ -184,10 +207,7 @@ function DetailSiswa() {
   };
 
   const saveNotes = () => {
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem(`catatan_bk_${s.id}`, catatanBK);
-      window.localStorage.setItem(`catatan_wali_${s.id}`, catatanWali);
-    }
+    updateCatatanSiswa(s.id, { catatanBK, catatanWali });
     setIsEditingNotes(false);
     setSavedSuccess(true);
     setTimeout(() => setSavedSuccess(false), 3000);
@@ -726,8 +746,8 @@ function DetailSiswa() {
                       }
                     }}
                     className={`flex items-center justify-center gap-2 rounded-xl border p-2.5 text-xs font-bold transition-all ${editJurusan === "IPA"
-                        ? "border-emerald-500 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 shadow-2xs"
-                        : "border-border bg-card text-muted-foreground hover:bg-muted"
+                      ? "border-emerald-500 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 shadow-2xs"
+                      : "border-border bg-card text-muted-foreground hover:bg-muted"
                       }`}
                   >
                     <span>🔬 IPA (Saintek)</span>
@@ -742,8 +762,8 @@ function DetailSiswa() {
                       }
                     }}
                     className={`flex items-center justify-center gap-2 rounded-xl border p-2.5 text-xs font-bold transition-all ${editJurusan === "IPS"
-                        ? "border-emerald-500 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 shadow-2xs"
-                        : "border-border bg-card text-muted-foreground hover:bg-muted"
+                      ? "border-emerald-500 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 shadow-2xs"
+                      : "border-border bg-card text-muted-foreground hover:bg-muted"
                       }`}
                   >
                     <span>📚 IPS (Soshum)</span>
@@ -818,8 +838,8 @@ function DetailSiswa() {
                       value={editStatusSP}
                       onChange={(e) => setEditStatusSP(e.target.value as StatusSP)}
                       className={`h-9 w-full rounded-lg border px-2.5 text-xs font-semibold focus:outline-none focus:ring-2 ${editStatusSP !== "Tidak Ada"
-                          ? "border-rose-500 bg-rose-500/10 text-rose-800 dark:text-rose-300 focus:ring-rose-500/40"
-                          : "border-input bg-card text-foreground focus:ring-emerald-500/40"
+                        ? "border-rose-500 bg-rose-500/10 text-rose-800 dark:text-rose-300 focus:ring-rose-500/40"
+                        : "border-input bg-card text-foreground focus:ring-emerald-500/40"
                         }`}
                     >
                       <option value="Tidak Ada">Tidak Ada (Bebas SP)</option>

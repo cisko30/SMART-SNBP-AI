@@ -3,6 +3,7 @@ import { useState, useMemo, useEffect } from "react";
 import {
   Building2,
   CheckCircle2,
+  Database,
   FileSpreadsheet,
   FileText,
   Phone,
@@ -16,11 +17,13 @@ import {
   Users,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { FirebaseBackupPanel } from "@/components/FirebaseBackupPanel";
 import { PageHeader, Panel, Pill } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/routes/siswa/index";
 import { getRekap } from "@/lib/analysis";
+import { getNilaiVersion, subscribeNilai } from "@/lib/import-nilai";
 import {
   exportCSV,
   exportExcel,
@@ -33,25 +36,33 @@ import {
   saveProfilSekolah,
   saveProfilSekolahAsync,
   resetProfilSekolah,
+  getSiswaVersion,
+  subscribeSiswa,
   type ProfilSekolah,
   DEFAULT_PROFIL_SEKOLAH,
 } from "@/lib/data";
 import { DEFAULT_WALI_KELAS } from "@/lib/profil-sekolah";
 
 export const Route = createFileRoute("/laporan")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    tab:
+      search.tab === "profil" || search.tab === "backup" || search.tab === "laporan"
+        ? (search.tab as "laporan" | "profil" | "backup")
+        : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Laporan, Profil Sekolah & Export — SMART SNBP AI" },
       {
         name: "description",
         content:
-          "Manajemen profil sekolah, data pimpinan, kop surat, dan ekspor laporan eligible siswa kelas XII ke PDF, Excel, CSV, Word, atau WhatsApp.",
+          "Manajemen profil sekolah, sinkronisasi database utama Firebase, backup Google Drive & Google Colab, serta ekspor laporan eligible siswa kelas XII.",
       },
       { property: "og:title", content: "Laporan, Profil Sekolah & Export" },
       {
         property: "og:description",
         content:
-          "Atur identitas resmi sekolah dan cetak laporan monitoring kelayakan SNBP.",
+          "Atur identitas resmi sekolah, koneksi Firebase real-time, backup Google Drive/Colab, dan cetak laporan monitoring kelayakan SNBP.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -61,7 +72,24 @@ export const Route = createFileRoute("/laporan")({
 });
 
 function Laporan() {
-  const [tabAktif, setTabAktif] = useState<"laporan" | "profil">("laporan");
+  const { tab: searchTab } = Route.useSearch();
+  const [tabAktif, setTabAktif] = useState<"laporan" | "profil" | "backup">(
+    () => searchTab || "laporan",
+  );
+  useEffect(() => {
+    if (searchTab) setTabAktif(searchTab);
+  }, [searchTab]);
+
+  const [, setSyncVer] = useState(() => getSiswaVersion() + getNilaiVersion());
+  useEffect(() => {
+    const bump = () => setSyncVer(getSiswaVersion() + getNilaiVersion());
+    const u1 = subscribeSiswa(bump);
+    const u2 = subscribeNilai(bump);
+    return () => {
+      u1();
+      u2();
+    };
+  }, []);
   const [jurusan, setJurusan] = useState("Semua");
   const [status, setStatus] = useState("Semua");
   const [waNumber, setWaNumber] = useState("085700000000");
@@ -251,7 +279,7 @@ Siswa berisiko (Early Warning): ${risiko.length}`;
                   <Printer className="mr-1.5 size-4" /> Cetak Berita Acara
                 </Button>
               </div>
-            ) : (
+            ) : tabAktif === "profil" ? (
               <div className="flex items-center gap-2">
                 <Button
                   variant="outline"
@@ -273,12 +301,12 @@ Siswa berisiko (Early Warning): ${risiko.length}`;
                   {isSaving ? "Menyimpan..." : "Simpan Profil"}
                 </Button>
               </div>
-            )
+            ) : null
           }
         />
 
         {/* Tab Navigasi Sekunder */}
-        <div className="mb-5 flex border-b border-border/70">
+        <div className="mb-5 flex flex-wrap border-b border-border/70">
           <button
             type="button"
             onClick={() => setTabAktif("laporan")}
@@ -302,6 +330,18 @@ Siswa berisiko (Early Warning): ${risiko.length}`;
           >
             <Building2 className="size-4" />
             Profil Lembaga & Identitas Kop Surat
+          </button>
+          <button
+            type="button"
+            onClick={() => setTabAktif("backup")}
+            className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-all ${
+              tabAktif === "backup"
+                ? "border-primary text-primary"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Database className="size-4" />
+            Database Firebase & Backup Drive/Colab
           </button>
         </div>
 
@@ -1032,6 +1072,11 @@ Siswa berisiko (Early Warning): ${risiko.length}`;
             </form>
           </div>
         )}
+
+        {/* ============================================================== */}
+        {/* TAB 3: DATABASE UTAMA FIREBASE & BACKUP GOOGLE DRIVE / COLAB  */}
+        {/* ============================================================== */}
+        {tabAktif === "backup" && <FirebaseBackupPanel />}
       </div>
     </AppShell>
   );

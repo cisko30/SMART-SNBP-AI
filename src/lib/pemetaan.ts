@@ -50,8 +50,20 @@ export function loadPemetaan() {
 function persist() {
   if (typeof window !== "undefined") {
     window.localStorage.setItem(KEY, JSON.stringify({ mapel, peserta }));
-    import("./cloud-sync").then((m) => m.pushCloudSync("pemetaan", { mapel, peserta })).catch(() => {});
+    import("./firebase-sync")
+      .then((m) => m.pushCloudSync("pemetaan", { mapel, peserta }))
+      .catch(() => {});
   }
+}
+
+export function getPemetaanSnapshot(): { mapel: MapelState; peserta: PesertaState } {
+  return {
+    mapel: { SNBP: { ...mapel.SNBP }, SPAN: { ...mapel.SPAN } },
+    peserta: {
+      SNBP: peserta.SNBP ? [...peserta.SNBP] : null,
+      SPAN: peserta.SPAN ? [...peserta.SPAN] : null,
+    },
+  };
 }
 
 export function applyCloudPemetaan(data: { mapel?: MapelState; peserta?: PesertaState }) {

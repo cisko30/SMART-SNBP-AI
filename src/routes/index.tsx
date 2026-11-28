@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   Award,
@@ -24,7 +24,15 @@ import {
 } from "recharts";
 import { AppShell } from "@/components/AppShell";
 import { EligibleBadge, PageHeader, Panel, Pill, StatCard } from "@/components/kit";
-import { PRODI_LIST, SEMESTERS, ptnById, useProfilSekolah } from "@/lib/data";
+import {
+  PRODI_LIST,
+  SEMESTERS,
+  getSiswaVersion,
+  ptnById,
+  subscribeSiswa,
+  useProfilSekolah,
+} from "@/lib/data";
+import { getNilaiVersion, subscribeNilai } from "@/lib/import-nilai";
 import { getRekap, prediksi } from "@/lib/analysis";
 
 export const Route = createFileRoute("/")({
@@ -52,7 +60,19 @@ export const Route = createFileRoute("/")({
 function Dashboard() {
   const profil = useProfilSekolah();
   const [persen, setPersen] = useState(profil.kuotaSnbpPersen || 40);
-  const rekap = useMemo(() => getRekap(persen), [persen]);
+  const [dataVer, setDataVer] = useState(() => getSiswaVersion() + getNilaiVersion());
+
+  useEffect(() => {
+    const bump = () => setDataVer(getSiswaVersion() + getNilaiVersion());
+    const unsubSiswa = subscribeSiswa(bump);
+    const unsubNilai = subscribeNilai(bump);
+    return () => {
+      unsubSiswa();
+      unsubNilai();
+    };
+  }, []);
+
+  const rekap = useMemo(() => (dataVer >= 0 ? getRekap(persen) : []), [persen, dataVer]);
 
   const ipa = rekap.filter((r) => r.siswa.jurusan === "IPA");
   const ips = rekap.filter((r) => r.siswa.jurusan === "IPS");

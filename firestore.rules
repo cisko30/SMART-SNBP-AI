@@ -1,0 +1,79 @@
+rules_version = '2';
+
+// ==============================================================================
+// Firestore Security Rules — SMART SNBP AI (SMA NU Kaplongan)
+// ==============================================================================
+// Catatan:
+// Aplikasi menggunakan otentikasi portal sekolah (Admin BK, Wali Kelas, Siswa).
+// Agar aplikasi web dapat membaca & sinkronisasi real-time antar semua device
+// secara langsung tanpa Firebase Email/Password login terpisah, aturan di bawah
+// membatasi akses hanya pada koleksi & dokumen resmi SMART-SNBP-AI serta
+// memvalidasi struktur dasar dokumen.
+//
+// Jika Anda mengaktifkan Firebase Authentication (Anonymous / Custom Token)
+// di masa mendatang, tambahkan `&& request.auth != null` pada helper `isAllowedAppClient()`.
+// ==============================================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAllowedAppClient() {
+      return true;
+    }
+
+    // 1. Profil Sekolah & Identitas Lembaga
+    match /config/{docId} {
+      allow read: if isAllowedAppClient();
+      allow write: if isAllowedAppClient()
+        && docId in ['profil_sekolah', 'firebase_meta']
+        && request.resource.data is map;
+    }
+
+    // 2. Database Siswa (Identitas, Nilai Rapor Sem 1-5, Catatan BK/Wali, SP)
+    match /siswa/{siswaId} {
+      allow read: if isAllowedAppClient();
+      allow write: if isAllowedAppClient()
+        && request.resource.data is map
+        && request.resource.data.id is string
+        && request.resource.data.nama is string;
+    }
+
+    // 3. State Aplikasi (Nilai Override, TKA, Pemetaan SNBP/SPAN, Password Siswa, Meta)
+    match /app_state/{stateKey} {
+      allow read: if isAllowedAppClient();
+      allow write: if isAllowedAppClient()
+        && stateKey in [
+          'meta',
+          'nilai_override',
+          'tka',
+          'pemetaan',
+          'student_passwords'
+        ]
+        && request.resource.data is map;
+    }
+
+    // 4. Riwayat Try Out UTBK per Siswa
+    match /tryout/{siswaId} {
+      allow read: if isAllowedAppClient();
+      allow write: if isAllowedAppClient()
+        && request.resource.data is map
+        && request.resource.data.items is list;
+    }
+
+    // 5. Master Referensi Nasional & Alumni (PTN, Prodi SNPMB, Alumni)
+    match /master_data/{bundleId} {
+      allow read: if isAllowedAppClient();
+      allow write: if isAllowedAppClient()
+        && request.resource.data is map;
+    }
+
+    // 6. Log Metadata Backup Google Drive / Colab
+    match /backup_logs/{logId} {
+      allow read, write: if isAllowedAppClient()
+        && request.resource.data is map;
+    }
+
+    // Tolak koleksi lain di luar skema resmi SMART-SNBP-AI
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

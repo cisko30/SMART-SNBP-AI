@@ -9,7 +9,6 @@ import {
   extractClientIp,
   logSecurityEvent,
 } from "./lib/security";
-import { handleCloudSyncRequest } from "./lib/cloud-sync-server";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -134,10 +133,24 @@ export default {
     }
 
     // =========================================================================
-    // 2.5 REALTIME CLOUD SYNC API (CLOUDFLARE D1)
+    // 2.5 HEALTH & DATABASE ENGINE STATUS (FIREBASE CLOUD FIRESTORE)
     // =========================================================================
-    if (url.pathname === "/api/sync" || url.pathname.startsWith("/api/sync/")) {
-      return handleCloudSyncRequest(request, env);
+    if (url.pathname === "/api/health" || url.pathname === "/api/sync") {
+      const headers = new Headers({
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store, no-cache, must-revalidate",
+      });
+      applySecurityHeaders(headers);
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          database: "firebase-firestore",
+          realtime: true,
+          message: "Database utama menggunakan Firebase Cloud Firestore (Real-Time Multi-Device).",
+          serverTime: new Date().toISOString(),
+        }),
+        { status: 200, headers },
+      );
     }
 
     // =========================================================================

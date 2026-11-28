@@ -23,7 +23,7 @@ import { PageHeader, Panel, Pill, StatCard } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/routes/siswa/index";
-import { ALUMNI, PRODI_LIST, PTN_LIST, ptnById } from "@/lib/data";
+import { ALUMNI, PRODI_LIST, PTN_LIST, getSiswaVersion, ptnById, subscribeSiswa } from "@/lib/data";
 import { exportCSV } from "@/lib/export";
 import { cn } from "@/lib/utils";
 
@@ -52,6 +52,8 @@ type ModeTahun = "komparasi" | "2026" | "2025";
 type SortBy = "ketat" | "peminat" | "tren" | "grade" | "kuota" | "nama";
 
 function HalamanPTN() {
+  const [masterVer, setMasterVer] = useState(getSiswaVersion());
+  useEffect(() => subscribeSiswa(() => setMasterVer(getSiswaVersion())), []);
   const [q, setQ] = useState("");
   const deferredQ = useDeferredValue(q);
   const [jenis, setJenis] = useState("Semua");
@@ -73,7 +75,7 @@ function HalamanPTN() {
 
   // Aggregated Stats
   const stats = useMemo(() => {
-    const totalProdi = PRODI_LIST.length;
+    const totalProdi = masterVer >= 0 ? PRODI_LIST.length : 0;
     const avgGradeSekarang =
       PRODI_LIST.reduce((acc, p) => acc + p.gradeSekarang, 0) / (totalProdi || 1);
     const avgGradeLalu =
@@ -90,7 +92,7 @@ function HalamanPTN() {
       avgPeminatLalu: Math.round(totalPeminatLalu / (totalProdi || 1)),
       trenTotalPeminat: trenTotalPeminat.toFixed(1),
     };
-  }, []);
+  }, [masterVer]);
 
   const rows = useMemo(() => {
     const query = deferredQ.trim().toLowerCase();
@@ -333,13 +335,12 @@ function HalamanPTN() {
       {/* Tabel Utama Program Studi */}
       <Panel
         title="Daftar Program Studi & Patokan Kelolosan"
-        description={`${rows.length} prodi ditampilkan • Mode: ${
-          modeTahun === "komparasi"
-            ? "Komparasi 2 Tahun (Tahun Sekarang vs Tahun Lalu)"
-            : modeTahun === "2026"
-              ? "Tahun Sekarang (2026/2027)"
-              : "Tahun Sebelumnya (2025/2026)"
-        }`}
+        description={`${rows.length} prodi ditampilkan • Mode: ${modeTahun === "komparasi"
+          ? "Komparasi 2 Tahun (Tahun Sekarang vs Tahun Lalu)"
+          : modeTahun === "2026"
+            ? "Tahun Sekarang (2026/2027)"
+            : "Tahun Sebelumnya (2025/2026)"
+          }`}
       >
         <div className="max-h-[70vh] overflow-auto rounded-xl border border-border">
           <table className="w-full min-w-[1100px] text-sm">

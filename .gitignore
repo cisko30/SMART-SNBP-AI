@@ -15,6 +15,10 @@ dist-ssr
 .tanstack/**
 .nitro
 *.local
+.env
+.env.*.local
+serviceAccountKey.json
+colab_backup/
 
 # Wrangler / Cloudflare
 .wrangler/

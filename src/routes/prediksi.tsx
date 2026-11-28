@@ -67,12 +67,15 @@ import {
   PTN_LIST,
   SEMESTERS,
   SEMESTER_TERAKHIR,
+  getSiswaVersion,
   ptnById,
+  subscribeSiswa,
   useProfilSekolah,
   type JurusanPTN,
   type PTN,
   type Siswa,
 } from "@/lib/data";
+import { getNilaiVersion, subscribeNilai } from "@/lib/import-nilai";
 import { printReport } from "@/lib/export";
 import {
   mintaAnalisisGemini,
@@ -1009,6 +1012,16 @@ function HalamanPrediksi() {
   const { session } = useAuth();
   const isSiswa = session?.role === "siswa";
   const { siswa: siswaParam } = Route.useSearch();
+  const [, setSyncVer] = useState(() => getSiswaVersion() + getNilaiVersion());
+  useEffect(() => {
+    const bump = () => setSyncVer(getSiswaVersion() + getNilaiVersion());
+    const u1 = subscribeSiswa(bump);
+    const u2 = subscribeNilai(bump);
+    return () => {
+      u1();
+      u2();
+    };
+  }, []);
   const rekapAll = getRekap();
   const [siswaId, setSiswaId] = useState(
     () =>

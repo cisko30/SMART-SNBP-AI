@@ -31,7 +31,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/routes/siswa/index";
 import { getRekap } from "@/lib/analysis";
 import { getNilaiVersion, setNilaiManual, subscribeNilai } from "@/lib/import-nilai";
-import { SISWA, mapelOf, perluDiperbaiki } from "@/lib/data";
+import { SISWA, getSiswaVersion, mapelOf, perluDiperbaiki, subscribeSiswa } from "@/lib/data";
 import { exportCSV, exportExcel } from "@/lib/export";
 import { useAuth, type UserSession } from "@/lib/auth";
 import { cn } from "@/lib/utils";
@@ -76,10 +76,18 @@ function HalamanNilai() {
   const [halaman, setHalaman] = useState(1);
   const [perHalaman, setPerHalaman] = useState<number | "Semua">(25);
 
-  const [nilaiVersion, setNilaiVersion] = useState(getNilaiVersion());
-  useEffect(() => subscribeNilai(() => setNilaiVersion(getNilaiVersion())), []);
+  const [nilaiVersion, setNilaiVersion] = useState(() => getNilaiVersion() + getSiswaVersion());
+  useEffect(() => {
+    const bump = () => setNilaiVersion(getNilaiVersion() + getSiswaVersion());
+    const unsubNilai = subscribeNilai(bump);
+    const unsubSiswa = subscribeSiswa(bump);
+    return () => {
+      unsubNilai();
+      unsubSiswa();
+    };
+  }, []);
 
-  const rekap = useMemo(() => getRekap(), [nilaiVersion]);
+  const rekap = useMemo(() => (nilaiVersion >= 0 ? getRekap() : []), [nilaiVersion]);
 
   // Jika yang login adalah Siswa, tampilkan Transkrip Nilai Mandiri (Privat)
   if (isSiswa && session) {

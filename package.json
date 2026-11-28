@@ -9,6 +9,8 @@
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "sync": "git add . && git commit -m \"chore: auto sync update\" && git push origin main",
+    "migrate:firebase": "node scripts/migrate_to_firebase.mjs",
+    "backup:colab": "node scripts/sync_colab_from_firebase.mjs",
     "lint": "eslint .",
     "format": "prettier --write ."
   },
@@ -50,6 +52,7 @@
     "cmdk": "^1.1.1",
     "date-fns": "^4.1.0",
     "embla-carousel-react": "^8.6.0",
+    "firebase": "^13.4.0",
     "input-otp": "^1.4.2",
     "lucide-react": "^0.575.0",
     "react": "^19.2.0",
