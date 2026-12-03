@@ -184,7 +184,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   // Filter Kategori & Menu Navigasi Berdasarkan Peran Pengguna
   const visibleCategories = useMemo((): NavCategory[] => {
-    if (!session) return NAV_CATEGORIES;
+    if (!session) return [];
     if (session.role === "admin_bk" || session.role === "wali_kelas") {
       return NAV_CATEGORIES;
     }
@@ -199,10 +199,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     ];
   }, [session]);
 
-  const isPublicDashboard = pathname === "/" || pathname === "/jadwal";
-
-  // Jika belum login dan bukan di tampilan awal Dashboard (/), tampilkan layar login
-  if (!session && !isPublicDashboard) {
+  // Jika belum login, kunci seluruh portal (termasuk /) ke layar login
+  if (!session) {
     return <LoginScreen />;
   }
 
