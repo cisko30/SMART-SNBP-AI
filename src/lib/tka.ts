@@ -4,7 +4,8 @@ import * as XLSX from "xlsx";
 import { SISWA, type Jurusan } from "./data";
 import { downloadFile, toCSV } from "./export";
 
-const KEY = "smartsnbp.nilai-tka.v1";
+const KEY = "smartsnbp.nilai-tka.v2";
+const LEGACY_KEY = "smartsnbp.nilai-tka.v1";
 const KEY_MAPEL = "smartsnbp.mapel-tka.v1";
 
 /** Daftar mapel pilihan TKA per jurusan — diisi manual oleh pengguna atau default. */
@@ -47,25 +48,11 @@ function notify() {
   listeners.forEach((fn) => fn());
 }
 
-function seedDemoTKA(m: MapelTKA): NilaiTKA {
-  const result: NilaiTKA = {};
-  SISWA.forEach((s) => {
-    const mapels = m[s.jurusan] ?? [];
-    if (!mapels.length) return;
-    const skor: Record<string, number> = {};
-    mapels.forEach((mpl) => {
-      const dasar = s.nilai[4]?.[mpl] ?? s.nilai[3]?.[mpl] ?? 83;
-      skor[mpl] = Math.min(100, Math.max(68, Math.round(dasar * 10) / 10));
-    });
-    result[s.id] = skor;
-  });
-  return result;
-}
-
 export function loadTKA() {
   if (loaded || typeof window === "undefined") return;
   loaded = true;
   try {
+    window.localStorage.removeItem(LEGACY_KEY);
     const rawM = window.localStorage.getItem(KEY_MAPEL);
     if (rawM) {
       const parsed = JSON.parse(rawM) as Partial<MapelTKA>;
@@ -83,9 +70,6 @@ export function loadTKA() {
     if (raw) data = JSON.parse(raw) as NilaiTKA;
   } catch {
     data = {};
-  }
-  if (Object.keys(data).length === 0) {
-    data = seedDemoTKA(mapel);
   }
   notify();
 }
