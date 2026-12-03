@@ -1238,11 +1238,12 @@ function HalamanPrediksi() {
 
   return (
     <AppShell>
-      <PageHeader
-        badge="Prediksi PTN"
-        title="AI Prediksi Peluang PTN"
-        description="Estimasi peluang kelulusan prodi dan rekomendasi alternatif PTN."
-        actions={
+      <div className="print:hidden">
+        <PageHeader
+          badge="Prediksi PTN"
+          title="AI Prediksi Peluang PTN"
+          description="Estimasi peluang kelulusan prodi dan rekomendasi alternatif PTN."
+          actions={
           <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap whitespace-nowrap">
             <Button
               variant="default"
@@ -1296,7 +1297,8 @@ function HalamanPrediksi() {
             </Button>
           </div>
         }
-      />
+        />
+      </div>
 
       {/* =========================================================================
           LEMBAR RESMI CETAK (A4) — LEMBAR REKOMENDASI PREDIKSI

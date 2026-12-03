@@ -418,61 +418,61 @@ export function AppShell({ children }: { children: ReactNode }) {
               </div>
             </div>
 
-            <div className="mt-2.5 flex items-center justify-between border-t border-border/60 pt-2 text-[10.5px]">
-              <span
-                className={cn(
-                  "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9.5px] font-bold tracking-tight",
-                  session.role === "admin_bk" && "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300",
-                  session.role === "wali_kelas" && "bg-sky-500/15 text-sky-800 dark:text-sky-300",
-                  session.role === "siswa" && "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300",
-                )}
-              >
-                <span className="size-1 rounded-full bg-current animate-pulse" />
-                {session.role === "admin_bk"
-                  ? "Admin BK"
-                  : session.role === "wali_kelas"
-                    ? "Wali Kelas"
-                    : "Siswa"}
-              </span>
-
-              <div className="flex flex-wrap items-center gap-1">
-                {session.role === "siswa" && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={openBiodataModal}
-                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-primary hover:bg-primary/10 transition-colors"
-                      title="Edit biodata pribadi Anda"
-                    >
-                      <Pencil className="size-3.5" />
-                      <span>Biodata</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPwError(null);
-                        setPwSuccess(null);
-                        setPasswordModalOpen(true);
-                      }}
-                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 transition-colors"
-                      title="Ubah kata sandi akun Anda"
-                    >
-                      <KeyRound className="size-3.5" />
-                      <span>Sandi</span>
-                    </button>
-                  </>
-                )}
+            <div className="mt-2.5 border-t border-border/60 pt-2 space-y-2 text-[10.5px]">
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9.5px] font-bold tracking-tight",
+                    session.role === "admin_bk" && "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300",
+                    session.role === "wali_kelas" && "bg-sky-500/15 text-sky-800 dark:text-sky-300",
+                    session.role === "siswa" && "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300",
+                  )}
+                >
+                  <span className="size-1 rounded-full bg-current animate-pulse" />
+                  {session.role === "admin_bk"
+                    ? "Admin BK"
+                    : session.role === "wali_kelas"
+                      ? "Wali Kelas"
+                      : "Siswa"}
+                </span>
 
                 <button
                   type="button"
                   onClick={() => logout()}
-                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
+                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
                   title="Keluar dari sesi portal"
                 >
                   <LogOut className="size-3.5" />
                   <span>Keluar</span>
                 </button>
               </div>
+
+              {session.role === "siswa" && (
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={openBiodataModal}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-primary/25 bg-primary/5 px-2 py-1.5 text-[11px] font-semibold text-primary hover:bg-primary/10 transition-colors"
+                    title="Edit biodata pribadi Anda"
+                  >
+                    <Pencil className="size-3" />
+                    <span>Biodata</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPwError(null);
+                      setPwSuccess(null);
+                      setPasswordModalOpen(true);
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2 py-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15 transition-colors"
+                    title="Ubah kata sandi akun Anda"
+                  >
+                    <KeyRound className="size-3" />
+                    <span>Ubah Sandi</span>
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         ) : (
