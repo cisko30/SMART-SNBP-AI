@@ -115,7 +115,12 @@ function buildRekap(persenEligible: number): RekapSiswa[] {
     };
   });
 
-  const urut = [...base].sort((a, b) => b.skor + b.poinPrestasi / 3 - (a.skor + a.poinPrestasi / 3));
+  // Pemeringkatan siswa eligible SNBP sesuai pedoman SNPMB: berdasarkan skor akademik rapor;
+  // poin prestasi hanya sebagai pembanding (tie-breaker) apabila skor rapor sama persis.
+  const urut = [...base].sort((a, b) => {
+    if (b.skor !== a.skor) return b.skor - a.skor;
+    return b.poinPrestasi - a.poinPrestasi;
+  });
   const kuota = Math.round((urut.length * persenEligible) / 100);
   const kuotaCadangan = Math.round(kuota * 0.25);
 
