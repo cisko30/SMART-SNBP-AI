@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AsistenRouteImport } from './routes/asisten'
+import { Route as JadwalRouteImport } from './routes/jadwal'
 import { Route as LaporanRouteImport } from './routes/laporan'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as NilaiRouteImport } from './routes/nilai'
@@ -32,6 +33,11 @@ const IndexRoute = IndexRouteImport.update({
 const AsistenRoute = AsistenRouteImport.update({
   id: '/asisten',
   path: '/asisten',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JadwalRoute = JadwalRouteImport.update({
+  id: '/jadwal',
+  path: '/jadwal',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LaporanRoute = LaporanRouteImport.update({
@@ -98,6 +104,7 @@ const SiswaSiswaIdRoute = SiswaSiswaIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/asisten': typeof AsistenRoute
+  '/jadwal': typeof JadwalRoute
   '/laporan': typeof LaporanRoute
   '/login': typeof LoginRoute
   '/nilai': typeof NilaiRoute
@@ -114,6 +121,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/asisten': typeof AsistenRoute
+  '/jadwal': typeof JadwalRoute
   '/laporan': typeof LaporanRoute
   '/login': typeof LoginRoute
   '/nilai': typeof NilaiRoute
@@ -131,6 +139,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/asisten': typeof AsistenRoute
+  '/jadwal': typeof JadwalRoute
   '/laporan': typeof LaporanRoute
   '/login': typeof LoginRoute
   '/nilai': typeof NilaiRoute
@@ -149,6 +158,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/asisten'
+    | '/jadwal'
     | '/laporan'
     | '/login'
     | '/nilai'
@@ -165,6 +175,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/asisten'
+    | '/jadwal'
     | '/laporan'
     | '/login'
     | '/nilai'
@@ -181,6 +192,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/asisten'
+    | '/jadwal'
     | '/laporan'
     | '/login'
     | '/nilai'
@@ -198,6 +210,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AsistenRoute: typeof AsistenRoute
+  JadwalRoute: typeof JadwalRoute
   LaporanRoute: typeof LaporanRoute
   LoginRoute: typeof LoginRoute
   NilaiRoute: typeof NilaiRoute
@@ -226,6 +239,13 @@ declare module '@tanstack/react-router' {
       path: '/asisten'
       fullPath: '/asisten'
       preLoaderRoute: typeof AsistenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/jadwal': {
+      id: '/jadwal'
+      path: '/jadwal'
+      fullPath: '/jadwal'
+      preLoaderRoute: typeof JadwalRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/laporan': {
@@ -318,6 +338,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AsistenRoute: AsistenRoute,
+  JadwalRoute: JadwalRoute,
   LaporanRoute: LaporanRoute,
   LoginRoute: LoginRoute,
   NilaiRoute: NilaiRoute,

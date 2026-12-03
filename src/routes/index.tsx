@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   Award,
+  CalendarDays,
   GraduationCap,
   LineChart as LineChartIcon,
   Sparkle,
@@ -33,6 +34,7 @@ import {
   useProfilSekolah,
 } from "@/lib/data";
 import { getNilaiVersion, subscribeNilai } from "@/lib/import-nilai";
+import { JADWAL_PTN_PTS, evaluateStatusJadwal } from "@/lib/jadwal";
 import { getRekap, prediksi } from "@/lib/analysis";
 
 export const Route = createFileRoute("/")({
@@ -430,6 +432,47 @@ function Dashboard() {
           </ul>
         </Panel>
       </div>
+
+      {/* Ringkasan Jadwal Penting PTN & PTS */}
+      <Panel
+        className="mt-5"
+        title="Jadwal Penting Pendaftaran PTN & PTS"
+        description="Linimasa seleksi nasional (SNBP, SNBT, PTKIN, KIP-K, Mandiri) serta gelombang PMB PTS"
+        actions={
+          <Link
+            to="/jadwal"
+            className="text-xs font-semibold text-primary hover:underline"
+          >
+            Lihat Semua Jadwal →
+          </Link>
+        }
+      >
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          {JADWAL_PTN_PTS.filter((j) =>
+            ["snbp-daftar", "snbt-daftar", "kipk-akun", "pts-gel-1"].includes(j.id),
+          ).map((j) => {
+            const st = evaluateStatusJadwal(j);
+            return (
+              <Link
+                key={j.id}
+                to="/jadwal"
+                className="rounded-xl border border-border/80 bg-muted/30 p-3 text-xs transition-all hover:border-primary/50 hover:bg-muted/60"
+              >
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold text-primary">
+                    {j.kategori}
+                  </span>
+                  <span className="text-[10px] font-medium text-muted-foreground">{st.status}</span>
+                </div>
+                <p className="font-semibold text-foreground line-clamp-1">{j.judul}</p>
+                <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                  <CalendarDays className="size-3" /> {j.periodeLabel}
+                </p>
+              </Link>
+            );
+          })}
+        </div>
+      </Panel>
     </AppShell>
   );
 }

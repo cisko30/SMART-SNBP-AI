@@ -3,6 +3,7 @@ import {
   AlertCircle,
   BarChart3,
   Brain,
+  CalendarDays,
   CheckCircle2,
   ClipboardList,
   FileCheck2,
@@ -74,6 +75,7 @@ const NAV_CATEGORIES: NavCategory[] = [
     items: [
       { to: "/prediksi", label: "AI Prediksi PTN", icon: Brain, badge: "AI" },
       { to: "/ptn", label: "Database PTN", icon: GraduationCap },
+      { to: "/jadwal", label: "Jadwal PTN & PTS", icon: CalendarDays },
       { to: "/asisten", label: "AI Assistant", icon: MessagesSquare },
     ],
   },
@@ -186,8 +188,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (session.role === "admin_bk" || session.role === "wali_kelas") {
       return NAV_CATEGORIES;
     }
-    // Khusus Siswa: hanya 5 menu yang diizinkan dalam 1 grup rapi
-    const allowed = ["/nilai", "/tka", "/tryout", "/prediksi", "/ptn"];
+    // Khusus Siswa: hanya menu yang diizinkan dalam 1 grup rapi
+    const allowed = ["/nilai", "/tka", "/tryout", "/prediksi", "/ptn", "/jadwal"];
     const siswaItems = ALL_NAV_FLAT.filter((item) => allowed.includes(item.to));
     return [
       {
@@ -197,7 +199,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     ];
   }, [session]);
 
-  const isPublicDashboard = pathname === "/";
+  const isPublicDashboard = pathname === "/" || pathname === "/jadwal";
 
   // Jika belum login dan bukan di tampilan awal Dashboard (/), tampilkan layar login
   if (!session && !isPublicDashboard) {

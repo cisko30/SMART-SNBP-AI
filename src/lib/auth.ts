@@ -709,7 +709,7 @@ export function isRouteAllowed(
     return false;
   }
 
-  const allowed = ["/nilai", "/tka", "/tryout", "/prediksi", "/ptn"];
+  const allowed = ["/nilai", "/tka", "/tryout", "/prediksi", "/ptn", "/jadwal"];
   return allowed.some((p) => pathname === p || pathname.startsWith(p + "/"));
 }
 
