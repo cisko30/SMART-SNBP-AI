@@ -5,15 +5,19 @@ import {
   BookOpen,
   CalendarDays,
   Check,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Download,
   GraduationCap,
   Pencil,
+  Plus,
   Printer,
   Search,
+  ShieldAlert,
   ShieldCheck,
   TrendingUp,
+  X,
 } from "lucide-react";
 import {
   CartesianGrid,
@@ -33,7 +37,14 @@ import { Select } from "@/routes/siswa/index";
 import { getRekap } from "@/lib/analysis";
 import { JADWAL_PTN_PTS, evaluateStatusJadwal } from "@/lib/jadwal";
 import { getNilaiVersion, setNilaiManual, subscribeNilai } from "@/lib/import-nilai";
-import { SISWA, getSiswaVersion, mapelOf, perluDiperbaiki, subscribeSiswa } from "@/lib/data";
+import {
+  SISWA,
+  getSiswaVersion,
+  mapelOf,
+  perluDiperbaiki,
+  subscribeSiswa,
+  updateSiswa,
+} from "@/lib/data";
 import { exportCSV, exportExcel } from "@/lib/export";
 import { useAuth, type UserSession } from "@/lib/auth";
 import { cn } from "@/lib/utils";
@@ -548,6 +559,8 @@ function TranskripNilaiSiswaMandiri({
   rekap: ReturnType<typeof getRekap>;
 }) {
   const [activeSem, setActiveSem] = useState<number | "Semua">("Semua");
+  const [inputPrestasi, setInputPrestasi] = useState("");
+  const [prestasiSavedMsg, setPrestasiSavedMsg] = useState<string | null>(null);
 
   const myRekap = useMemo(() => {
     return (
@@ -558,6 +571,24 @@ function TranskripNilaiSiswaMandiri({
 
   const s = myRekap.siswa;
   const mapels = useMemo(() => mapelOf(s.jurusan), [s.jurusan]);
+
+  const handleTambahPrestasiSiswa = (e: React.FormEvent) => {
+    e.preventDefault();
+    const val = inputPrestasi.trim();
+    if (!val) return;
+    if (s.prestasi.includes(val)) {
+      setInputPrestasi("");
+      return;
+    }
+    updateSiswa(s.id, { prestasi: [...s.prestasi, val] });
+    setInputPrestasi("");
+    setPrestasiSavedMsg("Prestasi berhasil ditambahkan & siap dicek oleh Guru BK.");
+    setTimeout(() => setPrestasiSavedMsg(null), 2500);
+  };
+
+  const handleHapusPrestasiSiswa = (idx: number) => {
+    updateSiswa(s.id, { prestasi: s.prestasi.filter((_, i) => i !== idx) });
+  };
 
   // Hitung rata-rata per semester untuk grafik
   const trendData = useMemo(() => {
@@ -856,6 +887,110 @@ function TranskripNilaiSiswaMandiri({
           </table>
         </div>
       </Panel>
+
+      {/* Prestasi Mandiri Siswa (Dicek Guru BK) & Status SP (Read-Only) */}
+      <div className="grid gap-5 lg:grid-cols-2 mb-5">
+        <Panel
+          title="Prestasi & Sertifikat Kejuaraan Saya"
+          description="Masukkan sertifikat/kejuaraan asli Anda untuk diperiksa & diverifikasi oleh Guru BK"
+        >
+          <div className="space-y-3">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-muted-foreground">
+                Total tercatat: <strong className="text-foreground">{s.prestasi.length} prestasi</strong>
+              </span>
+              <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                +{Math.min(6, s.prestasi.length * 2.5).toFixed(1)} Poin SNBP
+              </span>
+            </div>
+
+            {s.prestasi.length > 0 ? (
+              <ul className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
+                {s.prestasi.map((p, idx) => (
+                  <li
+                    key={`${p}-${idx}`}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/[0.07] px-3 py-2 text-xs text-foreground"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Award className="size-3.5 shrink-0 text-amber-600" />
+                      <span className="truncate font-medium">{p}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleHapusPrestasiSiswa(idx)}
+                      className="shrink-0 rounded p-1 text-muted-foreground hover:bg-rose-500/20 hover:text-rose-600 transition-colors"
+                      title="Hapus prestasi ini"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground italic">
+                Belum ada prestasi yang tercatat. Jika memiliki piagam lomba/kejuaraan resmi, silakan tambahkan di bawah untuk dicek Guru BK.
+              </p>
+            )}
+
+            <form onSubmit={handleTambahPrestasiSiswa} className="flex gap-2">
+              <Input
+                value={inputPrestasi}
+                onChange={(e) => setInputPrestasi(e.target.value)}
+                placeholder="Contoh: Juara 1 OSN Matematika Kab. Indramayu 2025"
+                className="text-xs"
+              />
+              <Button type="submit" size="sm" className="shrink-0 gap-1">
+                <Plus className="size-3.5" /> Tambah
+              </Button>
+            </form>
+
+            {prestasiSavedMsg && (
+              <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
+                <CheckCircle2 className="size-3.5 shrink-0" /> {prestasiSavedMsg}
+              </p>
+            )}
+          </div>
+        </Panel>
+
+        <Panel
+          title="Status Kedisiplinan & Surat Peringatan (SP)"
+          description="Data kedisiplinan resmi sekolah (hanya dapat diisi atau diubah oleh Guru BK)"
+        >
+          <div className="space-y-3 text-xs">
+            <div
+              className={`flex items-start gap-2.5 rounded-xl border p-3.5 ${
+                (s.statusSP ?? "Tidak Ada") === "Tidak Ada"
+                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-900 dark:text-emerald-200"
+                  : "border-rose-500/30 bg-rose-500/10 text-rose-900 dark:text-rose-200"
+              }`}
+            >
+              {(s.statusSP ?? "Tidak Ada") === "Tidak Ada" ? (
+                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />
+              ) : (
+                <ShieldAlert className="mt-0.5 size-4 shrink-0 text-rose-600" />
+              )}
+              <div className="space-y-1">
+                <p className="font-bold">
+                  Status SP: {s.statusSP ?? "Tidak Ada"} ({s.jumlahPelanggaran ?? 0} poin pelanggaran)
+                </p>
+                {s.catatanPelanggaran ? (
+                  <p className="opacity-90">Catatan: {s.catatanPelanggaran}</p>
+                ) : (
+                  <p className="opacity-85">
+                    {(s.statusSP ?? "Tidak Ada") === "Tidak Ada"
+                      ? "Anda berstatus bebas SP dan memenuhi syarat kedisiplinan kuota eligible SNBP."
+                      : "Terdapat catatan kedisiplinan dari Guru BK."}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <p className="text-[11px] text-muted-foreground leading-relaxed">
+              🔒 <strong>Terkunci untuk Siswa:</strong> Status SP dan poin pelanggaran tidak dapat diedit oleh siswa. Jika ada kekeliruan data kedisiplinan, silakan konfirmasi langsung ke Guru BK.
+            </p>
+          </div>
+        </Panel>
+      </div>
 
       {/* Ringkasan Jadwal Penting PTN & PTS untuk Akun Siswa */}
       <Panel

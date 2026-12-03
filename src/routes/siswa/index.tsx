@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { EligibleBadge, PageHeader, Panel, Pill } from "@/components/kit";
+import { useAuth } from "@/lib/auth";
 import { getRekap } from "@/lib/analysis";
 import {
   DAFTAR_KELAS_STANDAR,
@@ -69,6 +70,8 @@ export const Route = createFileRoute("/siswa/")({
 });
 
 function DaftarSiswa() {
+  const { session } = useAuth();
+  const isGuruBK = session?.role === "admin_bk";
   const [persen, setPersen] = useState(40);
   const [q, setQ] = useState("");
   const deferredQ = useDeferredValue(q);
@@ -146,9 +149,13 @@ function DaftarSiswa() {
       nisn: editNisn.trim() || siswaDiedit.nisn,
       jurusan: editJurusan,
       kelas: kelasFinal,
-      statusSP: editStatusSP,
-      jumlahPelanggaran: Number(editJumlahPelanggaran) || 0,
-      catatanPelanggaran: editCatatanPelanggaran.trim(),
+      ...(isGuruBK
+        ? {
+            statusSP: editStatusSP,
+            jumlahPelanggaran: Number(editJumlahPelanggaran) || 0,
+            catatanPelanggaran: editCatatanPelanggaran.trim(),
+          }
+        : {}),
       prestasi: editPrestasi,
     });
     setEditSukses(true);
@@ -1014,14 +1021,14 @@ function DaftarSiswa() {
                 </p>
               </div>
 
-              {/* Status Kedisiplinan & Pelanggaran (Syarat Mutlak Kelayakan SNBP) */}
+              {/* Status Kedisiplinan & Pelanggaran (Khusus Guru BK) */}
               <div className="rounded-xl border border-border/80 bg-muted/30 p-3.5 space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <label className="block text-xs font-bold text-foreground">
                     Kedisiplinan & Sanksi (Syarat Mutlak Eligible SNBP)
                   </label>
                   <span className="text-[10px] font-semibold text-rose-600 dark:text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded-full">
-                    Syarat SNBP: Bebas SP
+                    {isGuruBK ? "Khusus Guru BK" : "Terkunci (Hanya Guru BK)"}
                   </span>
                 </div>
 
@@ -1032,8 +1039,9 @@ function DaftarSiswa() {
                     </label>
                     <select
                       value={editStatusSP}
+                      disabled={!isGuruBK}
                       onChange={(e) => setEditStatusSP(e.target.value as StatusSP)}
-                      className={`h-9 w-full rounded-lg border px-2.5 text-xs font-semibold focus:outline-none focus:ring-2 ${editStatusSP !== "Tidak Ada"
+                      className={`h-9 w-full rounded-lg border px-2.5 text-xs font-semibold focus:outline-none focus:ring-2 disabled:opacity-60 disabled:cursor-not-allowed ${editStatusSP !== "Tidak Ada"
                           ? "border-rose-500 bg-rose-500/10 text-rose-800 dark:text-rose-300 focus:ring-rose-500/40"
                           : "border-input bg-card text-foreground focus:ring-emerald-500/40"
                         }`}
@@ -1052,10 +1060,11 @@ function DaftarSiswa() {
                     <Input
                       type="number"
                       min={0}
+                      disabled={!isGuruBK}
                       value={editJumlahPelanggaran}
                       onChange={(e) => setEditJumlahPelanggaran(Number(e.target.value) || 0)}
                       placeholder="0"
-                      className="h-9 font-mono text-xs"
+                      className="h-9 font-mono text-xs disabled:opacity-60"
                     />
                   </div>
                 </div>
@@ -1066,10 +1075,11 @@ function DaftarSiswa() {
                   </label>
                   <Input
                     type="text"
+                    disabled={!isGuruBK}
                     value={editCatatanPelanggaran}
                     onChange={(e) => setEditCatatanPelanggaran(e.target.value)}
                     placeholder="Contoh: Terlambat berulang, pelanggaran tata tertib, dll."
-                    className="h-9 text-xs"
+                    className="h-9 text-xs disabled:opacity-60"
                   />
                 </div>
 

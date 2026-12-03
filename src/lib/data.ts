@@ -247,13 +247,8 @@ function buildSiswa(): Siswa[] {
     const wa = "08" + (Math.floor(rand() * 2) === 0 ? "13" : "21") + String(10000000 + Math.floor(rand() * 90000000)).slice(0, 8);
     const alamat = POOL_ALAMAT[Math.floor(rand() * POOL_ALAMAT.length)] + (Math.floor(rand() * 50) + 1);
 
+    // Prestasi dikosongkan di data bawaan agar diisi riil oleh siswa & dicek oleh Guru BK
     const prestasi: string[] = [];
-    if (rand() > 0.6) {
-      prestasi.push(POOL_PRESTASI[Math.floor(rand() * POOL_PRESTASI.length)]);
-      if (rand() > 0.8) {
-        prestasi.push(POOL_PRESTASI[Math.floor(rand() * POOL_PRESTASI.length)]);
-      }
-    }
 
     const organisasi: string[] = [];
     if (rand() > 0.45) {
