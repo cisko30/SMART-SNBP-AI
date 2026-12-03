@@ -125,16 +125,12 @@ export function LoginScreen() {
         found: true,
         title: `Akun Ditemukan: ${student.nama}`,
         message: hasCustom
-          ? `Kelas: ${student.kelas} · NIS: ${student.nis}. Akun Anda telah memiliki kata sandi pribadi yang telah diubah sebelumnya. Jika lupa, silakan hubungi Guru BK untuk reset sandi ke NIS Anda.`
-          : `Kelas: ${student.kelas} · NIS: ${student.nis}. Kata sandi default akun Anda adalah NIS Anda sendiri (${student.nis}). Masukkan NIS Anda sebagai kata sandi untuk masuk, lalu Anda dapat mengubahnya di dalam menu profil.`,
+          ? `Kelas: ${student.kelas} · Username: ${student.nama}. Akun Anda telah menggunakan kata sandi pribadi. Jika lupa, hubungi Guru BK untuk reset sandi.`
+          : `Kelas: ${student.kelas} · Gunakan nama lengkap Anda (${student.nama}) sebagai username dan kata sandi default siswa untuk masuk.`,
         type: "success",
       });
-      setUsername(student.nis);
-      if (!hasCustom) {
-        setPassword(student.nis);
-      } else {
-        setPassword("");
-      }
+      setUsername(student.nama);
+      setPassword("");
     } else {
       setLookupResult({
         found: false,
@@ -216,7 +212,7 @@ export function LoginScreen() {
                   <Input
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    placeholder="Masukkan username atau NIS"
+                    placeholder="Masukkan username atau nama murid"
                     className="pl-9"
                     required
                     autoFocus
@@ -337,13 +333,13 @@ export function LoginScreen() {
                 <p className="font-semibold text-foreground">💡 Petunjuk Kata Sandi Default:</p>
                 <ul className="mt-1 space-y-1 list-disc pl-4 text-[11px]">
                   <li>
-                    <strong>Siswa:</strong> Gunakan <strong>Nomor Induk Siswa (NIS)</strong> masing-masing atau kata sandi default <code className="bg-muted px-1 rounded">siswa</code>.
+                    <strong>Murid / Siswa:</strong> Username menggunakan <strong>Nama Lengkap masing-masing</strong>, dengan kata sandi default dari Guru BK.
                   </li>
                   <li>
-                    <strong>Wali Kelas:</strong> Gunakan kata sandi default <code className="bg-muted px-1 rounded">wali123</code>.
+                    <strong>Wali Kelas:</strong> Username <code className="bg-muted px-1 rounded">walikelas</code>.
                   </li>
                   <li>
-                    <strong>Admin BK:</strong> Gunakan kata sandi default <code className="bg-muted px-1 rounded">admin123</code>.
+                    <strong>Guru BK:</strong> Username <code className="bg-muted px-1 rounded">admin</code>.
                   </li>
                 </ul>
               </div>

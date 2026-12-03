@@ -500,9 +500,9 @@ export function authenticate(
   }
 
   if (role === "admin_bk") {
-    // Validasi login Admin BK
-    const validUser = cleanId === "admin" || cleanId === "bk" || cleanId === "gurubk" || cleanId === "adminbk";
-    const validPass = cleanPass === "admin" || cleanPass === "admin123" || cleanPass === "bk123" || cleanPass === "kaplongan";
+    // Validasi login Guru BK (user: admin, pass: admin123)
+    const validUser = cleanId === "admin";
+    const validPass = cleanPass === "admin123";
     if (validUser && validPass) {
       recordLoginSuccess(targetKey);
       return { ok: true, session: loginAsAdminBK() };
@@ -515,9 +515,9 @@ export function authenticate(
   }
 
   if (role === "wali_kelas") {
-    // Validasi login Wali Kelas
-    const validUser = cleanId === "wali" || cleanId === "walikelas" || cleanId.startsWith("wali");
-    const validPass = cleanPass === "wali" || cleanPass === "wali123" || cleanPass === "kaplongan";
+    // Validasi login Wali Kelas (user: walikelas, pass: wali123)
+    const validUser = cleanId === "walikelas";
+    const validPass = cleanPass === "wali123";
     if (validUser && validPass) {
       recordLoginSuccess(targetKey);
       const idx = additionalData?.waliIndex ?? 0;
@@ -531,19 +531,19 @@ export function authenticate(
   }
 
   if (role === "siswa") {
-    // Siswa bisa login dengan NIS, NISN, atau ID siswa
+    // Siswa login menggunakan nama masing-masing (atau NIS/NISN sebagai cadangan)
     const target =
       SISWA.find((s) => s.id === additionalData?.siswaId) ||
       SISWA.find(
         (s) =>
+          s.nama.toLowerCase() === cleanId ||
           s.nis.toLowerCase() === cleanId ||
           s.nisn.toLowerCase() === cleanId ||
-          s.nama.toLowerCase().includes(cleanId),
-      ) ||
-      SISWA[0];
+          (cleanId.length >= 4 && s.nama.toLowerCase().includes(cleanId)),
+      );
 
     if (!target) {
-      return { ok: false, error: "Data siswa tidak ditemukan dengan NIS / NISN tersebut." };
+      return { ok: false, error: "Data murid dengan nama tersebut tidak ditemukan." };
     }
 
     const siswaLock = isAccountLocked(target.nis);
@@ -554,17 +554,10 @@ export function authenticate(
       };
     }
 
-    // Password siswa mengikuti kata sandi kustom (jika sudah diatur) atau default NIS/NISN/'siswa'
+    // Password siswa mengikuti kata sandi kustom (jika sudah diatur) atau default 'Smanuk28'
     const customPasswords = getCustomStudentPasswords();
     const customPass = customPasswords[target.nis.toLowerCase()];
-    const validPass = customPass
-      ? cleanPass === customPass
-      : cleanPass === target.nis ||
-        cleanPass === target.nisn ||
-        cleanPass === "siswa" ||
-        cleanPass === "123456" ||
-        cleanPass === "kaplongan" ||
-        cleanPass.length === 0; // fleksibel untuk kenyamanan siswa
+    const validPass = customPass ? cleanPass === customPass : cleanPass === "Smanuk28";
 
     if (validPass) {
       recordLoginSuccess(target.nis);
@@ -600,39 +593,26 @@ export function authenticateUnified(
     };
   }
 
-  // 1. Cek Kredensial Admin Guru BK
-  const isAdminUser = cleanId === "admin" || cleanId === "bk" || cleanId === "gurubk" || cleanId === "adminbk";
-  const isAdminPass = cleanPass === "admin" || cleanPass === "admin123" || cleanPass === "bk123" || cleanPass === "kaplongan";
-  if (isAdminUser && isAdminPass) {
+  // 1. Cek Kredensial Guru BK (user: admin, pass: admin123)
+  if (cleanId === "admin" && cleanPass === "admin123") {
     recordLoginSuccess(cleanId);
     return { ok: true, session: loginAsAdminBK() };
   }
 
-  // 2. Cek Kredensial Wali Kelas
-  const walasList = getDaftarWaliKelas();
-  const matchedWalasIdx = walasList.findIndex(
-    (w) =>
-      w.nip?.toLowerCase() === cleanId ||
-      w.nama.toLowerCase() === cleanId ||
-      cleanId === `wali_${w.kelas.toLowerCase().replace(/\s+/g, "_")}` ||
-      cleanId === w.kelas.toLowerCase().replace(/\s+/g, "")
-  );
-
-  const isWaliUser = cleanId === "wali" || cleanId === "walikelas" || cleanId.startsWith("wali") || matchedWalasIdx !== -1;
-  const isWaliPass = cleanPass === "wali" || cleanPass === "wali123" || cleanPass === "kaplongan" || (matchedWalasIdx !== -1 && cleanPass === walasList[matchedWalasIdx]?.nip);
-  if (isWaliUser && isWaliPass) {
+  // 2. Cek Kredensial Wali Kelas (user: walikelas, pass: wali123)
+  if (cleanId === "walikelas" && cleanPass === "wali123") {
     recordLoginSuccess(cleanId);
-    return { ok: true, session: loginAsWaliKelas(matchedWalasIdx >= 0 ? matchedWalasIdx : 0) };
+    return { ok: true, session: loginAsWaliKelas(0) };
   }
 
-  // 3. Cek Kredensial Siswa (Berdasarkan NIS, NISN, ID, atau Nama Siswa)
+  // 3. Cek Kredensial Murid / Siswa (Berdasarkan Nama Siswa masing-masing, atau NIS/NISN/ID)
   const matchedSiswa =
     SISWA.find(
       (s) =>
+        s.nama.toLowerCase() === cleanId ||
         s.nis.toLowerCase() === cleanId ||
         s.nisn.toLowerCase() === cleanId ||
-        s.id.toLowerCase() === cleanId ||
-        s.nama.toLowerCase() === cleanId,
+        s.id.toLowerCase() === cleanId,
     ) ||
     (cleanId.length >= 4
       ? SISWA.find((s) => s.nama.toLowerCase().includes(cleanId))
@@ -646,19 +626,8 @@ export function authenticateUnified(
     const customPasswords = getCustomStudentPasswords();
     const customPass = customPasswords[matchedSiswa.nis.toLowerCase()];
 
-    let isSiswaPass = false;
-    if (customPass) {
-      // Jika siswa sudah mengatur kata sandi baru secara mandiri
-      isSiswaPass = cleanPass === customPass;
-    } else {
-      // Kata sandi default siswa: NIS masing-masing atau NISN atau 'siswa'
-      isSiswaPass =
-        cleanPass === matchedSiswa.nis ||
-        cleanPass === matchedSiswa.nisn ||
-        cleanPass === "siswa" ||
-        cleanPass === "123456" ||
-        cleanPass === "kaplongan";
-    }
+    // Kata sandi default murid: Smanuk28 (atau sandi kustom jika sudah diubah)
+    const isSiswaPass = customPass ? cleanPass === customPass : cleanPass === "Smanuk28";
 
     if (isSiswaPass) {
       recordLoginSuccess(cleanId);
