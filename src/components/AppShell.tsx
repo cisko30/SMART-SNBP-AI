@@ -17,6 +17,7 @@ import {
   LogOut,
   Menu,
   MessagesSquare,
+  Pencil,
   Shield,
   Table2,
   UserCheck,
@@ -25,7 +26,14 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { getNilaiVersion, loadNilaiRapor, subscribeNilai } from "@/lib/import-nilai";
-import { NAMA_SEKOLAH, useProfilSekolah } from "@/lib/data";
+import {
+  NAMA_SEKOLAH,
+  SISWA,
+  subscribeSiswa,
+  updateSiswa,
+  useProfilSekolah,
+  type Siswa,
+} from "@/lib/data";
 import { changeStudentPassword, useAuth } from "@/lib/auth";
 import { initFirebaseSync, subscribeSyncStatus, getSyncStatus, type SyncInfo } from "@/lib/firebase-sync";
 import { AksesTerbatas, LoginScreen } from "./LoginScreen";
@@ -98,13 +106,81 @@ export function AppShell({ children }: { children: ReactNode }) {
   const profil = useProfilSekolah();
   const { session, logout, isAllowed } = useAuth();
 
-  // State Modal Ubah Kata Sandi Mandiri Siswa
+  // State Modal Ubah Kata Sandi & Edit Biodata Pribadi Siswa
+  const [siswaVersion, setSiswaVersion] = useState(0);
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [pwError, setPwError] = useState<string | null>(null);
   const [pwSuccess, setPwSuccess] = useState<string | null>(null);
+
+  const [biodataModalOpen, setBiodataModalOpen] = useState(false);
+  const [bioNama, setBioNama] = useState("");
+  const [bioNis, setBioNis] = useState("");
+  const [bioNisn, setBioNisn] = useState("");
+  const [bioJk, setBioJk] = useState<Siswa["jenisKelamin"]>("L");
+  const [bioTempat, setBioTempat] = useState("");
+  const [bioTanggal, setBioTanggal] = useState("");
+  const [bioAlamat, setBioAlamat] = useState("");
+  const [bioHp, setBioHp] = useState("");
+  const [bioWaOrtu, setBioWaOrtu] = useState("");
+  const [bioOrg, setBioOrg] = useState("");
+  const [bioSuccess, setBioSuccess] = useState<string | null>(null);
+
+  useEffect(() => {
+    return subscribeSiswa(() => setSiswaVersion((v) => v + 1));
+  }, []);
+
+  const currentSiswa = useMemo(() => {
+    if (session?.role !== "siswa") return undefined;
+    return (
+      SISWA.find((s) => s.id === session.siswaId || s.nis === session.nis) ||
+      SISWA[0]
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session, siswaVersion]);
+
+  const openBiodataModal = () => {
+    if (!currentSiswa) return;
+    setBioNama(currentSiswa.nama || "");
+    setBioNis(currentSiswa.nis || "");
+    setBioNisn(currentSiswa.nisn || "");
+    setBioJk(currentSiswa.jenisKelamin || "L");
+    setBioTempat(currentSiswa.tempatLahir || "");
+    setBioTanggal(currentSiswa.tanggalLahir || "");
+    setBioAlamat(currentSiswa.alamat || "");
+    setBioHp(currentSiswa.hp || "");
+    setBioWaOrtu(currentSiswa.waOrtu || "");
+    setBioOrg((currentSiswa.organisasi || []).join(", "));
+    setBioSuccess(null);
+    setBiodataModalOpen(true);
+  };
+
+  const handleSaveBiodata = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentSiswa) return;
+    updateSiswa(currentSiswa.id, {
+      nama: bioNama.trim() || currentSiswa.nama,
+      nis: bioNis.trim() || currentSiswa.nis,
+      nisn: bioNisn.trim() || currentSiswa.nisn,
+      jenisKelamin: bioJk,
+      tempatLahir: bioTempat.trim(),
+      tanggalLahir: bioTanggal.trim(),
+      alamat: bioAlamat.trim(),
+      hp: bioHp.trim(),
+      waOrtu: bioWaOrtu.trim(),
+      organisasi: bioOrg
+        .split(",")
+        .map((x) => x.trim())
+        .filter(Boolean),
+    });
+    setBioSuccess("Biodata pribadi berhasil diperbarui & disinkronkan!");
+    setTimeout(() => {
+      setBiodataModalOpen(false);
+      setBioSuccess(null);
+    }, 1100);
+  };
 
   const handleUpdatePassword = (e: React.FormEvent) => {
     e.preventDefault();
@@ -153,9 +229,12 @@ export function AppShell({ children }: { children: ReactNode }) {
     void initFirebaseSync();
   }, []);
 
-  // Nama & NIP Pengguna Tersinkronisasi Real-Time dengan Profil Sekolah
+  // Nama & NIP Pengguna Tersinkronisasi Real-Time dengan Profil Sekolah & Biodata Siswa
   const liveNama = useMemo(() => {
     if (!session) return "";
+    if (session.role === "siswa" && currentSiswa) {
+      return currentSiswa.nama || session.nama;
+    }
     if (session.role === "admin_bk") {
       return profil.guruBK || session.nama;
     }
@@ -166,7 +245,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       return walas?.nama || session.nama;
     }
     return session.nama;
-  }, [session, profil]);
+  }, [session, profil, currentSiswa]);
 
   const liveNip = useMemo(() => {
     if (!session) return undefined;
@@ -356,21 +435,32 @@ export function AppShell({ children }: { children: ReactNode }) {
                     : "Siswa"}
               </span>
 
-              <div className="flex items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1">
                 {session.role === "siswa" && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPwError(null);
-                      setPwSuccess(null);
-                      setPasswordModalOpen(true);
-                    }}
-                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 transition-colors"
-                    title="Ubah kata sandi akun Anda"
-                  >
-                    <KeyRound className="size-3.5" />
-                    <span>Ubah Sandi</span>
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={openBiodataModal}
+                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-primary hover:bg-primary/10 transition-colors"
+                      title="Edit biodata pribadi Anda"
+                    >
+                      <Pencil className="size-3.5" />
+                      <span>Biodata</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPwError(null);
+                        setPwSuccess(null);
+                        setPasswordModalOpen(true);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 transition-colors"
+                      title="Ubah kata sandi akun Anda"
+                    >
+                      <KeyRound className="size-3.5" />
+                      <span>Sandi</span>
+                    </button>
+                  </>
                 )}
 
                 <button
@@ -613,7 +703,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 required
               />
               <p className="mt-1 text-[11px] text-muted-foreground">
-                Jika belum pernah diubah, kata sandi awal adalah NIS Anda ({session?.nis}).
+                Jika belum pernah diubah, kata sandi awal adalah <code className="bg-muted px-1 rounded">Smanuk28</code>.
               </p>
             </div>
 
@@ -656,6 +746,153 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Button>
               <Button type="submit" size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium">
                 Simpan Kata Sandi
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+      {/* Dialog Modal Edit Biodata Pribadi Siswa */}
+      <Dialog open={biodataModalOpen} onOpenChange={setBiodataModalOpen}>
+        <DialogContent className="max-w-lg p-6 max-h-[92vh] overflow-y-auto">
+          <DialogHeader className="text-left">
+            <div className="flex items-center gap-2.5">
+              <div className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <Pencil className="size-5" />
+              </div>
+              <div>
+                <DialogTitle className="text-base font-bold">
+                  Edit Biodata Pribadi Siswa
+                </DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground">
+                  Perbarui identitas, kontak, dan organisasi pribadi Anda ({currentSiswa?.kelas}).
+                </DialogDescription>
+              </div>
+            </div>
+          </DialogHeader>
+
+          <form onSubmit={handleSaveBiodata} className="mt-3 space-y-3">
+            {bioSuccess && (
+              <div className="flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-800 dark:text-emerald-300">
+                <CheckCircle2 className="size-4 shrink-0 mt-0.5" />
+                <span>{bioSuccess}</span>
+              </div>
+            )}
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-foreground">Nama Lengkap</label>
+              <Input
+                value={bioNama}
+                onChange={(e) => setBioNama(e.target.value)}
+                required
+                className="text-xs"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-foreground">NIS</label>
+                <Input
+                  value={bioNis}
+                  onChange={(e) => setBioNis(e.target.value)}
+                  className="font-mono text-xs"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-foreground">NISN</label>
+                <Input
+                  value={bioNisn}
+                  onChange={(e) => setBioNisn(e.target.value)}
+                  className="font-mono text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-foreground">Jenis Kelamin</label>
+                <select
+                  value={bioJk}
+                  onChange={(e) => setBioJk(e.target.value as Siswa["jenisKelamin"])}
+                  className="h-9 w-full rounded-lg border border-input bg-card px-2.5 text-xs font-medium text-foreground"
+                >
+                  <option value="L">Laki-laki</option>
+                  <option value="P">Perempuan</option>
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-foreground">Tempat Lahir</label>
+                <Input
+                  value={bioTempat}
+                  onChange={(e) => setBioTempat(e.target.value)}
+                  placeholder="Indramayu"
+                  className="text-xs"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-foreground">Tanggal Lahir</label>
+                <Input
+                  value={bioTanggal}
+                  onChange={(e) => setBioTanggal(e.target.value)}
+                  placeholder="YYYY-MM-DD"
+                  className="text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-foreground">No. HP Siswa</label>
+                <Input
+                  value={bioHp}
+                  onChange={(e) => setBioHp(e.target.value)}
+                  placeholder="08xxxxxxxxxx"
+                  className="text-xs"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-foreground">No. WA Orang Tua</label>
+                <Input
+                  value={bioWaOrtu}
+                  onChange={(e) => setBioWaOrtu(e.target.value)}
+                  placeholder="08xxxxxxxxxx"
+                  className="text-xs"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-foreground">Alamat Lengkap</label>
+              <Input
+                value={bioAlamat}
+                onChange={(e) => setBioAlamat(e.target.value)}
+                placeholder="Desa/Kelurahan, Kecamatan, Kab. Indramayu"
+                className="text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-foreground">
+                Organisasi / Ekstrakurikuler (pisahkan dengan koma)
+              </label>
+              <Input
+                value={bioOrg}
+                onChange={(e) => setBioOrg(e.target.value)}
+                placeholder="Contoh: OSIS, Pramuka, PMR"
+                className="text-xs"
+              />
+            </div>
+
+            <DialogFooter className="mt-4 gap-2 sm:justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setBiodataModalOpen(false)}
+              >
+                Batal
+              </Button>
+              <Button type="submit" size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium">
+                Simpan Biodata
               </Button>
             </DialogFooter>
           </form>
