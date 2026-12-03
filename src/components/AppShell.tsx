@@ -12,6 +12,7 @@ import {
   Landmark,
   LayoutDashboard,
   Lock,
+  LogIn,
   LogOut,
   Menu,
   MessagesSquare,
@@ -181,7 +182,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   // Filter Kategori & Menu Navigasi Berdasarkan Peran Pengguna
   const visibleCategories = useMemo((): NavCategory[] => {
-    if (!session) return [];
+    if (!session) return NAV_CATEGORIES;
     if (session.role === "admin_bk" || session.role === "wali_kelas") {
       return NAV_CATEGORIES;
     }
@@ -196,26 +197,29 @@ export function AppShell({ children }: { children: ReactNode }) {
     ];
   }, [session]);
 
-  // Jika belum login, tampilkan layar login
-  if (!session) {
+  const isPublicDashboard = pathname === "/";
+
+  // Jika belum login dan bukan di tampilan awal Dashboard (/), tampilkan layar login
+  if (!session && !isPublicDashboard) {
     return <LoginScreen />;
   }
 
   // Jika siswa membuka halaman di luar hak aksesnya
   const currentNav = ALL_NAV_FLAT.find((n) => n.to === pathname);
   const targetLabel = currentNav?.label ?? pathname;
-  const pageContent = isAllowed(pathname) ? (
-    children
-  ) : (
-    <AksesTerbatas
-      role={session.role}
-      nama={liveNama}
-      kelas={session.kelas}
-      targetMenu={targetLabel}
-    />
-  );
+  const pageContent =
+    !session || isAllowed(pathname) ? (
+      children
+    ) : (
+      <AksesTerbatas
+        role={session.role}
+        nama={liveNama}
+        kelas={session.kelas}
+        targetMenu={targetLabel}
+      />
+    );
 
-  const defaultRoute = session.role === "siswa" ? "/nilai" : "/";
+  const defaultRoute = session?.role === "siswa" ? "/nilai" : "/";
 
   // Sidebar content yang dipakai ulang di desktop & mobile drawer
   const SidebarContent = ({ onClose }: { onClose?: () => void }) => (
@@ -237,14 +241,14 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Daftar Menu Navigasi dengan Kategori & Custom Scrollbar Halus */}
       <nav className="mt-4 flex flex-1 flex-col gap-4 overflow-y-auto custom-scrollbar pr-1">
-        {session.role === "siswa" && (
+        {session?.role === "siswa" && (
           <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-300">
             <span className="flex size-6 items-center justify-center rounded-lg bg-emerald-600 text-white text-[11px] font-bold">
               🎓
             </span>
             <div className="min-w-0">
               <p className="font-semibold leading-tight truncate">Portal Siswa</p>
-              <p className="text-[10px] text-muted-foreground truncate">{session.kelas}</p>
+              <p className="text-[10px] text-muted-foreground truncate">{session?.kelas}</p>
             </div>
           </div>
         )}
@@ -296,90 +300,116 @@ export function AppShell({ children }: { children: ReactNode }) {
         ))}
       </nav>
 
-      {/* Profil Akun Pengguna Aktif & Logout */}
+      {/* Profil Akun Pengguna Aktif & Logout / Tombol Masuk Mode Publik */}
       <div className="mt-auto border-t border-sidebar-border/70 pt-3">
-        <div className="rounded-xl border border-border/80 bg-background/80 p-2.5 shadow-2xs">
-          <div className="flex items-center gap-2.5">
-            <div
-              className={cn(
-                "relative flex size-9 shrink-0 items-center justify-center rounded-xl text-white shadow-xs font-semibold",
-                session.role === "admin_bk" && "bg-gradient-to-br from-emerald-600 to-emerald-800",
-                session.role === "wali_kelas" && "bg-gradient-to-br from-sky-600 to-sky-800",
-                session.role === "siswa" && "bg-gradient-to-br from-teal-600 to-teal-800",
-              )}
-            >
-              {session.role === "admin_bk" && <Shield className="size-4.5" />}
-              {session.role === "wali_kelas" && <UserCheck className="size-4.5" />}
-              {session.role === "siswa" && <GraduationCap className="size-4.5" />}
-              <span className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-background bg-emerald-500" />
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <p
-                className="truncate text-xs font-bold text-foreground leading-tight"
-                title={liveNama}
+        {session ? (
+          <div className="rounded-xl border border-border/80 bg-background/80 p-2.5 shadow-2xs">
+            <div className="flex items-center gap-2.5">
+              <div
+                className={cn(
+                  "relative flex size-9 shrink-0 items-center justify-center rounded-xl text-white shadow-xs font-semibold",
+                  session.role === "admin_bk" && "bg-gradient-to-br from-emerald-600 to-emerald-800",
+                  session.role === "wali_kelas" && "bg-gradient-to-br from-sky-600 to-sky-800",
+                  session.role === "siswa" && "bg-gradient-to-br from-teal-600 to-teal-800",
+                )}
               >
-                {liveNama}
-              </p>
-              <p className="truncate text-[10px] text-muted-foreground mt-0.5">
-                {session.role === "admin_bk" && "Guru BK / Koordinator"}
-                {session.role === "wali_kelas" && `Wali Kelas · ${session.kelas || ""}`}
-                {session.role === "siswa" && `Siswa · ${session.kelas || ""}`}
-              </p>
-              {(liveNip || session.nis) && (
-                <p className="truncate text-[9.5px] font-mono text-muted-foreground/75">
-                  {session.role === "siswa" ? `NIS: ${session.nis}` : `NIP: ${liveNip}`}
+                {session.role === "admin_bk" && <Shield className="size-4.5" />}
+                {session.role === "wali_kelas" && <UserCheck className="size-4.5" />}
+                {session.role === "siswa" && <GraduationCap className="size-4.5" />}
+                <span className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-background bg-emerald-500" />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <p
+                  className="truncate text-xs font-bold text-foreground leading-tight"
+                  title={liveNama}
+                >
+                  {liveNama}
                 </p>
-              )}
+                <p className="truncate text-[10px] text-muted-foreground mt-0.5">
+                  {session.role === "admin_bk" && "Guru BK / Koordinator"}
+                  {session.role === "wali_kelas" && `Wali Kelas · ${session.kelas || ""}`}
+                  {session.role === "siswa" && `Siswa · ${session.kelas || ""}`}
+                </p>
+                {(liveNip || session.nis) && (
+                  <p className="truncate text-[9.5px] font-mono text-muted-foreground/75">
+                    {session.role === "siswa" ? `NIS: ${session.nis}` : `NIP: ${liveNip}`}
+                  </p>
+                )}
+              </div>
             </div>
-          </div>
 
-          <div className="mt-2.5 flex items-center justify-between border-t border-border/60 pt-2 text-[10.5px]">
-            <span
-              className={cn(
-                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9.5px] font-bold tracking-tight",
-                session.role === "admin_bk" && "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300",
-                session.role === "wali_kelas" && "bg-sky-500/15 text-sky-800 dark:text-sky-300",
-                session.role === "siswa" && "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300",
-              )}
-            >
-              <span className="size-1 rounded-full bg-current animate-pulse" />
-              {session.role === "admin_bk"
-                ? "Admin BK"
-                : session.role === "wali_kelas"
-                  ? "Wali Kelas"
-                  : "Siswa"}
-            </span>
+            <div className="mt-2.5 flex items-center justify-between border-t border-border/60 pt-2 text-[10.5px]">
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9.5px] font-bold tracking-tight",
+                  session.role === "admin_bk" && "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300",
+                  session.role === "wali_kelas" && "bg-sky-500/15 text-sky-800 dark:text-sky-300",
+                  session.role === "siswa" && "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300",
+                )}
+              >
+                <span className="size-1 rounded-full bg-current animate-pulse" />
+                {session.role === "admin_bk"
+                  ? "Admin BK"
+                  : session.role === "wali_kelas"
+                    ? "Wali Kelas"
+                    : "Siswa"}
+              </span>
 
-            <div className="flex items-center gap-1">
-              {session.role === "siswa" && (
+              <div className="flex items-center gap-1">
+                {session.role === "siswa" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPwError(null);
+                      setPwSuccess(null);
+                      setPasswordModalOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 transition-colors"
+                    title="Ubah kata sandi akun Anda"
+                  >
+                    <KeyRound className="size-3.5" />
+                    <span>Ubah Sandi</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
-                  onClick={() => {
-                    setPwError(null);
-                    setPwSuccess(null);
-                    setPasswordModalOpen(true);
-                  }}
-                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 transition-colors"
-                  title="Ubah kata sandi akun Anda"
+                  onClick={() => logout()}
+                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
+                  title="Keluar dari sesi portal"
                 >
-                  <KeyRound className="size-3.5" />
-                  <span>Ubah Sandi</span>
+                  <LogOut className="size-3.5" />
+                  <span>Keluar</span>
                 </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => logout()}
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
-                title="Keluar dari sesi portal"
-              >
-                <LogOut className="size-3.5" />
-                <span>Keluar</span>
-              </button>
+              </div>
             </div>
           </div>
-        </div>
+        ) : (
+          <div className="rounded-xl border border-border/80 bg-background/80 p-2.5 shadow-2xs space-y-2">
+            <div className="flex items-center gap-2.5">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+                <LayoutDashboard className="size-4.5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-bold text-foreground leading-tight">
+                  Tampilan Publik
+                </p>
+                <p className="truncate text-[10px] text-muted-foreground mt-0.5">
+                  Masuk untuk kelola data & prediksi
+                </p>
+              </div>
+            </div>
+            <Link
+              to="/login"
+              onClick={onClose}
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-emerald-600 to-emerald-700 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:opacity-95 transition-opacity"
+            >
+              <LogIn className="size-3.5" />
+              <span>Masuk Portal</span>
+            </Link>
+          </div>
+        )}
 
         <p className="mt-2 text-center text-[10px] text-muted-foreground/70">
           TP {profil.tahunPelajaran} · Semester {profil.semester}
@@ -442,30 +472,40 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Brand compact defaultRoute={defaultRoute} />
             </div>
 
-            {/* Info pengguna & logout */}
-            <div className="flex items-center gap-1.5">
-              <div className="text-right hidden xs:block">
-                <p className="max-w-[100px] truncate text-[11px] font-semibold leading-tight text-foreground">
-                  {liveNama.split(" ")[0]}
-                </p>
-                <span className="block text-[9px] text-muted-foreground">
-                  {session.role === "admin_bk"
-                    ? "Admin BK"
-                    : session.role === "wali_kelas"
-                      ? `Wali ${session.kelas}`
-                      : `Siswa`}
-                </span>
+            {/* Info pengguna & logout / tombol masuk */}
+            {session ? (
+              <div className="flex items-center gap-1.5">
+                <div className="text-right hidden xs:block">
+                  <p className="max-w-[100px] truncate text-[11px] font-semibold leading-tight text-foreground">
+                    {liveNama.split(" ")[0]}
+                  </p>
+                  <span className="block text-[9px] text-muted-foreground">
+                    {session.role === "admin_bk"
+                      ? "Admin BK"
+                      : session.role === "wali_kelas"
+                        ? `Wali ${session.kelas}`
+                        : `Siswa`}
+                  </span>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => logout()}
+                  className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
+                  title="Keluar"
+                >
+                  <LogOut className="size-4" />
+                </Button>
               </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => logout()}
-                className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
-                title="Keluar"
+            ) : (
+              <Link
+                to="/login"
+                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-xs"
               >
-                <LogOut className="size-4" />
-              </Button>
-            </div>
+                <LogIn className="size-3.5" />
+                <span>Masuk</span>
+              </Link>
+            )}
           </div>
 
           {/* Indikator halaman aktif (breadcrumb mini) + Sync Badge */}
@@ -504,6 +544,15 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
           <div className="flex items-center gap-3">
             <SyncStatusBadge />
+            {!session && (
+              <Link
+                to="/login"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-emerald-600 to-emerald-700 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:opacity-95 transition-opacity"
+              >
+                <LogIn className="size-3.5" />
+                <span>Masuk Portal</span>
+              </Link>
+            )}
           </div>
         </header>
 
