@@ -1249,6 +1249,91 @@ export function rekomendasiTerdekat(
   return selected.slice(0, limit);
 }
 
+export interface RekomendasiKampusLain {
+  prodi: JurusanPTN;
+  ptn: PTN;
+  hasil: HasilPrediksi;
+  samaPersis: boolean;
+  selisihPeluang: number;
+  jumlahAlumni: number;
+  isJabar: boolean;
+}
+
+function normalizeNamaProdi(nama: string): string {
+  return nama
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/\bkampus\b.*$/i, " ")
+    .replace(/[^a-z0-9 ]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Mencari program studi yang sama atau sejenis di PTN lain selain kampus yang sedang dipilih.
+ * Contoh: memilih "Teknik Industri" di UPI akan menampilkan saran "Teknik Industri" di PTN lain.
+ */
+export function rekomendasiKampusLain(
+  rekap: RekapSiswa,
+  prodi: JurusanPTN,
+  limit = 18,
+): RekomendasiKampusLain[] {
+  const normAsal = normalizeNamaProdi(prodi.nama);
+  const stopWords = new Set(["dan", "atau", "ilmu", "program", "studi", "pendidikan", "terapan", "sains"]);
+  const tokensAsal = normAsal.split(" ").filter((t) => t.length > 2 && !stopWords.has(t));
+  const hasilAsli = prediksi(rekap, prodi, undefined, undefined, "1");
+
+  const matched = PRODI_LIST.filter((p) => {
+    if (p.ptnId === prodi.ptnId) return false;
+    const normTarget = normalizeNamaProdi(p.nama);
+    if (!normTarget) return false;
+    if (normTarget === normAsal) return true;
+    if (normTarget.includes(normAsal) || normAsal.includes(normTarget)) return true;
+    if (tokensAsal.length >= 2) {
+      const hitCount = tokensAsal.filter((t) => normTarget.includes(t)).length;
+      return hitCount === tokensAsal.length;
+    }
+    return false;
+  })
+    .map((p) => {
+      const ptn = ptnById(p.ptnId);
+      if (!ptn) return null;
+      const normTarget = normalizeNamaProdi(p.nama);
+      const samaPersis = normTarget === normAsal;
+      const hasil = prediksi(rekap, p, undefined, undefined, "2");
+      const ptnKey = ptn.singkatan.toLowerCase();
+      const jumlahAlumni = ALUMNI.filter(
+        (a) => (a.ptn.toLowerCase() === ptnKey || a.ptn.toLowerCase() === p.ptnId.toLowerCase()) && a.jalur === "SNBP",
+      ).length;
+      return {
+        prodi: p,
+        ptn,
+        hasil,
+        samaPersis,
+        selisihPeluang: Math.round((hasil.peluang - hasilAsli.peluang) * 10) / 10,
+        jumlahAlumni,
+        isJabar: ptn.provinsi === "Jawa Barat",
+      };
+    })
+    .filter((x): x is RekomendasiKampusLain => x !== null)
+    .sort((a, b) => {
+      if (a.samaPersis !== b.samaPersis) return a.samaPersis ? -1 : 1;
+      if (a.isJabar !== b.isJabar) return a.isJabar ? -1 : 1;
+      return b.hasil.peluang - a.hasil.peluang;
+    });
+
+  // Maksimal 1 entri terbaik per PTN agar daftar kampus beragam
+  const seenPtn = new Set<string>();
+  const unique: RekomendasiKampusLain[] = [];
+  for (const item of matched) {
+    if (seenPtn.has(item.ptn.id)) continue;
+    seenPtn.add(item.ptn.id);
+    unique.push(item);
+    if (unique.length >= limit) break;
+  }
+  return unique;
+}
+
 /** Analisis rata-rata nilai rapor (nilai murni) semester 1-5 */
 export interface AnalisisRapor {
   rataKeseluruhan: number;

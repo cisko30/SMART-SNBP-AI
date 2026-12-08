@@ -6,6 +6,7 @@ import {
   BookOpen,
   Bot,
   Brain,
+  Building2,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -54,6 +55,7 @@ import {
   getRekap,
   prediksi,
   rekomendasiAlternatif,
+  rekomendasiKampusLain,
   rekomendasiTerdekat,
   strategiAlternatif,
   type EvaluasiPortofolioSNBP,
@@ -1210,6 +1212,8 @@ function HalamanPrediksi() {
 
   const alternatif = useMemo(() => rekomendasiAlternatif(rekap, p1Prodi), [rekap, p1Prodi]);
   const terdekat = useMemo(() => rekomendasiTerdekat(rekap, p1Prodi), [rekap, p1Prodi]);
+  const kampusLain = useMemo(() => rekomendasiKampusLain(rekap, prodi), [rekap, prodi]);
+  const [rekomTab, setRekomTab] = useState<"strategis" | "kampus_lain">("strategis");
   const rapor = useMemo(() => analisisRapor(rekap), [rekap]);
   const cocok = hasilAsli.peluang >= 60;
 
@@ -1956,11 +1960,43 @@ function HalamanPrediksi() {
 
         <Panel
           className="mb-5 border-border/80 shadow-xs"
-          title="Rekomendasi Pilihan 2 & Alternatif Serumpun (Alur Resmi SNBP)"
-          description={`Kaidah SNPMB: Pilihan 1 adalah target impian (${p1Prodi.nama} - ${p1Ptn.singkatan}). Pilihan 2 WAJIB berfungsi sebagai Opsi Pengaman (Safety Net) dengan peluang lebih realistis, dan minimal 1 PTN berada di Jawa Barat.`}
+          title="Rekomendasi Pilihan 2 & Prodi Sama di Kampus Lain"
+          description={`Pilih tab di bawah untuk melihat strategi Pilihan 2 (${p1Prodi.nama} - ${p1Ptn.singkatan}) atau membandingkan prodi "${prodi.nama}" di PTN lain.`}
         >
-          {/* Panduan Alur & Regulasi SNBP */}
-          <div className="mb-4 rounded-xl border border-primary/20 bg-primary/[0.03] p-3 text-xs leading-relaxed text-muted-foreground">
+          {/* Menu Tab Rekomendasi */}
+          <div className="mb-4 flex flex-wrap items-center gap-2 border-b border-border/60 pb-3">
+            <button
+              type="button"
+              onClick={() => setRekomTab("strategis")}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
+                rekomTab === "strategis"
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground"
+              }`}
+            >
+              <Compass className="size-3.5" />
+              Rekomendasi Pilihan 2 (Alur SNBP)
+              <span className="rounded-full bg-black/15 px-1.5 py-0.5 text-[10px]">{terdekat.length}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setRekomTab("kampus_lain")}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
+                rekomTab === "kampus_lain"
+                  ? "bg-emerald-600 text-white shadow-xs"
+                  : "bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground"
+              }`}
+            >
+              <Building2 className="size-3.5" />
+              Prodi "{prodi.nama}" di Kampus Lain
+              <span className="rounded-full bg-black/15 px-1.5 py-0.5 text-[10px]">{kampusLain.length} PTN</span>
+            </button>
+          </div>
+
+          {rekomTab === "strategis" ? (
+            <>
+              {/* Panduan Alur & Regulasi SNBP */}
+              <div className="mb-4 rounded-xl border border-primary/20 bg-primary/[0.03] p-3 text-xs leading-relaxed text-muted-foreground">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 pb-2 mb-2 font-semibold text-foreground">
               <span className="flex items-center gap-1.5 text-xs text-primary">
                 <Compass className="size-4 text-primary" /> Alur & Kaidah Strategis Pemilihan SNBP 2026/2027
@@ -2113,6 +2149,135 @@ function HalamanPrediksi() {
               <p className="col-span-3 text-sm text-muted-foreground">Belum ada prodi serumpun di PTN lain pada database.</p>
             ) : null}
           </div>
+            </>
+          ) : (
+            <div>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-3.5 py-2.5 text-xs">
+                <span className="text-foreground">
+                  Menampilkan <strong>{kampusLain.length} PTN lain</strong> yang membuka prodi{" "}
+                  <strong>{prodi.nama}</strong> (di luar <strong>{ptn.singkatan}</strong>).
+                </span>
+                <span className="text-[11px] text-muted-foreground">
+                  Diurutkan berdasarkan kecocokan nama, prioritas Jawa Barat, dan peluang tertinggi
+                </span>
+              </div>
+
+              <div className="grid gap-3.5 md:grid-cols-2 lg:grid-cols-3">
+                {kampusLain.map(({ prodi: p, ptn: ptnTarget, hasil: h, samaPersis, selisihPeluang, jumlahAlumni, isJabar }) => (
+                  <div
+                    key={p.id}
+                    className="flex flex-col justify-between rounded-xl border border-border/80 bg-card/60 p-3.5 text-sm shadow-2xs transition-all hover:border-emerald-500/50 hover:shadow-xs hover:bg-muted/30"
+                  >
+                    <div>
+                      <div className="mb-2 flex items-center justify-between gap-2 border-b border-border/40 pb-2">
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold ${
+                            samaPersis
+                              ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                              : "bg-sky-500/15 text-sky-700 dark:text-sky-300"
+                          }`}
+                        >
+                          {samaPersis ? "Prodi Sama Persis" : "Prodi Sejenis"}
+                        </span>
+                        {selisihPeluang > 0 ? (
+                          <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10.5px] font-bold text-emerald-600 dark:text-emerald-400">
+                            <TrendingUp className="size-2.5" /> +{selisihPeluang}% Lebih Aman
+                          </span>
+                        ) : selisihPeluang < 0 ? (
+                          <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10.5px] font-bold text-amber-600 dark:text-amber-400">
+                            <TrendingDown className="size-2.5" /> {selisihPeluang}% Lebih Ketat
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                            Setara Target
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h4 className="font-bold text-foreground leading-snug">{p.nama}</h4>
+                          <p className="mt-0.5 text-xs font-medium text-muted-foreground">
+                            {ptnTarget.singkatan} — {ptnTarget.nama}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground/80">
+                            {ptnTarget.provinsi} · {ptnTarget.jenis} ({p.akreditasi})
+                          </p>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <span className="text-lg font-extrabold text-primary tabular-nums">{h.peluang}%</span>
+                          <div className="mt-0.5">
+                            <Pill tone={h.kategori === "Tinggi" ? "success" : h.kategori === "Sedang" ? "warning" : "danger"}>
+                              {h.kategori}
+                            </Pill>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                        {isJabar && (
+                          <span className="rounded-md bg-blue-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 dark:text-blue-300">
+                            Jawa Barat
+                          </span>
+                        )}
+                        {jumlahAlumni > 0 && (
+                          <span className="rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                            {jumlahAlumni} Alumni SNBP
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="mt-2.5 grid grid-cols-3 gap-1.5 rounded-lg bg-muted/50 px-2.5 py-1.5 text-center text-[10.5px]">
+                        <div>
+                          <div className="text-muted-foreground">Keketatan</div>
+                          <div className="font-bold text-foreground">{h.rasioKeketatan}:1</div>
+                        </div>
+                        <div>
+                          <div className="text-muted-foreground">Daya Tampung</div>
+                          <div className="font-bold text-foreground">{p.kuotaSnbp} Kursi</div>
+                        </div>
+                        <div>
+                          <div className="text-muted-foreground">Target Nilai</div>
+                          <div className="font-bold text-foreground">{h.passingGradeTarget ?? p.minAlumni}</div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/50 pt-2.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPilihanKe("2");
+                          setPtnId(p.ptnId);
+                          setProdiId(p.id);
+                          setSimulasi({});
+                        }}
+                        className="rounded-lg bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/20 transition-colors"
+                      >
+                        Jadikan Pilihan 2
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPtnId(p.ptnId);
+                          setProdiId(p.id);
+                          setSimulasi({});
+                        }}
+                        className="text-[11px] font-semibold text-muted-foreground hover:text-foreground hover:underline transition-colors"
+                      >
+                        Simulasi Pilihan Ini →
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                {!kampusLain.length ? (
+                  <p className="col-span-3 text-sm text-muted-foreground">
+                    Belum ditemukan program studi yang sama persis atau sejenis di PTN lain pada database saat ini.
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          )}
         </Panel>
 
 
