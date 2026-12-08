@@ -636,8 +636,8 @@ function LembarCetakPrediksi({
               {ptn.provinsi === "Jawa Barat"
                 ? "Memenuhi Syarat Domisili (Jawa Barat)"
                 : pilihanKe === "2"
-                ? "Perhatian: Kampus Luar Jabar (Pilihan 1 Wajib di Jabar)"
-                : "Kampus di Luar Jawa Barat"}
+                  ? "Perhatian: Kampus Luar Jabar (Pilihan 1 Wajib di Jabar)"
+                  : "Kampus di Luar Jawa Barat"}
             </span>
           </div>
         </div>
@@ -667,8 +667,8 @@ function LembarCetakPrediksi({
               (hasil.peluang >= 60
                 ? `Pilihan ${pilihanKe} untuk ${prodi.nama} di ${ptn.singkatan} termasuk KOMPETITIF (${hasil.peluang}%, rasio ${rasio}:1). Tetap siapkan Semester 5, validasi TKA, dan UTBK-SNBT karena estimasi ini bukan jaminan lolos.`
                 : hasil.peluang >= 42
-                ? `Pilihan ${pilihanKe} berpeluang MODERAT (${hasil.peluang}%). Persaingan dengan rasio ${rasio}:1 menuntut keunggulan pada mapel pendukung (${prodi.mapelPendukung.join(", ")}) serta cadangan SNBT.`
-                : `Pilihan ${pilihanKe} BERISIKO TINGGI di SNBP (${hasil.peluang}%). Target terkalibrasi (${targetKompetitif}) dan keketatan ${rasio}:1 memerlukan strategi utama di UTBK-SNBT.`)}
+                  ? `Pilihan ${pilihanKe} berpeluang MODERAT (${hasil.peluang}%). Persaingan dengan rasio ${rasio}:1 menuntut keunggulan pada mapel pendukung (${prodi.mapelPendukung.join(", ")}) serta cadangan SNBT.`
+                  : `Pilihan ${pilihanKe} BERISIKO TINGGI di SNBP (${hasil.peluang}%). Target terkalibrasi (${targetKompetitif}) dan keketatan ${rasio}:1 memerlukan strategi utama di UTBK-SNBT.`)}
           </p>
           <p>
             <strong>Evaluasi Komponen 1 & 2:</strong>{" "}
@@ -708,9 +708,8 @@ function LembarCetakPrediksi({
                 <td className="border border-neutral-400 px-2 py-1 font-bold text-black">{rec.prodi.nama} ({rec.prodi.rumpun})</td>
                 <td className="border border-neutral-400 px-2 py-1">{rec.ptn.nama} ({rec.ptn.singkatan})</td>
                 <td
-                  className={`border border-neutral-400 px-2 py-1 text-center font-bold ${
-                    rec.hasil.peluang >= 60 ? "text-emerald-700" : "text-amber-700"
-                  }`}
+                  className={`border border-neutral-400 px-2 py-1 text-center font-bold ${rec.hasil.peluang >= 60 ? "text-emerald-700" : "text-amber-700"
+                    }`}
                 >
                   {rec.hasil.peluang}%
                 </td>
@@ -881,12 +880,23 @@ function SuratKomitmenCetak({
           <div className="grid grid-cols-[140px_10px_1fr]">
             <span className="font-semibold text-neutral-700">Kelas / Jurusan</span>
             <span>:</span>
-            <span>{siswa.kelas} ({siswa.jurusan} · {siswa.rombel || "Kelas XII"}) · Status: <strong>{rekap.eligible} (Rank #{rekap.rankSekolah})</strong></span>
+            <span>
+              {siswa.kelas} ({siswa.jurusan} · {siswa.rombel || "Kelas XII"}) · Status:{" "}
+              <strong>
+                {profil.tampilkanEligible
+                  ? `${rekap.eligible} (Rank #${rekap.rankSekolah})`
+                  : "Menunggu Pengumuman Resmi"}
+              </strong>
+            </span>
           </div>
           <div className="grid grid-cols-[140px_10px_1fr]">
             <span className="font-semibold text-neutral-700">Nama Orang Tua / Wali</span>
             <span>:</span>
-            <span className="border-b border-dotted border-neutral-400 font-medium">....................................................................................................</span>
+            {siswa.namaOrtu?.trim() ? (
+              <span className="font-bold text-black uppercase">{siswa.namaOrtu}</span>
+            ) : (
+              <span className="border-b border-dotted border-neutral-400 font-medium">....................................................................................................</span>
+            )}
           </div>
           <div className="grid grid-cols-[140px_10px_1fr]">
             <span className="font-semibold text-neutral-700">No. HP / WhatsApp Ortu</span>
@@ -896,7 +906,7 @@ function SuratKomitmenCetak({
           <div className="grid grid-cols-[140px_10px_1fr]">
             <span className="font-semibold text-neutral-700">Alamat Domisili</span>
             <span>:</span>
-            <span>{siswa.alamat}</span>
+            <span>{siswa.alamat || "-"}</span>
           </div>
         </div>
 
@@ -977,8 +987,8 @@ function SuratKomitmenCetak({
                   Meterai Rp10.000
                 </div>
               </div>
-              <p className="font-bold text-black border-b border-black inline-block min-w-[160px] pb-0.5">
-                ( .................................................... )
+              <p className="font-bold text-black uppercase border-b border-black inline-block min-w-[160px] pb-0.5">
+                {siswa.namaOrtu?.trim() ? siswa.namaOrtu : "( .................................................... )"}
               </p>
               <p className="text-[9px] text-neutral-600">Tanda Tangan & Nama Terang</p>
             </div>
@@ -1255,59 +1265,59 @@ function HalamanPrediksi() {
           title="AI Prediksi Peluang PTN"
           description="Estimasi peluang kelulusan prodi dan rekomendasi alternatif PTN."
           actions={
-          <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap whitespace-nowrap">
-            <Button
-              variant="default"
-              size="sm"
-              onClick={handleJalankanGemini}
-              disabled={loadingGemini}
-              className="h-8 shrink-0 bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 text-white shadow-xs shadow-emerald-700/20 hover:from-emerald-700 hover:to-emerald-800 font-medium text-xs px-3 whitespace-nowrap"
-            >
-              {loadingGemini ? (
-                <>
-                  <Loader2 className="size-3.5 animate-spin mr-1.5" />
-                  <span>Menganalisis...</span>
-                </>
-              ) : (
-                <>
-                  <Sparkles className="size-3.5 mr-1.5 animate-pulse text-emerald-200" />
-                  <span>Analisis Cerdas AI</span>
-                </>
-              )}
-            </Button>
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap whitespace-nowrap">
+              <Button
+                variant="default"
+                size="sm"
+                onClick={handleJalankanGemini}
+                disabled={loadingGemini}
+                className="h-8 shrink-0 bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 text-white shadow-xs shadow-emerald-700/20 hover:from-emerald-700 hover:to-emerald-800 font-medium text-xs px-3 whitespace-nowrap"
+              >
+                {loadingGemini ? (
+                  <>
+                    <Loader2 className="size-3.5 animate-spin mr-1.5" />
+                    <span>Menganalisis...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="size-3.5 mr-1.5 animate-pulse text-emerald-200" />
+                    <span>Analisis Cerdas AI</span>
+                  </>
+                )}
+              </Button>
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setShowSuratKomitmenModal(true)}
-              className="h-8 shrink-0 border-emerald-600/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-500/20 shadow-2xs font-medium text-xs px-3 whitespace-nowrap"
-              title="Buka & Cetak Surat Pernyataan / Pakta Integritas Komitmen SNBP"
-            >
-              <ScrollText className="size-3.5 text-emerald-600 mr-1.5" />
-              <span>Surat Pernyataan SNBP</span>
-            </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowSuratKomitmenModal(true)}
+                className="h-8 shrink-0 border-emerald-600/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-500/20 shadow-2xs font-medium text-xs px-3 whitespace-nowrap"
+                title="Buka & Cetak Surat Pernyataan / Pakta Integritas Komitmen SNBP"
+              >
+                <ScrollText className="size-3.5 text-emerald-600 mr-1.5" />
+                <span>Surat Pernyataan SNBP</span>
+              </Button>
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setShowPreview((p) => !p)}
-              className="h-8 shrink-0 border-border/80 hover:bg-muted/70 shadow-2xs font-medium text-xs px-2.5 whitespace-nowrap"
-            >
-              <FileText className="size-3.5 text-emerald-600 mr-1.5" />
-              <span>{showPreview ? "Sembunyikan Preview" : "Preview Format Cetak"}</span>
-            </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowPreview((p) => !p)}
+                className="h-8 shrink-0 border-border/80 hover:bg-muted/70 shadow-2xs font-medium text-xs px-2.5 whitespace-nowrap"
+              >
+                <FileText className="size-3.5 text-emerald-600 mr-1.5" />
+                <span>{showPreview ? "Sembunyikan Preview" : "Preview Format Cetak"}</span>
+              </Button>
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleCetakRekomendasi}
-              className="h-8 shrink-0 border-border/80 hover:bg-muted/70 shadow-2xs font-medium text-xs px-3 whitespace-nowrap"
-            >
-              <Printer className="size-3.5 text-emerald-600 mr-1.5" />
-              <span>Cetak Lembar Rekomendasi</span>
-            </Button>
-          </div>
-        }
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleCetakRekomendasi}
+                className="h-8 shrink-0 border-border/80 hover:bg-muted/70 shadow-2xs font-medium text-xs px-3 whitespace-nowrap"
+              >
+                <Printer className="size-3.5 text-emerald-600 mr-1.5" />
+                <span>Cetak Lembar Rekomendasi</span>
+              </Button>
+            </div>
+          }
         />
       </div>
 
@@ -1346,1326 +1356,1317 @@ function HalamanPrediksi() {
 
       {/* DASHBOARD KONTROL WEB (DISEMBUNYIKAN SAAT CETAK KE KERTAS / PDF) */}
       <div className="print:hidden">
-      <Panel className="mb-5">
-        {/* Header Panel: Judul Ringkas & Filter Kampus Inline */}
-        <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-3">
-          <div className="flex items-center gap-2">
-            <Compass className="size-4 text-primary shrink-0" />
-            <div>
-              <h3 className="text-xs font-bold text-foreground">
-                Simulasi Portofolio Pilihan SNBP 2026/2027
-              </h3>
-              <p className="text-[11px] text-muted-foreground">
-                Klik kartu pilihan di bawah untuk berpindah mode evaluasi dan simulasi
+        <Panel className="mb-5">
+          {/* Header Panel: Judul Ringkas & Filter Kampus Inline */}
+          <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-3">
+            <div className="flex items-center gap-2">
+              <Compass className="size-4 text-primary shrink-0" />
+              <div>
+                <h3 className="text-xs font-bold text-foreground">
+                  Simulasi Portofolio Pilihan SNBP 2026/2027
+                </h3>
+                <p className="text-[11px] text-muted-foreground">
+                  Klik kartu pilihan di bawah untuk berpindah mode evaluasi dan simulasi
+                </p>
+              </div>
+            </div>
+
+            {/* Filter PTN: Rapi, selalu satu baris horizontal, tidak pecah */}
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">Filter PTN:</span>
+              <div className="flex items-center gap-1.5">
+                <select
+                  value={filterJenis}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setFilterJenis(val);
+                    const nextFiltered = PTN_LIST.filter((p) => {
+                      if (val !== "Semua" && p.jenis !== val) return false;
+                      if (filterProvinsi !== "Semua") {
+                        if (filterProvinsi === "Luar Jawa") {
+                          return !["DKI Jakarta", "Jawa Barat", "Jawa Tengah", "DI Yogyakarta", "Jawa Timur", "Banten"].includes(p.provinsi);
+                        }
+                        return p.provinsi === filterProvinsi;
+                      }
+                      return true;
+                    });
+                    if (nextFiltered.length) {
+                      setPtnId(nextFiltered[0].id);
+                      const firstProdi = PRODI_LIST.find((pr) => pr.ptnId === nextFiltered[0].id);
+                      if (firstProdi) setProdiId(firstProdi.id);
+                      setSimulasi({});
+                    }
+                  }}
+                  className="h-8 rounded-lg border border-input bg-card px-2 text-xs font-medium text-foreground shadow-2xs focus:border-primary focus:outline-none"
+                >
+                  <option value="Semua">Semua Jenis ({PTN_LIST.length})</option>
+                  <option value="Universitas">Universitas & Institut</option>
+                  <option value="Politeknik">Politeknik Negeri</option>
+                  <option value="PTKIN">PTKIN / UIN</option>
+                  <option value="Kedinasan">Kedinasan</option>
+                </select>
+
+                <select
+                  value={filterProvinsi}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setFilterProvinsi(val);
+                    const nextFiltered = PTN_LIST.filter((p) => {
+                      if (filterJenis !== "Semua" && p.jenis !== filterJenis) return false;
+                      if (val !== "Semua") {
+                        if (val === "Luar Jawa") {
+                          return !["DKI Jakarta", "Jawa Barat", "Jawa Tengah", "DI Yogyakarta", "Jawa Timur", "Banten"].includes(p.provinsi);
+                        }
+                        return p.provinsi === val;
+                      }
+                      return true;
+                    });
+                    if (nextFiltered.length) {
+                      setPtnId(nextFiltered[0].id);
+                      const firstProdi = PRODI_LIST.find((pr) => pr.ptnId === nextFiltered[0].id);
+                      if (firstProdi) setProdiId(firstProdi.id);
+                      setSimulasi({});
+                    }
+                  }}
+                  className="h-8 rounded-lg border border-input bg-card px-2 text-xs font-medium text-foreground shadow-2xs focus:border-primary focus:outline-none"
+                >
+                  {provinsiList.map((pr) => (
+                    <option key={pr} value={pr}>
+                      {pr === "Semua" ? "Semua Wilayah" : pr}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* 3 Kartu Mode Interaktif: Pilihan 1, Pilihan 2, & Sinergi Portofolio */}
+          <div className="mb-4 grid gap-3 sm:grid-cols-3">
+            {/* Kartu Pilihan 1 */}
+            <button
+              type="button"
+              onClick={() => setPilihanKe("1")}
+              className={`group cursor-pointer rounded-2xl p-3.5 text-left transition-all border ${pilihanKe === "1"
+                  ? "bg-card shadow-sm border-primary ring-2 ring-primary/25"
+                  : "border-border/70 bg-card/60 hover:bg-muted/50 hover:border-primary/40"
+                }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-foreground text-xs flex items-center gap-1.5">
+                  <span className={`size-2 rounded-full ${pilihanKe === "1" ? "bg-primary animate-pulse" : "bg-primary/50"}`} />
+                  Pilihan 1 (Utama)
+                </span>
+                <div className="flex items-center gap-1.5">
+                  {pilihanKe === "1" && (
+                    <span className="rounded-full bg-primary/15 text-primary text-[10px] font-bold px-1.5 py-0.2">
+                      Aktif
+                    </span>
+                  )}
+                  <span className="font-extrabold text-sm text-primary">{p1Hasil.peluang}%</span>
+                </div>
+              </div>
+              <p className="mt-1 font-semibold text-xs text-foreground truncate">
+                {p1Ptn.singkatan} · {p1Prodi.nama}
               </p>
-            </div>
-          </div>
-
-          {/* Filter PTN: Rapi, selalu satu baris horizontal, tidak pecah */}
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">Filter PTN:</span>
-            <div className="flex items-center gap-1.5">
-              <select
-                value={filterJenis}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setFilterJenis(val);
-                  const nextFiltered = PTN_LIST.filter((p) => {
-                    if (val !== "Semua" && p.jenis !== val) return false;
-                    if (filterProvinsi !== "Semua") {
-                      if (filterProvinsi === "Luar Jawa") {
-                        return !["DKI Jakarta", "Jawa Barat", "Jawa Tengah", "DI Yogyakarta", "Jawa Timur", "Banten"].includes(p.provinsi);
-                      }
-                      return p.provinsi === filterProvinsi;
-                    }
-                    return true;
-                  });
-                  if (nextFiltered.length) {
-                    setPtnId(nextFiltered[0].id);
-                    const firstProdi = PRODI_LIST.find((pr) => pr.ptnId === nextFiltered[0].id);
-                    if (firstProdi) setProdiId(firstProdi.id);
-                    setSimulasi({});
-                  }
-                }}
-                className="h-8 rounded-lg border border-input bg-card px-2 text-xs font-medium text-foreground shadow-2xs focus:border-primary focus:outline-none"
-              >
-                <option value="Semua">Semua Jenis ({PTN_LIST.length})</option>
-                <option value="Universitas">Universitas & Institut</option>
-                <option value="Politeknik">Politeknik Negeri</option>
-                <option value="PTKIN">PTKIN / UIN</option>
-                <option value="Kedinasan">Kedinasan</option>
-              </select>
-
-              <select
-                value={filterProvinsi}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setFilterProvinsi(val);
-                  const nextFiltered = PTN_LIST.filter((p) => {
-                    if (filterJenis !== "Semua" && p.jenis !== filterJenis) return false;
-                    if (val !== "Semua") {
-                      if (val === "Luar Jawa") {
-                        return !["DKI Jakarta", "Jawa Barat", "Jawa Tengah", "DI Yogyakarta", "Jawa Timur", "Banten"].includes(p.provinsi);
-                      }
-                      return p.provinsi === val;
-                    }
-                    return true;
-                  });
-                  if (nextFiltered.length) {
-                    setPtnId(nextFiltered[0].id);
-                    const firstProdi = PRODI_LIST.find((pr) => pr.ptnId === nextFiltered[0].id);
-                    if (firstProdi) setProdiId(firstProdi.id);
-                    setSimulasi({});
-                  }
-                }}
-                className="h-8 rounded-lg border border-input bg-card px-2 text-xs font-medium text-foreground shadow-2xs focus:border-primary focus:outline-none"
-              >
-                {provinsiList.map((pr) => (
-                  <option key={pr} value={pr}>
-                    {pr === "Semua" ? "Semua Wilayah" : pr}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-        </div>
-
-        {/* 3 Kartu Mode Interaktif: Pilihan 1, Pilihan 2, & Sinergi Portofolio */}
-        <div className="mb-4 grid gap-3 sm:grid-cols-3">
-          {/* Kartu Pilihan 1 */}
-          <button
-            type="button"
-            onClick={() => setPilihanKe("1")}
-            className={`group cursor-pointer rounded-2xl p-3.5 text-left transition-all border ${
-              pilihanKe === "1"
-                ? "bg-card shadow-sm border-primary ring-2 ring-primary/25"
-                : "border-border/70 bg-card/60 hover:bg-muted/50 hover:border-primary/40"
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <span className="font-bold text-foreground text-xs flex items-center gap-1.5">
-                <span className={`size-2 rounded-full ${pilihanKe === "1" ? "bg-primary animate-pulse" : "bg-primary/50"}`} />
-                Pilihan 1 (Utama)
-              </span>
-              <div className="flex items-center gap-1.5">
-                {pilihanKe === "1" && (
-                  <span className="rounded-full bg-primary/15 text-primary text-[10px] font-bold px-1.5 py-0.2">
-                    Aktif
-                  </span>
-                )}
-                <span className="font-extrabold text-sm text-primary">{p1Hasil.peluang}%</span>
+              <div className="mt-2.5 flex items-center justify-between text-[11px] border-t border-border/50 pt-1.5">
+                <span className="text-muted-foreground">Tier {p1Hasil.efekUrutan?.tierPTN}</span>
+                <span className="font-semibold text-primary">Alokasi Kuota 100%</span>
               </div>
-            </div>
-            <p className="mt-1 font-semibold text-xs text-foreground truncate">
-              {p1Ptn.singkatan} · {p1Prodi.nama}
-            </p>
-            <div className="mt-2.5 flex items-center justify-between text-[11px] border-t border-border/50 pt-1.5">
-              <span className="text-muted-foreground">Tier {p1Hasil.efekUrutan?.tierPTN}</span>
-              <span className="font-semibold text-primary">Alokasi Kuota 100%</span>
-            </div>
-          </button>
+            </button>
 
-          {/* Kartu Pilihan 2 */}
-          <button
-            type="button"
-            onClick={() => setPilihanKe("2")}
-            className={`group cursor-pointer rounded-2xl p-3.5 text-left transition-all border ${
-              pilihanKe === "2"
-                ? "bg-card shadow-sm border-emerald-500 ring-2 ring-emerald-500/25"
-                : "border-border/70 bg-card/60 hover:bg-muted/50 hover:border-emerald-500/40"
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <span className="font-bold text-foreground text-xs flex items-center gap-1.5">
-                <span className={`size-2 rounded-full ${pilihanKe === "2" ? "bg-emerald-500 animate-pulse" : "bg-emerald-500/50"}`} />
-                Pilihan 2 (Cadangan)
-              </span>
-              <div className="flex items-center gap-1.5">
-                {pilihanKe === "2" && (
-                  <span className="rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold px-1.5 py-0.2">
-                    Aktif
-                  </span>
-                )}
-                <span className="font-extrabold text-sm text-emerald-600 dark:text-emerald-400">{p2Hasil.peluang}%</span>
+            {/* Kartu Pilihan 2 */}
+            <button
+              type="button"
+              onClick={() => setPilihanKe("2")}
+              className={`group cursor-pointer rounded-2xl p-3.5 text-left transition-all border ${pilihanKe === "2"
+                  ? "bg-card shadow-sm border-emerald-500 ring-2 ring-emerald-500/25"
+                  : "border-border/70 bg-card/60 hover:bg-muted/50 hover:border-emerald-500/40"
+                }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-foreground text-xs flex items-center gap-1.5">
+                  <span className={`size-2 rounded-full ${pilihanKe === "2" ? "bg-emerald-500 animate-pulse" : "bg-emerald-500/50"}`} />
+                  Pilihan 2 (Cadangan)
+                </span>
+                <div className="flex items-center gap-1.5">
+                  {pilihanKe === "2" && (
+                    <span className="rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold px-1.5 py-0.2">
+                      Aktif
+                    </span>
+                  )}
+                  <span className="font-extrabold text-sm text-emerald-600 dark:text-emerald-400">{p2Hasil.peluang}%</span>
+                </div>
               </div>
-            </div>
-            <p className="mt-1 font-semibold text-xs text-foreground truncate">
-              {p2Ptn.singkatan} · {p2Prodi.nama}
-            </p>
-            <div className="mt-2.5 flex items-center justify-between text-[11px] border-t border-border/50 pt-1.5">
-              <span className="text-muted-foreground">Tier {p2Hasil.efekUrutan?.tierPTN}</span>
-              <span className={`font-semibold ${
-                p2Hasil.efekUrutan?.status === "Bahaya (Blunder)"
-                  ? "text-rose-600"
-                  : p2Hasil.efekUrutan?.status === "Peringatan"
-                    ? "text-amber-600"
-                    : "text-emerald-600"
-              }`}>
-                {p2Hasil.efekUrutan?.status}
-              </span>
-            </div>
-          </button>
-
-          {/* Kartu Sinergi Portofolio */}
-          <button
-            type="button"
-            onClick={() => setPilihanKe("komparasi")}
-            className={`group cursor-pointer rounded-2xl p-3.5 text-left transition-all border ${
-              pilihanKe === "komparasi"
-                ? "bg-card shadow-sm border-teal-500 ring-2 ring-teal-500/25"
-                : "border-border/70 bg-card/60 hover:bg-muted/50 hover:border-teal-500/40"
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <span className="font-bold text-foreground text-xs flex items-center gap-1.5">
-                <ShieldCheck className="size-3.5 text-teal-600" /> Sinergi Portofolio
-              </span>
-              <div className="flex items-center gap-1.5">
-                {pilihanKe === "komparasi" && (
-                  <span className="rounded-full bg-teal-500/15 text-teal-700 dark:text-teal-300 text-[10px] font-bold px-1.5 py-0.2">
-                    Aktif
-                  </span>
-                )}
-                <span className="font-extrabold text-sm text-teal-600 dark:text-teal-400">
-                  {portofolio.peluangKumulatif}%
+              <p className="mt-1 font-semibold text-xs text-foreground truncate">
+                {p2Ptn.singkatan} · {p2Prodi.nama}
+              </p>
+              <div className="mt-2.5 flex items-center justify-between text-[11px] border-t border-border/50 pt-1.5">
+                <span className="text-muted-foreground">Tier {p2Hasil.efekUrutan?.tierPTN}</span>
+                <span className={`font-semibold ${p2Hasil.efekUrutan?.status === "Bahaya (Blunder)"
+                    ? "text-rose-600"
+                    : p2Hasil.efekUrutan?.status === "Peringatan"
+                      ? "text-amber-600"
+                      : "text-emerald-600"
+                  }`}>
+                  {p2Hasil.efekUrutan?.status}
                 </span>
               </div>
-            </div>
-            <p className="mt-1 font-semibold text-xs text-foreground truncate">
-              Indeks Gabungan (Non-Jaminan)
-            </p>
-            <div className="mt-2.5 flex items-center justify-between text-[11px] border-t border-border/50 pt-1.5">
-              <span className={portofolio.kepatuhanWilayah.lolos ? "text-emerald-600 font-semibold" : "text-rose-600 font-semibold"}>
-                {portofolio.kepatuhanWilayah.lolos ? "✓ Jabar OK" : "⚠ Langgar Wilayah"}
-              </span>
-              <span className={portofolio.hierarkiPilihan.valid ? "text-emerald-600 font-semibold" : "text-amber-600 font-semibold"}>
-                {portofolio.hierarkiPilihan.valid ? "✓ Hierarki Aman" : "⚠ Terbalik"}
-              </span>
-            </div>
-          </button>
-        </div>
+            </button>
 
-        {/* Peringatan Realitas & Kelengkapan Data agar siswa tidak berharap berlebihan */}
-        <div className="mb-3 flex items-start gap-2.5 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-950 dark:text-amber-200">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-          <div className="leading-relaxed">
-            <strong>Disclaimer Objektivitas SNBP (Bukan Jaminan Diterima):</strong> Persentase di atas adalah <em>indeks daya saing internal terkalibrasi</em>, bukan kepastian kelulusan.
-            {!p1Hasil.hasSem5 && " Data rapor Semester 5 belum masuk (masih memakai S1–S4)."}
-            {p1Hasil.rataTka === null && " Nilai TKA Validator belum diisi."}
-            {" Indeks Sekolah resmi milik masing-masing PTN bersifat rahasia, sehingga siswa wajib tetap mempersiapkan UTBK-SNBT secara paralel."}
+            {/* Kartu Sinergi Portofolio */}
+            <button
+              type="button"
+              onClick={() => setPilihanKe("komparasi")}
+              className={`group cursor-pointer rounded-2xl p-3.5 text-left transition-all border ${pilihanKe === "komparasi"
+                  ? "bg-card shadow-sm border-teal-500 ring-2 ring-teal-500/25"
+                  : "border-border/70 bg-card/60 hover:bg-muted/50 hover:border-teal-500/40"
+                }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-foreground text-xs flex items-center gap-1.5">
+                  <ShieldCheck className="size-3.5 text-teal-600" /> Sinergi Portofolio
+                </span>
+                <div className="flex items-center gap-1.5">
+                  {pilihanKe === "komparasi" && (
+                    <span className="rounded-full bg-teal-500/15 text-teal-700 dark:text-teal-300 text-[10px] font-bold px-1.5 py-0.2">
+                      Aktif
+                    </span>
+                  )}
+                  <span className="font-extrabold text-sm text-teal-600 dark:text-teal-400">
+                    {portofolio.peluangKumulatif}%
+                  </span>
+                </div>
+              </div>
+              <p className="mt-1 font-semibold text-xs text-foreground truncate">
+                Indeks Gabungan (Non-Jaminan)
+              </p>
+              <div className="mt-2.5 flex items-center justify-between text-[11px] border-t border-border/50 pt-1.5">
+                <span className={portofolio.kepatuhanWilayah.lolos ? "text-emerald-600 font-semibold" : "text-rose-600 font-semibold"}>
+                  {portofolio.kepatuhanWilayah.lolos ? "✓ Jabar OK" : "⚠ Langgar Wilayah"}
+                </span>
+                <span className={portofolio.hierarkiPilihan.valid ? "text-emerald-600 font-semibold" : "text-amber-600 font-semibold"}>
+                  {portofolio.hierarkiPilihan.valid ? "✓ Hierarki Aman" : "⚠ Terbalik"}
+                </span>
+              </div>
+            </button>
           </div>
-        </div>
 
-        {/* Bar Penunjuk Mode Konfigurasi Target */}
-        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/40 px-3 py-1.5 text-xs border border-border/40">
-          <div className="flex items-center gap-2">
-            <span className="text-muted-foreground">Target Yang Diatur:</span>
-            <span className={`font-bold flex items-center gap-1 ${isP2Active ? "text-emerald-600 dark:text-emerald-400" : "text-primary"}`}>
-              <span className={`size-2 rounded-full ${isP2Active ? "bg-emerald-500" : "bg-primary"}`} />
-              {isP2Active ? "Pilihan 2 (Cadangan / Safety Net)" : "Pilihan 1 (Pilihan Utama)"}
+          {/* Peringatan Realitas & Kelengkapan Data agar siswa tidak berharap berlebihan */}
+          <div className="mb-3 flex items-start gap-2.5 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-950 dark:text-amber-200">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <div className="leading-relaxed">
+              <strong>Disclaimer Objektivitas SNBP (Bukan Jaminan Diterima):</strong> Persentase di atas adalah <em>indeks daya saing internal terkalibrasi</em>, bukan kepastian kelulusan.
+              {!p1Hasil.hasSem5 && " Data rapor Semester 5 belum masuk (masih memakai S1–S4)."}
+              {p1Hasil.rataTka === null && " Nilai TKA Validator belum diisi."}
+              {" Indeks Sekolah resmi milik masing-masing PTN bersifat rahasia, sehingga siswa wajib tetap mempersiapkan UTBK-SNBT secara paralel."}
+            </div>
+          </div>
+
+          {/* Bar Penunjuk Mode Konfigurasi Target */}
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/40 px-3 py-1.5 text-xs border border-border/40">
+            <div className="flex items-center gap-2">
+              <span className="text-muted-foreground">Target Yang Diatur:</span>
+              <span className={`font-bold flex items-center gap-1 ${isP2Active ? "text-emerald-600 dark:text-emerald-400" : "text-primary"}`}>
+                <span className={`size-2 rounded-full ${isP2Active ? "bg-emerald-500" : "bg-primary"}`} />
+                {isP2Active ? "Pilihan 2 (Cadangan / Safety Net)" : "Pilihan 1 (Pilihan Utama)"}
+              </span>
+            </div>
+            <span className="text-[11px] text-muted-foreground">
+              {isP2Active ? "Klik kartu Pilihan 1 di atas untuk beralih mengatur pilihan utama" : "Klik kartu Pilihan 2 di atas untuk mengatur prodi cadangan"}
             </span>
           </div>
-          <span className="text-[11px] text-muted-foreground">
-            {isP2Active ? "Klik kartu Pilihan 1 di atas untuk beralih mengatur pilihan utama" : "Klik kartu Pilihan 2 di atas untuk mengatur prodi cadangan"}
-          </span>
-        </div>
 
-        {/* 3 Input Dropdown: Siswa, PTN, dan Prodi */}
-        <div className="grid gap-3.5 lg:grid-cols-3">
-          {isSiswa ? (
-            <div>
-              <div className="mb-1.5 flex items-center justify-between">
-                <span className="text-xs font-semibold text-foreground truncate">
-                  1. Peserta Didik
-                </span>
-                <span className="shrink-0 whitespace-nowrap rounded-md bg-muted px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">
-                  Akun Anda
-                </span>
+          {/* 3 Input Dropdown: Siswa, PTN, dan Prodi */}
+          <div className="grid gap-3.5 lg:grid-cols-3">
+            {isSiswa ? (
+              <div>
+                <div className="mb-1.5 flex items-center justify-between">
+                  <span className="text-xs font-semibold text-foreground truncate">
+                    1. Peserta Didik
+                  </span>
+                  <span className="shrink-0 whitespace-nowrap rounded-md bg-muted px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">
+                    Akun Anda
+                  </span>
+                </div>
+                <div className="flex h-10 items-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 text-xs font-semibold text-emerald-900 dark:text-emerald-200 shadow-2xs">
+                  {rekap.siswa.nama} ({rekap.siswa.kelas} · NIS {rekap.siswa.nis})
+                </div>
               </div>
-              <div className="flex h-10 items-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 text-xs font-semibold text-emerald-900 dark:text-emerald-200 shadow-2xs">
-                {rekap.siswa.nama} ({rekap.siswa.kelas} · NIS {rekap.siswa.nis})
-              </div>
-            </div>
-          ) : (
+            ) : (
+              <OptSelect
+                label="1. Peserta Didik"
+                badge={<span className="rounded-md bg-muted px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">{rekapAll.length} Siswa</span>}
+                value={siswaId}
+                align="left"
+                onChange={(v) => {
+                  setSiswaId(v);
+                  setSimulasi({});
+                }}
+                options={rekapAll.map((r) => ({
+                  value: r.siswa.id,
+                  label: `${r.siswa.nama} (${r.siswa.kelas}) · #${r.rankSekolah}`,
+                }))}
+              />
+            )}
+
             <OptSelect
-              label="1. Peserta Didik"
-              badge={<span className="rounded-md bg-muted px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">{rekapAll.length} Siswa</span>}
-              value={siswaId}
+              label={`2. PTN ${isP2Active ? "(Pilihan 2)" : "(Pilihan 1)"}`}
+              badge={<span className="rounded-md bg-muted px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">{ptnFiltered.length} PTN</span>}
+              value={ptn.id}
               align="left"
               onChange={(v) => {
-                setSiswaId(v);
+                setPtnId(v);
+                const prodisBaru = PRODI_LIST.filter((p) => p.ptnId === v);
+                if (prodisBaru.length) {
+                  setProdiId(prodisBaru[0].id);
+                }
                 setSimulasi({});
               }}
-              options={rekapAll.map((r) => ({
-                value: r.siswa.id,
-                label: `${r.siswa.nama} (${r.siswa.kelas}) · #${r.rankSekolah}`,
+              options={ptnFiltered.map((p) => ({
+                value: p.id,
+                label: `${p.nama} (${p.singkatan}) — ${p.provinsi}`,
               }))}
             />
+
+            <OptSelect
+              label={`3. Prodi ${isP2Active ? "(Pilihan 2)" : "(Pilihan 1)"}`}
+              badge={<span className="rounded-md bg-muted px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">{prodiOptions.length} Jurusan</span>}
+              value={prodi.id}
+              align="right"
+              onChange={(v) => {
+                setProdiId(v);
+                setSimulasi({});
+              }}
+              options={prodiOptions.map((p) => ({
+                value: p.id,
+                label: `${p.nama} (${p.rumpun}) — Min. ${p.gradeSekarang} · Kuota ${p.kuotaSnbp}`,
+              }))}
+            />
+          </div>
+
+          {/* Banner Khusus: Siswa Non-Eligible / Cadangan tetap mendapatkan prediksi */}
+          {showEligible && rekap.eligible !== "Eligible" && (
+            <div className="mt-3.5 flex items-start gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/[0.08] p-3 text-xs text-foreground shadow-2xs">
+              <Sparkles className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <div className="space-y-0.5">
+                <div className="flex flex-wrap items-center gap-1.5 font-bold text-emerald-950 dark:text-emerald-200">
+                  <span>Prediksi Potensi Rapor Terbuka untuk Siswa {rekap.eligible} (Rank #{rekap.rankSekolah})</span>
+                  <span className="rounded-md bg-emerald-600/15 px-1.5 py-0.2 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 border border-emerald-600/25">
+                    Potensi Akademik Aktif
+                  </span>
+                </div>
+                <p className="text-muted-foreground leading-relaxed">
+                  Sistem AI menghitung prediksi peluang akademik berdasarkan modal nilai rapor murni semester 1–5, mapel pendukung, tren nilai, dan keketatan kampus secara objektif. Hasil ini dapat menjadi acuan strategis untuk jalur <strong>UTBK-SNBT</strong>, <strong>SPAN-PTKIN</strong>, maupun <strong>Seleksi Mandiri PTN</strong>, serta simulasi jika terjadi rotasi kuota eligible sekolah.
+                </p>
+              </div>
+            </div>
           )}
 
-          <OptSelect
-            label={`2. PTN ${isP2Active ? "(Pilihan 2)" : "(Pilihan 1)"}`}
-            badge={<span className="rounded-md bg-muted px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">{ptnFiltered.length} PTN</span>}
-            value={ptn.id}
-            align="left"
-            onChange={(v) => {
-              setPtnId(v);
-              const prodisBaru = PRODI_LIST.filter((p) => p.ptnId === v);
-              if (prodisBaru.length) {
-                setProdiId(prodisBaru[0].id);
-              }
-              setSimulasi({});
-            }}
-            options={ptnFiltered.map((p) => ({
-              value: p.id,
-              label: `${p.nama} (${p.singkatan}) — ${p.provinsi}`,
-            }))}
-          />
-
-          <OptSelect
-            label={`3. Prodi ${isP2Active ? "(Pilihan 2)" : "(Pilihan 1)"}`}
-            badge={<span className="rounded-md bg-muted px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">{prodiOptions.length} Jurusan</span>}
-            value={prodi.id}
-            align="right"
-            onChange={(v) => {
-              setProdiId(v);
-              setSimulasi({});
-            }}
-            options={prodiOptions.map((p) => ({
-              value: p.id,
-              label: `${p.nama} (${p.rumpun}) — Min. ${p.gradeSekarang} · Kuota ${p.kuotaSnbp}`,
-            }))}
-          />
-        </div>
-
-        {/* Banner Khusus: Siswa Non-Eligible / Cadangan tetap mendapatkan prediksi */}
-        {showEligible && rekap.eligible !== "Eligible" && (
-          <div className="mt-3.5 flex items-start gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/[0.08] p-3 text-xs text-foreground shadow-2xs">
-            <Sparkles className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-            <div className="space-y-0.5">
-              <div className="flex flex-wrap items-center gap-1.5 font-bold text-emerald-950 dark:text-emerald-200">
-                <span>Prediksi Potensi Rapor Terbuka untuk Siswa {rekap.eligible} (Rank #{rekap.rankSekolah})</span>
-                <span className="rounded-md bg-emerald-600/15 px-1.5 py-0.2 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 border border-emerald-600/25">
-                  Potensi Akademik Aktif
-                </span>
+          {ptn.jenis === "Kedinasan" ? (
+            <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-blue-500/30 bg-blue-500/10 p-2.5 text-xs text-blue-900 dark:text-blue-200">
+              <Info className="mt-0.5 size-4 shrink-0 text-blue-600 dark:text-blue-400" />
+              <div>
+                <strong>Informasi Jalur Masuk Sekolah Kedinasan (SPMB DIKDIN — BKN):</strong> Kampus <strong>{ptn.nama} ({ptn.singkatan})</strong> menyelenggarakan seleksi nasional ikatan dinas melalui portal BKN (dikdin.bkn.go.id) dengan ujian <strong>SKD CAT (TWK, TIU, TKP)</strong>, tes kesehatan jasmani, dan psikotes. Prediksi ini menganalisis modal nilai rapor dan mapel pendukung sebagai syarat awal administrasi akademik.
               </div>
-              <p className="text-muted-foreground leading-relaxed">
-                Sistem AI menghitung prediksi peluang akademik berdasarkan modal nilai rapor murni semester 1–5, mapel pendukung, tren nilai, dan keketatan kampus secara objektif. Hasil ini dapat menjadi acuan strategis untuk jalur <strong>UTBK-SNBT</strong>, <strong>SPAN-PTKIN</strong>, maupun <strong>Seleksi Mandiri PTN</strong>, serta simulasi jika terjadi rotasi kuota eligible sekolah.
-              </p>
             </div>
+          ) : ptn.jenis === "PTKIN" ? (
+            <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-2.5 text-xs text-emerald-900 dark:text-emerald-200">
+              <Info className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <div>
+                <strong>Informasi Jalur Masuk PTKIN (Kemenag & SNPMB):</strong> Untuk <strong>{ptn.nama} ({ptn.singkatan})</strong>, program keagamaan diseleksi via <strong>SPAN-PTKIN</strong> berbasis nilai rapor dan prestasi, sedangkan prodi umum terintegrasi dalam seleksi <strong>SNBP & SNBT</strong> Kemendikbudristek.
+              </div>
+            </div>
+          ) : ptn.jenis === "Politeknik" ? (
+            <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-cyan-500/30 bg-cyan-500/10 p-2.5 text-xs text-cyan-900 dark:text-cyan-200">
+              <Info className="mt-0.5 size-4 shrink-0 text-cyan-600 dark:text-cyan-400" />
+              <div>
+                <strong>Informasi Jalur Masuk Politeknik Negeri:</strong> Program Sarjana Terapan (D4) dan Diploma (D3) pada <strong>{ptn.nama} ({ptn.singkatan})</strong> terintegrasi dalam <strong>SNBP Vokasi SNPMB</strong> dengan penekanan pada mapel terapan dan kesiapan praktik industri.
+              </div>
+            </div>
+          ) : null}
+
+          {pilihanKe === "2" && ptn.provinsi !== "Jawa Barat" ? (
+            <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-700 dark:text-amber-400">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+              <span>
+                <strong>Perhatian Regulasi SNBP:</strong> Kampus <strong>{ptn.nama}</strong> berada di luar Jawa Barat ({ptn.provinsi}). Ketentuan SNBP mewajibkan salah satu dari 2 pilihan PTN berada di provinsi sekolah asal (Jawa Barat). Pastikan Pilihan 1 berada di PTN Jawa Barat (misal: UNPAD, ITB, IPB, UPI, POLINDRA, UIN Bandung).
+              </span>
+            </div>
+          ) : null}
+
+          {hasil.lintasJurusan === "IPS ke Saintek" ? (
+            <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/10 p-2.5 text-xs text-destructive">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+              <span>
+                <strong>Peringatan Lintas Jurusan Berisiko:</strong> Siswa berasal dari jurusan <strong>IPS</strong> memilih prodi Saintek (<strong>{prodi.nama}</strong>). Di jalur SNBP, PTN ternama sangat memprioritaskan siswa IPA yang memiliki portofolio nilai Kimia/Fisika/Biologi murni. Sangat disarankan mengarahkan siswa ke SNBT atau memilih rumpun Soshum.
+              </span>
+            </div>
+          ) : null}
+
+          {/* Footer Bar: Identitas Siswa & Status */}
+          <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2.5 border-t border-border/60 pt-3 text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-2">
+              <span>Siswa: <strong className="text-foreground">{rekap.siswa.nama}</strong> ({rekap.siswa.kelas})</span>
+              <span>·</span>
+              <span>Ranking: <strong className="text-foreground">{showEligible ? `#${rekap.rankSekolah}` : "Belum Diumumkan"}</strong></span>
+              <span>·</span>
+              <span className="flex items-center gap-1">
+                Status Kuota:{" "}
+                {showEligible ? (
+                  <span
+                    className={`rounded-md px-2 py-0.5 text-[10.5px] font-bold ${rekap.eligible === "Eligible"
+                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
+                        : rekap.eligible === "Cadangan"
+                          ? "bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30"
+                          : rekap.eligible.includes("Diskualifikasi")
+                            ? "bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30"
+                            : "bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30"
+                      }`}
+                  >
+                    {rekap.eligible}
+                  </span>
+                ) : (
+                  <span className="rounded-md px-2 py-0.5 text-[10.5px] font-bold bg-muted text-muted-foreground border border-border">
+                    Belum Diumumkan
+                  </span>
+                )}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-lg bg-muted px-2.5 py-1 text-[11px] font-medium text-foreground">
+                Akreditasi: <strong>{ptn.akreditasi}</strong>
+              </span>
+              <span className="rounded-lg bg-muted px-2.5 py-1 text-[11px] font-medium text-foreground">
+                Jenis: <strong>{ptn.jenis}</strong>
+              </span>
+              <span className="rounded-lg bg-muted px-2.5 py-1 text-[11px] font-medium text-foreground">
+                Provinsi: <strong>{ptn.provinsi}</strong>
+              </span>
+            </div>
+          </div>
+        </Panel>
+
+        {/* ============================================================== */}
+        {/* PANEL ANALISIS REALTIME GEMINI AI & KEPATUHAN REGULASI SNPMB   */}
+        {/* ============================================================== */}
+        {geminiResult ? (
+          <Panel
+            className="mb-6 border-emerald-500/30 bg-gradient-to-br from-emerald-500/[0.04] via-card to-teal-500/[0.03] shadow-md animate-in fade-in"
+            headerIcon={<Bot className="size-4 text-emerald-600" />}
+            title={`Hasil Analisis Realtime AI — ${prodi.nama} (${ptn.singkatan})`}
+            description={`Dianalisis menggunakan ${geminiResult.model} pada pukul ${geminiResult.waktuAnalisis} WIB berdasarkan regulasi resmi SNPMB tahun ini.`}
+            actions={
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleJalankanGemini}
+                disabled={loadingGemini}
+                className="h-8 text-xs border-emerald-500/30 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-500/10"
+              >
+                <RotateCcw className="size-3 mr-1" /> Analisis Ulang
+              </Button>
+            }
+          >
+            <div className="space-y-3.5">
+              {/* Ringkasan Strategis */}
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-foreground shadow-2xs">
+                <div className="flex items-start gap-2.5">
+                  <Sparkles className="mt-0.5 size-4.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  <div>
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-900 dark:text-emerald-200">
+                      Kesimpulan & Rekomendasi Strategis AI
+                    </h4>
+                    <p className="mt-1 text-xs sm:text-sm font-medium leading-relaxed">
+                      {geminiResult.ringkasanStrategis}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Grid Komponen 1 & Komponen 2 SNBP */}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-xl border border-border/80 bg-background/80 p-3.5 shadow-2xs">
+                  <div className="flex items-center gap-2 text-xs font-bold text-foreground mb-1.5">
+                    <Scale className="size-4 text-emerald-600" />
+                    <span>Komponen 1 SNBP (Min. 50% Nilai Rapor)</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    {geminiResult.evaluasiKomponen1}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-border/80 bg-background/80 p-3.5 shadow-2xs">
+                  <div className="flex items-center gap-2 text-xs font-bold text-foreground mb-1.5">
+                    <BookOpen className="size-4 text-teal-600" />
+                    <span>Komponen 2 SNBP (Maks. 50% Mapel Pendukung & Prestasi)</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    {geminiResult.evaluasiKomponen2}
+                  </p>
+                </div>
+              </div>
+
+              {/* Catatan Regulasi & Strategi Cadangan SNBT */}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 shadow-2xs">
+                  <div className="flex items-center gap-2 text-xs font-bold text-amber-900 dark:text-amber-300 mb-1.5">
+                    <ShieldAlert className="size-4 text-amber-600" />
+                    <span>Kepatuhan Regulasi SNPMB (Aturan Lokasi & Sanksi Lolos)</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    {geminiResult.rekomendasiRegulasi}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-sky-500/30 bg-sky-500/10 p-3.5 shadow-2xs">
+                  <div className="flex items-center gap-2 text-xs font-bold text-sky-900 dark:text-sky-300 mb-1.5">
+                    <Zap className="size-4 text-sky-600" />
+                    <span>Rencana Cadangan UTBK-SNBT (4 Pilihan Terbaru)</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    {geminiResult.saranSNBT}
+                  </p>
+                </div>
+              </div>
+
+              {/* Rekomendasi Konseling BK */}
+              <div className="rounded-xl border border-border/70 bg-muted/30 p-3 text-xs text-muted-foreground">
+                <strong className="text-foreground mr-1.5">Rekomendasi Bimbingan Konseling Guru BK:</strong>
+                <span>{geminiResult.tipsKonselingBK}</span>
+              </div>
+            </div>
+          </Panel>
+        ) : (
+          <div className="mb-6 flex flex-col sm:flex-row items-center justify-between gap-3 rounded-2xl border border-emerald-500/25 bg-gradient-to-r from-emerald-500/5 via-card to-teal-500/5 p-4 shadow-2xs">
+            <div className="flex items-center gap-3">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+                <Sparkles className="size-5 animate-pulse" />
+              </span>
+              <div>
+                <p className="text-xs sm:text-sm font-bold text-foreground">
+                  Evaluasi Cerdas AI Berdasarkan Regulasi SNPMB Tahun Ini
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  Uji kekuatan Komponen 1 (Rapor 50%) & Komponen 2 (Mapel Pendukung), validasi lokasi PTN Jawa Barat, serta strategi cadangan UTBK-SNBT.
+                </p>
+              </div>
+            </div>
+            <Button
+              onClick={handleJalankanGemini}
+              disabled={loadingGemini}
+              size="sm"
+              className="w-full sm:w-auto bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-medium shadow-xs shrink-0"
+            >
+              {loadingGemini ? (
+                <>
+                  <Loader2 className="size-3.5 animate-spin mr-1.5" />
+                  <span>Menganalisis...</span>
+                </>
+              ) : (
+                <>
+                  <Bot className="size-3.5 mr-1.5" />
+                  <span>Jalankan Analisis Cerdas AI</span>
+                </>
+              )}
+            </Button>
           </div>
         )}
 
-        {ptn.jenis === "Kedinasan" ? (
-          <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-blue-500/30 bg-blue-500/10 p-2.5 text-xs text-blue-900 dark:text-blue-200">
-            <Info className="mt-0.5 size-4 shrink-0 text-blue-600 dark:text-blue-400" />
-            <div>
-              <strong>Informasi Jalur Masuk Sekolah Kedinasan (SPMB DIKDIN — BKN):</strong> Kampus <strong>{ptn.nama} ({ptn.singkatan})</strong> menyelenggarakan seleksi nasional ikatan dinas melalui portal BKN (dikdin.bkn.go.id) dengan ujian <strong>SKD CAT (TWK, TIU, TKP)</strong>, tes kesehatan jasmani, dan psikotes. Prediksi ini menganalisis modal nilai rapor dan mapel pendukung sebagai syarat awal administrasi akademik.
-            </div>
-          </div>
-        ) : ptn.jenis === "PTKIN" ? (
-          <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-2.5 text-xs text-emerald-900 dark:text-emerald-200">
-            <Info className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-            <div>
-              <strong>Informasi Jalur Masuk PTKIN (Kemenag & SNPMB):</strong> Untuk <strong>{ptn.nama} ({ptn.singkatan})</strong>, program keagamaan diseleksi via <strong>SPAN-PTKIN</strong> berbasis nilai rapor dan prestasi, sedangkan prodi umum terintegrasi dalam seleksi <strong>SNBP & SNBT</strong> Kemendikbudristek.
-            </div>
-          </div>
-        ) : ptn.jenis === "Politeknik" ? (
-          <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-cyan-500/30 bg-cyan-500/10 p-2.5 text-xs text-cyan-900 dark:text-cyan-200">
-            <Info className="mt-0.5 size-4 shrink-0 text-cyan-600 dark:text-cyan-400" />
-            <div>
-              <strong>Informasi Jalur Masuk Politeknik Negeri:</strong> Program Sarjana Terapan (D4) dan Diploma (D3) pada <strong>{ptn.nama} ({ptn.singkatan})</strong> terintegrasi dalam <strong>SNBP Vokasi SNPMB</strong> dengan penekanan pada mapel terapan dan kesiapan praktik industri.
-            </div>
-          </div>
-        ) : null}
-
-        {pilihanKe === "2" && ptn.provinsi !== "Jawa Barat" ? (
-          <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-700 dark:text-amber-400">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-            <span>
-              <strong>Perhatian Regulasi SNBP:</strong> Kampus <strong>{ptn.nama}</strong> berada di luar Jawa Barat ({ptn.provinsi}). Ketentuan SNBP mewajibkan salah satu dari 2 pilihan PTN berada di provinsi sekolah asal (Jawa Barat). Pastikan Pilihan 1 berada di PTN Jawa Barat (misal: UNPAD, ITB, IPB, UPI, POLINDRA, UIN Bandung).
-            </span>
-          </div>
-        ) : null}
-
-        {hasil.lintasJurusan === "IPS ke Saintek" ? (
-          <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/10 p-2.5 text-xs text-destructive">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-            <span>
-              <strong>Peringatan Lintas Jurusan Berisiko:</strong> Siswa berasal dari jurusan <strong>IPS</strong> memilih prodi Saintek (<strong>{prodi.nama}</strong>). Di jalur SNBP, PTN ternama sangat memprioritaskan siswa IPA yang memiliki portofolio nilai Kimia/Fisika/Biologi murni. Sangat disarankan mengarahkan siswa ke SNBT atau memilih rumpun Soshum.
-            </span>
-          </div>
-        ) : null}
-
-        {/* Footer Bar: Identitas Siswa & Status */}
-        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2.5 border-t border-border/60 pt-3 text-xs text-muted-foreground">
-          <div className="flex flex-wrap items-center gap-2">
-            <span>Siswa: <strong className="text-foreground">{rekap.siswa.nama}</strong> ({rekap.siswa.kelas})</span>
-            <span>·</span>
-            <span>Ranking: <strong className="text-foreground">{showEligible ? `#${rekap.rankSekolah}` : "Belum Diumumkan"}</strong></span>
-            <span>·</span>
-            <span className="flex items-center gap-1">
-              Status Kuota:{" "}
-              {showEligible ? (
-                <span
-                  className={`rounded-md px-2 py-0.5 text-[10.5px] font-bold ${
-                    rekap.eligible === "Eligible"
-                      ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
-                      : rekap.eligible === "Cadangan"
-                        ? "bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30"
-                        : rekap.eligible.includes("Diskualifikasi")
-                          ? "bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30"
-                          : "bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30"
-                  }`}
-                >
-                  {rekap.eligible}
-                </span>
-              ) : (
-                <span className="rounded-md px-2 py-0.5 text-[10.5px] font-bold bg-muted text-muted-foreground border border-border">
-                  Belum Diumumkan
-                </span>
-              )}
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-lg bg-muted px-2.5 py-1 text-[11px] font-medium text-foreground">
-              Akreditasi: <strong>{ptn.akreditasi}</strong>
-            </span>
-            <span className="rounded-lg bg-muted px-2.5 py-1 text-[11px] font-medium text-foreground">
-              Jenis: <strong>{ptn.jenis}</strong>
-            </span>
-            <span className="rounded-lg bg-muted px-2.5 py-1 text-[11px] font-medium text-foreground">
-              Provinsi: <strong>{ptn.provinsi}</strong>
-            </span>
-          </div>
-        </div>
-      </Panel>
-
-      {/* ============================================================== */}
-      {/* PANEL ANALISIS REALTIME GEMINI AI & KEPATUHAN REGULASI SNPMB   */}
-      {/* ============================================================== */}
-      {geminiResult ? (
         <Panel
-          className="mb-6 border-emerald-500/30 bg-gradient-to-br from-emerald-500/[0.04] via-card to-teal-500/[0.03] shadow-md animate-in fade-in"
-          headerIcon={<Bot className="size-4 text-emerald-600" />}
-          title={`Hasil Analisis Realtime AI — ${prodi.nama} (${ptn.singkatan})`}
-          description={`Dianalisis menggunakan ${geminiResult.model} pada pukul ${geminiResult.waktuAnalisis} WIB berdasarkan regulasi resmi SNPMB tahun ini.`}
-          actions={
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleJalankanGemini}
-              disabled={loadingGemini}
-              className="h-8 text-xs border-emerald-500/30 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-500/10"
-            >
-              <RotateCcw className="size-3 mr-1" /> Analisis Ulang
-            </Button>
-          }
+          className="mb-5"
+          title="Analisis Rata-rata Nilai Rapor"
+          description="Nilai murni seluruh mata pelajaran semester 1-5 (KKM 75)"
         >
-          <div className="space-y-3.5">
-            {/* Ringkasan Strategis */}
-            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-foreground shadow-2xs">
-              <div className="flex items-start gap-2.5">
-                <Sparkles className="mt-0.5 size-4.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                <div>
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-900 dark:text-emerald-200">
-                    Kesimpulan & Rekomendasi Strategis AI
-                  </h4>
-                  <p className="mt-1 text-xs sm:text-sm font-medium leading-relaxed">
-                    {geminiResult.ringkasanStrategis}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Grid Komponen 1 & Komponen 2 SNBP */}
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-xl border border-border/80 bg-background/80 p-3.5 shadow-2xs">
-                <div className="flex items-center gap-2 text-xs font-bold text-foreground mb-1.5">
-                  <Scale className="size-4 text-emerald-600" />
-                  <span>Komponen 1 SNBP (Min. 50% Nilai Rapor)</span>
-                </div>
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  {geminiResult.evaluasiKomponen1}
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-border/80 bg-background/80 p-3.5 shadow-2xs">
-                <div className="flex items-center gap-2 text-xs font-bold text-foreground mb-1.5">
-                  <BookOpen className="size-4 text-teal-600" />
-                  <span>Komponen 2 SNBP (Maks. 50% Mapel Pendukung & Prestasi)</span>
-                </div>
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  {geminiResult.evaluasiKomponen2}
-                </p>
-              </div>
-            </div>
-
-            {/* Catatan Regulasi & Strategi Cadangan SNBT */}
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 shadow-2xs">
-                <div className="flex items-center gap-2 text-xs font-bold text-amber-900 dark:text-amber-300 mb-1.5">
-                  <ShieldAlert className="size-4 text-amber-600" />
-                  <span>Kepatuhan Regulasi SNPMB (Aturan Lokasi & Sanksi Lolos)</span>
-                </div>
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  {geminiResult.rekomendasiRegulasi}
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-sky-500/30 bg-sky-500/10 p-3.5 shadow-2xs">
-                <div className="flex items-center gap-2 text-xs font-bold text-sky-900 dark:text-sky-300 mb-1.5">
-                  <Zap className="size-4 text-sky-600" />
-                  <span>Rencana Cadangan UTBK-SNBT (4 Pilihan Terbaru)</span>
-                </div>
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  {geminiResult.saranSNBT}
-                </p>
-              </div>
-            </div>
-
-            {/* Rekomendasi Konseling BK */}
-            <div className="rounded-xl border border-border/70 bg-muted/30 p-3 text-xs text-muted-foreground">
-              <strong className="text-foreground mr-1.5">Rekomendasi Bimbingan Konseling Guru BK:</strong>
-              <span>{geminiResult.tipsKonselingBK}</span>
-            </div>
-          </div>
-        </Panel>
-      ) : (
-        <div className="mb-6 flex flex-col sm:flex-row items-center justify-between gap-3 rounded-2xl border border-emerald-500/25 bg-gradient-to-r from-emerald-500/5 via-card to-teal-500/5 p-4 shadow-2xs">
-          <div className="flex items-center gap-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-              <Sparkles className="size-5 animate-pulse" />
-            </span>
-            <div>
-              <p className="text-xs sm:text-sm font-bold text-foreground">
-                Evaluasi Cerdas AI Berdasarkan Regulasi SNPMB Tahun Ini
-              </p>
-              <p className="text-[11px] text-muted-foreground">
-                Uji kekuatan Komponen 1 (Rapor 50%) & Komponen 2 (Mapel Pendukung), validasi lokasi PTN Jawa Barat, serta strategi cadangan UTBK-SNBT.
-              </p>
-            </div>
-          </div>
-          <Button
-            onClick={handleJalankanGemini}
-            disabled={loadingGemini}
-            size="sm"
-            className="w-full sm:w-auto bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-medium shadow-xs shrink-0"
-          >
-            {loadingGemini ? (
-              <>
-                <Loader2 className="size-3.5 animate-spin mr-1.5" />
-                <span>Menganalisis...</span>
-              </>
-            ) : (
-              <>
-                <Bot className="size-3.5 mr-1.5" />
-                <span>Jalankan Analisis Cerdas AI</span>
-              </>
-            )}
-          </Button>
-        </div>
-      )}
-
-      <Panel
-        className="mb-5"
-        title="Analisis Rata-rata Nilai Rapor"
-        description="Nilai murni seluruh mata pelajaran semester 1-5 (KKM 75)"
-      >
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <StatCard
-            label="Rata-rata Rapor"
-            value={rapor.rataKeseluruhan.toFixed(2)}
-            hint={`KKM 75 · ${rapor.diBawahKKM.length} mapel di bawah KKM`}
-            tone={rapor.rataKeseluruhan >= 80 ? "success" : rapor.rataKeseluruhan >= 75 ? "default" : "warning"}
-          />
-          <StatCard
-            label="Tren Rapor"
-            value={`${rapor.trend > 0 ? "+" : ""}${rapor.trend}`}
-            hint={rapor.trendLabel}
-            tone={rapor.trendLabel === "Turun" ? "warning" : "success"}
-          />
-          <StatCard label="Konsistensi" value={`${rapor.konsistensi}%`} hint="stabilitas antar semester" />
-          <StatCard
-            label="Skor Akademik"
-            value={rekap.skor.toFixed(2)}
-            hint={showEligible ? `ranking #${rekap.rankSekolah} · ${rekap.eligible}` : "menunggu pengumuman eligible"}
-          />
-        </div>
-
-        <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          <div>
-            <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              Rata-rata per semester
-            </p>
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-              {rapor.perSemester.map((p) => (
-                <div key={p.semester} className="rounded-xl border border-border bg-muted/40 p-2 text-center">
-                  <p className="text-[11px] text-muted-foreground">Sem {p.semester}</p>
-                  <p className="font-display text-base font-bold">
-                    {p.nilai > 0 ? p.nilai.toFixed(2) : "—"}
-                  </p>
-                  {p.nilai === 0 && (
-                    <span className="text-[9.5px] text-muted-foreground/75 block">Belum ada</span>
-                  )}
-                </div>
-              ))}
-            </div>
-            <p className="mb-2 mt-4 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              Mapel perlu perbaikan
-            </p>
-            {rapor.diBawahKKM.length ? (
-              <div className="flex flex-wrap gap-1.5">
-                {rapor.diBawahKKM.map((m) => (
-                  <span
-                    key={m.mapel}
-                    className="rounded-lg bg-destructive/10 px-2 py-1 text-xs font-medium text-destructive"
-                  >
-                    {m.mapel} {m.nilai.toFixed(1)}
-                  </span>
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">Semua mapel di atas KKM.</p>
-            )}
-          </div>
-          <ul className="space-y-2.5 text-sm">
-            {rapor.catatan.map((c, i) => (
-              <li key={i} className="flex gap-2.5">
-                <Brain className="mt-0.5 size-4 shrink-0 text-primary" />
-                <span>{c}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </Panel>
-
-      <Panel
-        className="mb-5 border-border/80 shadow-xs"
-        title="Rekomendasi Pilihan 2 & Alternatif Serumpun (Alur Resmi SNBP)"
-        description={`Kaidah SNPMB: Pilihan 1 adalah target impian (${p1Prodi.nama} - ${p1Ptn.singkatan}). Pilihan 2 WAJIB berfungsi sebagai Opsi Pengaman (Safety Net) dengan peluang lebih realistis, dan minimal 1 PTN berada di Jawa Barat.`}
-      >
-        {/* Panduan Alur & Regulasi SNBP */}
-        <div className="mb-4 rounded-xl border border-primary/20 bg-primary/[0.03] p-3 text-xs leading-relaxed text-muted-foreground">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 pb-2 mb-2 font-semibold text-foreground">
-            <span className="flex items-center gap-1.5 text-xs text-primary">
-              <Compass className="size-4 text-primary" /> Alur & Kaidah Strategis Pemilihan SNBP 2026/2027
-            </span>
-            {p1Ptn.provinsi !== "Jawa Barat" ? (
-              <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-300 flex items-center gap-1">
-                <AlertTriangle className="size-3" /> Pilihan 1 di Luar Jabar ({p1Ptn.provinsi}) → Pilihan 2 WAJIB di Jawa Barat
-              </span>
-            ) : (
-              <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
-                <CheckCircle2 className="size-3" /> Pilihan 1 di Jawa Barat ({p1Ptn.singkatan})
-              </span>
-            )}
-          </div>
-          <div className="grid gap-2 sm:grid-cols-3 text-[11px]">
-            <div className="flex items-start gap-1.5">
-              <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-primary/20 text-[10px] font-bold text-primary">1</span>
-              <span><strong>Pilihan 1 (Utama):</strong> Target impian siswa ({p1Prodi.nama} - {p1Ptn.singkatan} · {p1Hasil.peluang}%).</span>
-            </div>
-            <div className="flex items-start gap-1.5">
-              <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">2</span>
-              <span><strong>Pilihan 2 (Pengaman):</strong> Wajib berpeluang lebih tinggi & bersaing di prodi serumpun yang lebih rasional.</span>
-            </div>
-            <div className="flex items-start gap-1.5">
-              <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-blue-500/20 text-[10px] font-bold text-blue-700 dark:text-blue-400">3</span>
-              <span><strong>Kepatuhan Wilayah:</strong> Jika 2 PTN berbeda, salah satunya mutlak di provinsi sekolah asal (Jawa Barat).</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="grid gap-3.5 md:grid-cols-2 lg:grid-cols-3">
-          {terdekat.map(({ prodi: p, ptn: ptnTarget, hasil: h, kemiripan, alasan, adaAlumni, jumlahAlumni, kluster, peranSNBP, selisihPeluang, isJabar }) => (
-            <div
-              key={p.id}
-              className="flex flex-col justify-between rounded-xl border border-border/80 bg-card/60 p-3.5 text-sm shadow-2xs transition-all hover:border-primary/50 hover:shadow-xs hover:bg-muted/30"
-            >
-              <div>
-                {/* Header Kartu: Peran SNBP + Delta vs Pilihan 1 */}
-                <div className="flex items-center justify-between gap-2 mb-2 pb-2 border-b border-border/40">
-                  <BadgePeranSNBP peran={peranSNBP} />
-                  {selisihPeluang > 0 ? (
-                    <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10.5px] font-bold text-emerald-600 dark:text-emerald-400" title="Peluang lebih aman dibanding Pilihan 1">
-                      <TrendingUp className="size-2.5" /> +{selisihPeluang}% Lebih Aman
-                    </span>
-                  ) : selisihPeluang < 0 ? (
-                    <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10.5px] font-bold text-amber-600 dark:text-amber-400" title="Peluang lebih ketat dibanding Pilihan 1">
-                      <TrendingDown className="size-2.5" /> {selisihPeluang}% Lebih Ketat
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                      Setara Target
-                    </span>
-                  )}
-                </div>
-
-                {/* Nama Prodi & Kampus */}
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="font-semibold text-foreground text-sm leading-tight truncate">{p.nama}</p>
-                    <p className="text-xs text-muted-foreground truncate mt-0.5">
-                      {ptnTarget.singkatan} — {ptnTarget.nama}
-                    </p>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <p className="font-bold text-primary text-base leading-tight">{h.peluang}%</p>
-                    <KategoriBadge kategori={h.kategori} />
-                  </div>
-                </div>
-
-                {/* Chips Metadata */}
-                <div className="mt-2.5 flex flex-wrap gap-1">
-                  <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground border border-border/50">
-                    {kluster}
-                  </span>
-                  <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
-                    {kemiripan}% Mirip
-                  </span>
-                  {adaAlumni ? (
-                    <span
-                      className={`rounded-md px-1.5 py-0.5 text-[10px] font-medium flex items-center gap-1 border ${
-                        h.jumlahAlumniSnbp > 0
-                          ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
-                          : "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20"
-                      }`}
-                    >
-                      <Award className="size-2.5" /> {jumlahAlumni} Alumni ({h.jumlahAlumniSnbp} SNBP)
-                    </span>
-                  ) : null}
-                  {isJabar ? (
-                    <span className="rounded-md bg-blue-500/10 px-1.5 py-0.5 text-[10px] font-medium text-blue-600 dark:text-blue-400 border border-blue-500/20">
-                      Jawa Barat
-                    </span>
-                  ) : (
-                    <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                      {ptnTarget.provinsi}
-                    </span>
-                  )}
-                </div>
-
-                {/* Statistik Keketatan, Kuota & Passing Grade */}
-                <div className="mt-2.5 grid grid-cols-3 gap-1 rounded-lg bg-muted/50 p-2 text-center text-[10.5px]">
-                  <div>
-                    <span className="text-muted-foreground block text-[9.5px]">Keketatan</span>
-                    <strong className="font-semibold text-foreground">{h.rasioKeketatan}:1</strong>
-                  </div>
-                  <div className="border-x border-border/60">
-                    <span className="text-muted-foreground block text-[9.5px]">Daya Tampung</span>
-                    <strong className="font-semibold text-foreground">{p.kuotaSnbp} Kursi</strong>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground block text-[9.5px]">Target Kalibrasi</span>
-                    <strong className="font-semibold text-foreground">{h.passingGradeTarget}</strong>
-                  </div>
-                </div>
-
-                {/* Rationale Alur SNBP */}
-                <p className="mt-2.5 text-[11px] leading-relaxed text-muted-foreground line-clamp-2">
-                  {alasan}
-                </p>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="mt-3.5 flex items-center justify-between border-t border-border/60 pt-2.5 gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPilihanKe("2");
-                    setPtnId(p.ptnId);
-                    setProdiId(p.id);
-                    setSimulasi({});
-                  }}
-                  className="rounded-md bg-primary/10 hover:bg-primary/20 text-primary px-2.5 py-1 text-[11px] font-semibold transition-colors"
-                >
-                  Jadikan Pilihan 2
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPtnId(p.ptnId);
-                    setProdiId(p.id);
-                    setSimulasi({});
-                  }}
-                  className="text-[11px] font-semibold text-muted-foreground hover:text-foreground hover:underline transition-colors"
-                >
-                  Simulasi Pilihan Ini →
-                </button>
-              </div>
-            </div>
-          ))}
-          {!terdekat.length ? (
-            <p className="col-span-3 text-sm text-muted-foreground">Belum ada prodi serumpun di PTN lain pada database.</p>
-          ) : null}
-        </div>
-      </Panel>
-
-
-      <div className="grid gap-5 xl:grid-cols-3">
-        {/* PANEL 1: HASIL PREDIKSI AI (PILIHAN 1 / PILIHAN 2) */}
-        <Panel
-          title={`Hasil Prediksi AI — ${isP2Active ? "Pilihan 2 (Cadangan / Pengaman)" : "Pilihan 1 (Pilihan Utama)"}`}
-          description={`${prodi.nama} (${ptn.singkatan}) · ${ptn.provinsi}`}
-          className="xl:col-span-1"
-        >
-          <div className="relative h-56">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie data={donut} dataKey="value" innerRadius={70} outerRadius={95} startAngle={90} endAngle={-270} stroke="none">
-                  <Cell fill={isP2Active ? "#10b981" : "var(--color-chart-1)"} />
-                  <Cell fill="var(--color-muted)" />
-                </Pie>
-              </PieChart>
-            </ResponsiveContainer>
-            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-              <span className={`font-display text-4xl font-bold ${isP2Active ? "text-emerald-600 dark:text-emerald-400" : "text-gradient-brand"}`}>
-                {hasil.peluang}%
-              </span>
-              <span className="text-[11px] text-muted-foreground">indeks estimasi (non-jaminan)</span>
-            </div>
-          </div>
-
-          {/* Badge Status */}
-          <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
-            <KategoriBadge kategori={hasil.kategori} />
-            <Pill tone="info">Kelengkapan Data {hasil.confidence}%</Pill>
-            {isP2Active ? (
-              <Pill
-                tone={
-                  hasil.efekUrutan?.status === "Bahaya (Blunder)"
-                    ? "danger"
-                    : hasil.efekUrutan?.status === "Peringatan"
-                      ? "warning"
-                      : "success"
-                }
-              >
-                Pilihan 2: {hasil.efekUrutan?.status} (Tier {hasil.efekUrutan?.tierPTN})
-              </Pill>
-            ) : (
-              <Pill tone="info">Pilihan 1: Prioritas Utama (100% Kuota)</Pill>
-            )}
-            {hasil.lintasJurusan === "Linear" ? (
-              <Pill tone="success">Linear ({rekap.siswa.jurusan} → {prodi.rumpun})</Pill>
-            ) : hasil.lintasJurusan === "IPA ke Soshum" ? (
-              <Pill tone="warning">Lintas Jurusan (IPA → Soshum)</Pill>
-            ) : (
-              <Pill tone="danger">Lintas Jurusan (IPS → Saintek)</Pill>
-            )}
-            {!showEligible ? (
-              <Pill tone="muted">Status Eligible: Belum Diumumkan</Pill>
-            ) : rekap.eligible === "Eligible" ? (
-              <Pill tone="success">Eligible SNBP (40%)</Pill>
-            ) : rekap.eligible === "Cadangan" ? (
-              <Pill tone="info">Cadangan Kuota</Pill>
-            ) : rekap.eligible.includes("Diskualifikasi") ? (
-              <Pill tone="danger">Diskualifikasi SP</Pill>
-            ) : (
-              <Pill tone="warning">Non-Eligible</Pill>
-            )}
-            {hasil.alumniAda ? (
-              <Pill tone={hasil.jumlahAlumniSnbp > 0 ? "success" : "warning"}>
-                Alumni: {hasil.jumlahAlumni} ({hasil.jumlahAlumniSnbp} SNBP)
-              </Pill>
-            ) : (
-              <Pill tone="muted">Belum Ada Alumni (0 SNBP)</Pill>
-            )}
-            {Object.keys(simulasi).length ? (
-              <Pill tone={hasil.peluang >= hasilAsli.peluang ? "success" : "danger"}>
-                Simulasi {hasil.peluang - hasilAsli.peluang > 0 ? "+" : ""}
-                {(hasil.peluang - hasilAsli.peluang).toFixed(1)} poin
-              </Pill>
-            ) : null}
-          </div>
-
-          {/* Grid 4 Metrik Kunci */}
-          <div className="mt-4 grid grid-cols-2 gap-2 text-center text-xs">
-            <div className="rounded-xl bg-muted/60 p-2.5">
-              <p className="text-[11px] text-muted-foreground">Rasio Keketatan</p>
-              <p className="font-display mt-1 text-sm font-bold text-foreground">{hasil.rasioKeketatan} : 1</p>
-            </div>
-            <div className="rounded-xl bg-muted/60 p-2.5">
-              <p className="text-[11px] text-muted-foreground">Nilai Siswa (Pendukung)</p>
-              <p className="font-display mt-1 text-sm font-bold text-foreground">{hasil.nilaiPendukung}</p>
-            </div>
-            <div className="rounded-xl bg-muted/60 p-2.5">
-              <p className="text-[11px] text-muted-foreground">Target Kalibrasi (Tier & Rasio)</p>
-              <p className="font-display mt-1 text-sm font-bold text-foreground">{hasil.passingGradeTarget ?? prodi.gradeSekarang}</p>
-            </div>
-            <div className="rounded-xl bg-muted/60 p-2.5">
-              <p className="text-[11px] text-muted-foreground">Selisih vs Target</p>
-              <p className={`font-display mt-1 text-sm font-bold ${(hasil.selisihGrade ?? 0) >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
-                {(hasil.selisihGrade ?? 0) >= 0 ? "+" : ""}{(hasil.selisihGrade ?? 0).toFixed(1)} poin
-              </p>
-            </div>
-          </div>
-
-          {/* Rekomendasi Aksi Guru BK */}
-          <div className="mt-4 rounded-xl border border-primary/20 bg-primary/5 p-3 text-xs leading-relaxed">
-            <div className="flex items-center gap-1.5 font-semibold text-primary">
-              <Sparkles className="size-3.5" /> Rekomendasi Aksi Guru BK
-            </div>
-            <p className="mt-1 text-foreground/90">{hasil.rekomendasiAksi}</p>
-            {isP2Active && hasil.efekUrutan && (
-              <p className="mt-2 border-t border-primary/10 pt-1.5 text-[11px] text-muted-foreground">
-                <strong className="text-foreground">Karakteristik Pilihan 2:</strong> {hasil.efekUrutan.catatan}
-              </p>
-            )}
-          </div>
-        </Panel>
-
-        {/* PANEL 2: RADAR FAKTOR PENILAIAN AI (DUAL KOMPARASI P1 VS P2) */}
-        <Panel
-          title="Radar Faktor Penilaian AI"
-          description={`Komparasi 8 Dimensi: P1 (${p1Ptn.singkatan}) vs P2 (${p2Ptn.singkatan})`}
-        >
-          <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <RadarChart cx="50%" cy="50%" outerRadius="55%" margin={{ top: 12, right: 35, bottom: 12, left: 35 }} data={radarDualData}>
-                <PolarGrid stroke="var(--color-border)" />
-                <PolarAngleAxis dataKey="label" fontSize={10} tick={{ fill: "currentColor", fontSize: 10 }} />
-                <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
-                <Tooltip
-                  contentStyle={{
-                    borderRadius: 12,
-                    fontSize: 12,
-                    background: "var(--color-card)",
-                    border: "1px solid var(--color-border)",
-                  }}
-                />
-                <Legend wrapperStyle={{ fontSize: 11, paddingTop: 6 }} />
-                <Radar
-                  name={`Pilihan 1: ${p1Ptn.singkatan} (${p1Prodi.nama.slice(0, 14)}...)`}
-                  dataKey="p1"
-                  stroke="#2563eb"
-                  fill="#2563eb"
-                  fillOpacity={isP2Active ? 0.15 : 0.4}
-                  strokeWidth={isP2Active ? 1.5 : 2.5}
-                />
-                <Radar
-                  name={`Pilihan 2: ${p2Ptn.singkatan} (${p2Prodi.nama.slice(0, 14)}...)`}
-                  dataKey="p2"
-                  stroke="#10b981"
-                  fill="#10b981"
-                  fillOpacity={isP2Active ? 0.4 : 0.15}
-                  strokeWidth={isP2Active ? 2.5 : 1.5}
-                />
-              </RadarChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="mt-2 flex items-center justify-between text-[11px] text-muted-foreground border-t border-border/50 pt-2">
-            <span>Biru: Pilihan 1 ({p1Hasil.peluang}%)</span>
-            <span>Hijau: Pilihan 2 ({p2Hasil.peluang}%)</span>
-            <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-              Indeks Gabungan: {portofolio.peluangKumulatif}%
-            </span>
-          </div>
-        </Panel>
-
-        {/* PANEL 3: HEATMAP NILAI MAPEL PENDUKUNG */}
-        <Panel
-          title="Heatmap Nilai Mapel Pendukung"
-          description={`${prodi.nama} (${ptn.singkatan}) — Semester 1–4 (S5 Berjalan)`}
-        >
-          <div className="space-y-2.5">
-            {prodi.mapelPendukung.map((m) => {
-              const punya = Object.keys(rekap.siswa.nilai[1] || {}).includes(m);
-              return (
-                <div key={m}>
-                  <div className="mb-1 flex justify-between text-xs">
-                    <span className="font-medium text-foreground">{m}</span>
-                    {!punya ? <span className="text-muted-foreground">tidak diambil</span> : null}
-                  </div>
-                  <div className="grid grid-cols-5 gap-1.5">
-                    {SEMESTERS.map((s) => {
-                      const raw = rekap.siswa.nilai[s]?.[m];
-                      const ada = punya && typeof raw === "number" && Number.isFinite(raw);
-                      const v = ada ? raw : 0;
-                      const t = Math.max(0, Math.min(1, (v - 70) / 25));
-                      const isS5Pending = s === 5 && !ada;
-                      return (
-                        <div
-                          key={s}
-                          className="rounded-lg py-2 text-center text-[11px] font-semibold transition-all hover:scale-105"
-                          style={{
-                            background: ada
-                              ? `color-mix(in oklch, var(--color-chart-1) ${15 + t * 70}%, var(--color-card))`
-                              : "var(--color-muted)",
-                            color: ada && t > 0.55 ? "var(--color-primary-foreground)" : undefined,
-                          }}
-                          title={
-                            isS5Pending
-                              ? "Semester 5: Masih berlangsung / belum diinput oleh kurikulum sekolah"
-                              : `Semester ${s}: ${ada ? v.toFixed(1) : "Tidak ada nilai"}`
-                          }
-                        >
-                          <span className="block text-[8.5px] font-normal opacity-70">
-                            S{s}{isS5Pending ? "*" : ""}
-                          </span>
-                          {ada ? (
-                            v.toFixed(1)
-                          ) : isS5Pending ? (
-                            <span className="text-[9.5px] font-normal text-muted-foreground">Proses</span>
-                          ) : (
-                            "-"
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          <div className="mt-3 rounded-lg bg-muted/40 p-2 text-[11px] text-muted-foreground flex flex-wrap items-center justify-between gap-1.5">
-            <span>Rata-rata Pendukung: <strong className="text-foreground">{hasil.nilaiPendukung}</strong></span>
-            <span>Target Kalibrasi: <strong className="text-foreground">{hasil.passingGradeTarget ?? prodi.minAlumni}</strong></span>
-          </div>
-          <p className="mt-2 text-[10px] text-muted-foreground text-center">
-            {hasil.hasSem5
-              ? "*Semester 1–5 sudah lengkap; tetap pantau validasi TKA & ketetapan Indeks Sekolah PTN."
-              : "*Semester 5 belum masuk (masih S1–S4) dan/atau TKA belum lengkap. Hasil ini estimasi awal, bukan jaminan lolos."}
-          </p>
-        </Panel>
-      </div>
-
-      {/* ============================================================== */}
-      {/* PANEL SINERGI PORTOFOLIO & AUDIT KOMPARASI SNBP (P1 + P2)     */}
-      {/* ============================================================== */}
-      <Panel
-        className="mt-5 border-emerald-500/30 bg-gradient-to-br from-card via-card to-emerald-500/[0.02] shadow-sm"
-        headerIcon={<Scale className="size-4 text-emerald-600" />}
-        title="Evaluasi Sinergi Portofolio & Audit Regulasi SNBP (Pilihan 1 + Pilihan 2)"
-        description="Analisis matematis indeks gabungan berkorelasi, verifikasi kepatuhan wilayah Jawa Barat, dan audit hierarki keketatan jurusan."
-      >
-        {/* 3 Top Stat Cards */}
-        <div className="grid gap-3 sm:grid-cols-3 mb-4">
-          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5">
-            <div className="flex items-center justify-between text-xs text-emerald-900 dark:text-emerald-200">
-              <span className="font-semibold">Estimasi Indeks Gabungan (Non-Jaminan)</span>
-              <ShieldCheck className="size-4 text-emerald-600" />
-            </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="font-display text-3xl font-extrabold text-emerald-700 dark:text-emerald-300">
-                {portofolio.peluangKumulatif}%
-              </span>
-              <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
-                {portofolio.kategoriKumulatif}
-              </span>
-            </div>
-            <p className="mt-1 text-[10.5px] leading-snug text-emerald-800/85 dark:text-emerald-300/85">
-              Model korelasi (ρ≈0,65): P_maks + 0,35×(1−P_maks)×P_min · Kap konservatif ≤{p1Hasil.hasSem5 ? "82%" : "76%"}
-            </p>
-          </div>
-
-          <div
-            className={`rounded-xl border p-3.5 ${
-              portofolio.kepatuhanWilayah.lolos
-                ? "border-blue-500/30 bg-blue-500/10 text-blue-950 dark:text-blue-200"
-                : "border-rose-500/30 bg-rose-500/10 text-rose-950 dark:text-rose-200"
-            }`}
-          >
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold">Kepatuhan Wilayah Jabar</span>
-              {portofolio.kepatuhanWilayah.lolos ? (
-                <CheckCircle2 className="size-4 text-blue-600" />
-              ) : (
-                <AlertTriangle className="size-4 text-rose-600" />
-              )}
-            </div>
-            <div className="mt-2 font-bold text-base">
-              {portofolio.kepatuhanWilayah.status}
-            </div>
-            <p className="mt-1 text-[11px] opacity-85 leading-tight">
-              {portofolio.kepatuhanWilayah.catatan}
-            </p>
-          </div>
-
-          <div
-            className={`rounded-xl border p-3.5 ${
-              portofolio.hierarkiPilihan.valid
-                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-950 dark:text-emerald-200"
-                : "border-amber-500/30 bg-amber-500/10 text-amber-950 dark:text-amber-200"
-            }`}
-          >
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold">Audit Hierarki Pilihan</span>
-              {portofolio.hierarkiPilihan.valid ? (
-                <ShieldCheck className="size-4 text-emerald-600" />
-              ) : (
-                <AlertTriangle className="size-4 text-amber-600" />
-              )}
-            </div>
-            <div className="mt-2 font-bold text-base">
-              {portofolio.hierarkiPilihan.status}
-            </div>
-            <p className="mt-1 text-[11px] opacity-85 leading-tight">
-              {portofolio.hierarkiPilihan.catatan}
-            </p>
-          </div>
-        </div>
-
-        {/* Tabel Komparasi Head-to-Head */}
-        <div className="overflow-x-auto rounded-xl border border-border/80">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="border-b border-border bg-muted/60 text-muted-foreground font-semibold">
-                <th className="py-2.5 px-3">Parameter Analisis</th>
-                <th className="py-2.5 px-3 bg-primary/5 text-primary">
-                  Pilihan 1 (Pilihan Utama)
-                </th>
-                <th className="py-2.5 px-3 bg-emerald-500/5 text-emerald-700 dark:text-emerald-400">
-                  Pilihan 2 (Pilihan Pengaman)
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/60">
-              <tr>
-                <td className="py-2 px-3 font-medium text-muted-foreground">Perguruan Tinggi (PTN)</td>
-                <td className="py-2 px-3 font-semibold text-foreground bg-primary/[0.02]">
-                  {p1Ptn.nama} ({p1Ptn.singkatan}) · {p1Ptn.provinsi}
-                </td>
-                <td className="py-2 px-3 font-semibold text-foreground bg-emerald-500/[0.02]">
-                  {p2Ptn.nama} ({p2Ptn.singkatan}) · {p2Ptn.provinsi}
-                </td>
-              </tr>
-              <tr>
-                <td className="py-2 px-3 font-medium text-muted-foreground">Klasifikasi Tier & Daya Serap</td>
-                <td className="py-2 px-3 bg-primary/[0.02]">
-                  <span className="font-medium">Tier {p1Hasil.efekUrutan?.tierPTN}</span> · Dievaluasi Pertama (100% Kuota)
-                </td>
-                <td className="py-2 px-3 bg-emerald-500/[0.02]">
-                  <span className={`font-semibold ${p2Hasil.efekUrutan?.status === "Bahaya (Blunder)" ? "text-rose-600" : p2Hasil.efekUrutan?.status === "Peringatan" ? "text-amber-600" : "text-emerald-600"}`}>
-                    Tier {p2Hasil.efekUrutan?.tierPTN} ({p2Hasil.efekUrutan?.status})
-                  </span>
-                </td>
-              </tr>
-              <tr>
-                <td className="py-2 px-3 font-medium text-muted-foreground">Program Studi & Rumpun</td>
-                <td className="py-2 px-3 font-bold text-foreground bg-primary/[0.02]">
-                  {p1Prodi.nama} ({p1Prodi.rumpun})
-                </td>
-                <td className="py-2 px-3 font-bold text-foreground bg-emerald-500/[0.02]">
-                  {p2Prodi.nama} ({p2Prodi.rumpun})
-                </td>
-              </tr>
-              <tr>
-                <td className="py-2 px-3 font-medium text-muted-foreground">Peminat & Daya Tampung SNBP</td>
-                <td className="py-2 px-3 bg-primary/[0.02]">
-                  {p1Prodi.peminatSekarang.toLocaleString()} peminat / {p1Prodi.kuotaSnbp} kursi
-                </td>
-                <td className="py-2 px-3 bg-emerald-500/[0.02]">
-                  {p2Prodi.peminatSekarang.toLocaleString()} peminat / {p2Prodi.kuotaSnbp} kursi
-                </td>
-              </tr>
-              <tr>
-                <td className="py-2 px-3 font-medium text-muted-foreground">Rasio Keketatan Seleksi</td>
-                <td className="py-2 px-3 font-semibold text-foreground bg-primary/[0.02]">
-                  {p1Hasil.rasioKeketatan} : 1
-                </td>
-                <td className="py-2 px-3 font-semibold text-foreground bg-emerald-500/[0.02]">
-                  {p2Hasil.rasioKeketatan} : 1
-                </td>
-              </tr>
-              <tr>
-                <td className="py-2 px-3 font-medium text-muted-foreground">Passing Grade Target vs Siswa</td>
-                <td className="py-2 px-3 bg-primary/[0.02]">
-                  Target: {p1Hasil.passingGradeTarget} · Siswa: {p1Hasil.nilaiPendukung} (Selisih: {(p1Hasil.selisihGrade ?? 0) >= 0 ? "+" : ""}{(p1Hasil.selisihGrade ?? 0).toFixed(1)})
-                </td>
-                <td className="py-2 px-3 bg-emerald-500/[0.02]">
-                  Target: {p2Hasil.passingGradeTarget} · Siswa: {p2Hasil.nilaiPendukung} (Selisih: {(p2Hasil.selisihGrade ?? 0) >= 0 ? "+" : ""}{(p2Hasil.selisihGrade ?? 0).toFixed(1)})
-                </td>
-              </tr>
-              <tr>
-                <td className="py-2 px-3 font-medium text-muted-foreground">Estimasi Indeks Peluang SNBP</td>
-                <td className="py-2 px-3 bg-primary/[0.02]">
-                  <span className="font-extrabold text-base text-primary">{p1Hasil.peluang}%</span> ({p1Hasil.kategori})
-                </td>
-                <td className="py-2 px-3 bg-emerald-500/[0.02]">
-                  <span className="font-extrabold text-base text-emerald-600 dark:text-emerald-400">{p2Hasil.peluang}%</span> ({p2Hasil.kategori})
-                </td>
-              </tr>
-              <tr>
-                <td className="py-2 px-3 font-medium text-muted-foreground">Rekam Jejak Alumni SMA NU</td>
-                <td className="py-2 px-3 bg-primary/[0.02]">
-                  {p1Hasil.alumniAda ? `${p1Hasil.jumlahAlumni} Alumni (${p1Hasil.jumlahAlumniSnbp} SNBP)` : "Belum ada alumni (0 SNBP)"}
-                </td>
-                <td className="py-2 px-3 bg-emerald-500/[0.02]">
-                  {p2Hasil.alumniAda ? `${p2Hasil.jumlahAlumni} Alumni (${p2Hasil.jumlahAlumniSnbp} SNBP)` : "Belum ada alumni (0 SNBP)"}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        {/* Saran Strategis Portofolio untuk Konselor BK */}
-        <div className="mt-4 rounded-xl border border-border/80 bg-background/60 p-3.5">
-          <div className="flex items-center gap-2 text-xs font-bold text-foreground mb-2">
-            <Compass className="size-4 text-primary" />
-            <span>Rekomendasi Konseling Guru BK untuk Kombinasi P1 & P2:</span>
-          </div>
-          <ul className="space-y-1.5 text-xs text-muted-foreground">
-            {portofolio.saranBK.map((s, i) => (
-              <li key={i} className="flex items-start gap-2">
-                <span className="size-1.5 rounded-full bg-emerald-600 mt-1.5 shrink-0" />
-                <span className="leading-relaxed text-foreground/90">{s}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </Panel>
-
-      <div className="mt-5 grid gap-5 xl:grid-cols-2">
-        <Panel
-          title="Simulasi Nilai"
-          description="Ubah nilai mapel pendukung, AI menghitung ulang peluang secara langsung"
-          actions={
-            <Button variant="ghost" size="sm" onClick={() => setSimulasi({})}>
-              <RotateCcw className="size-4" /> Reset
-            </Button>
-          }
-        >
-          <div className="space-y-4">
-            {mapelSimulasi.map((m) => {
-              const asli = rekap.siswa.nilai[SEMESTER_TERAKHIR]?.[m] ?? 0;
-              const nilai = simulasi[m] ?? asli;
-              return (
-                <div key={m}>
-                  <div className="mb-1 flex items-center justify-between text-sm">
-                    <span className="font-medium">{m}</span>
-                    <span>
-                      <span className="text-muted-foreground">{asli.toFixed(1)} → </span>
-                      <strong className="text-primary">{nilai.toFixed(1)}</strong>
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={60}
-                    max={100}
-                    step={0.5}
-                    value={nilai}
-                    onChange={(e) => setSimulasi((prev) => ({ ...prev, [m]: Number(e.target.value) }))}
-                    className="w-full accent-[var(--color-primary)]"
-                  />
-                </div>
-              );
-            })}
-            {!mapelSimulasi.length ? (
-              <p className="text-sm text-muted-foreground">
-                Mata pelajaran pendukung prodi ini tidak tersedia pada jurusan siswa.
-              </p>
-            ) : null}
-          </div>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <StatCard label="Peluang Awal" value={`${hasilAsli.peluang}%`} hint={hasilAsli.kategori} />
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
-              label="Peluang Simulasi"
-              value={`${hasil.peluang}%`}
-              hint={hasil.kategori}
-              tone={hasil.peluang >= hasilAsli.peluang ? "success" : "warning"}
+              label="Rata-rata Rapor"
+              value={rapor.rataKeseluruhan.toFixed(2)}
+              hint={`KKM 75 · ${rapor.diBawahKKM.length} mapel di bawah KKM`}
+              tone={rapor.rataKeseluruhan >= 80 ? "success" : rapor.rataKeseluruhan >= 75 ? "default" : "warning"}
+            />
+            <StatCard
+              label="Tren Rapor"
+              value={`${rapor.trend > 0 ? "+" : ""}${rapor.trend}`}
+              hint={rapor.trendLabel}
+              tone={rapor.trendLabel === "Turun" ? "warning" : "success"}
+            />
+            <StatCard label="Konsistensi" value={`${rapor.konsistensi}%`} hint="stabilitas antar semester" />
+            <StatCard
+              label="Skor Akademik"
+              value={rekap.skor.toFixed(2)}
+              hint={showEligible ? `ranking #${rekap.rankSekolah} · ${rekap.eligible}` : "menunggu pengumuman eligible"}
             />
           </div>
-        </Panel>
 
-        <div className="space-y-5">
-          <Panel title="Analisis AI">
+          <div className="mt-4 grid gap-4 lg:grid-cols-2">
+            <div>
+              <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                Rata-rata per semester
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                {rapor.perSemester.map((p) => (
+                  <div key={p.semester} className="rounded-xl border border-border bg-muted/40 p-2 text-center">
+                    <p className="text-[11px] text-muted-foreground">Sem {p.semester}</p>
+                    <p className="font-display text-base font-bold">
+                      {p.nilai > 0 ? p.nilai.toFixed(2) : "—"}
+                    </p>
+                    {p.nilai === 0 && (
+                      <span className="text-[9.5px] text-muted-foreground/75 block">Belum ada</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+              <p className="mb-2 mt-4 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                Mapel perlu perbaikan
+              </p>
+              {rapor.diBawahKKM.length ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {rapor.diBawahKKM.map((m) => (
+                    <span
+                      key={m.mapel}
+                      className="rounded-lg bg-destructive/10 px-2 py-1 text-xs font-medium text-destructive"
+                    >
+                      {m.mapel} {m.nilai.toFixed(1)}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">Semua mapel di atas KKM.</p>
+              )}
+            </div>
             <ul className="space-y-2.5 text-sm">
-              {hasil.narasi.map((n, i) => (
+              {rapor.catatan.map((c, i) => (
                 <li key={i} className="flex gap-2.5">
                   <Brain className="mt-0.5 size-4 shrink-0 text-primary" />
-                  <span>{n}</span>
+                  <span>{c}</span>
                 </li>
               ))}
             </ul>
-          </Panel>
+          </div>
+        </Panel>
 
-          <Panel
-            title="Dasar Regulasi & Kebutuhan Kampus"
-            description="Ketentuan SNPMB/SNBP yang dipakai sebagai dasar perhitungan"
-          >
-            <ul className="space-y-2.5 text-sm">
-              {hasil.regulasi.map((r, i) => (
-                <li key={i} className="flex gap-2.5">
-                  <ScrollText className="mt-0.5 size-4 shrink-0 text-primary" />
-                  <span className="text-muted-foreground">{r}</span>
-                </li>
-              ))}
-            </ul>
-          </Panel>
+        <Panel
+          className="mb-5 border-border/80 shadow-xs"
+          title="Rekomendasi Pilihan 2 & Alternatif Serumpun (Alur Resmi SNBP)"
+          description={`Kaidah SNPMB: Pilihan 1 adalah target impian (${p1Prodi.nama} - ${p1Ptn.singkatan}). Pilihan 2 WAJIB berfungsi sebagai Opsi Pengaman (Safety Net) dengan peluang lebih realistis, dan minimal 1 PTN berada di Jawa Barat.`}
+        >
+          {/* Panduan Alur & Regulasi SNBP */}
+          <div className="mb-4 rounded-xl border border-primary/20 bg-primary/[0.03] p-3 text-xs leading-relaxed text-muted-foreground">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 pb-2 mb-2 font-semibold text-foreground">
+              <span className="flex items-center gap-1.5 text-xs text-primary">
+                <Compass className="size-4 text-primary" /> Alur & Kaidah Strategis Pemilihan SNBP 2026/2027
+              </span>
+              {p1Ptn.provinsi !== "Jawa Barat" ? (
+                <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-300 flex items-center gap-1">
+                  <AlertTriangle className="size-3" /> Pilihan 1 di Luar Jabar ({p1Ptn.provinsi}) → Pilihan 2 WAJIB di Jawa Barat
+                </span>
+              ) : (
+                <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
+                  <CheckCircle2 className="size-3" /> Pilihan 1 di Jawa Barat ({p1Ptn.singkatan})
+                </span>
+              )}
+            </div>
+            <div className="grid gap-2 sm:grid-cols-3 text-[11px]">
+              <div className="flex items-start gap-1.5">
+                <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-primary/20 text-[10px] font-bold text-primary">1</span>
+                <span><strong>Pilihan 1 (Utama):</strong> Target impian siswa ({p1Prodi.nama} - {p1Ptn.singkatan} · {p1Hasil.peluang}%).</span>
+              </div>
+              <div className="flex items-start gap-1.5">
+                <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">2</span>
+                <span><strong>Pilihan 2 (Pengaman):</strong> Wajib berpeluang lebih tinggi & bersaing di prodi serumpun yang lebih rasional.</span>
+              </div>
+              <div className="flex items-start gap-1.5">
+                <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-blue-500/20 text-[10px] font-bold text-blue-700 dark:text-blue-400">3</span>
+                <span><strong>Kepatuhan Wilayah:</strong> Jika 2 PTN berbeda, salah satunya mutlak di provinsi sekolah asal (Jawa Barat).</span>
+              </div>
+            </div>
+          </div>
 
+          <div className="grid gap-3.5 md:grid-cols-2 lg:grid-cols-3">
+            {terdekat.map(({ prodi: p, ptn: ptnTarget, hasil: h, kemiripan, alasan, adaAlumni, jumlahAlumni, kluster, peranSNBP, selisihPeluang, isJabar }) => (
+              <div
+                key={p.id}
+                className="flex flex-col justify-between rounded-xl border border-border/80 bg-card/60 p-3.5 text-sm shadow-2xs transition-all hover:border-primary/50 hover:shadow-xs hover:bg-muted/30"
+              >
+                <div>
+                  {/* Header Kartu: Peran SNBP + Delta vs Pilihan 1 */}
+                  <div className="flex items-center justify-between gap-2 mb-2 pb-2 border-b border-border/40">
+                    <BadgePeranSNBP peran={peranSNBP} />
+                    {selisihPeluang > 0 ? (
+                      <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10.5px] font-bold text-emerald-600 dark:text-emerald-400" title="Peluang lebih aman dibanding Pilihan 1">
+                        <TrendingUp className="size-2.5" /> +{selisihPeluang}% Lebih Aman
+                      </span>
+                    ) : selisihPeluang < 0 ? (
+                      <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10.5px] font-bold text-amber-600 dark:text-amber-400" title="Peluang lebih ketat dibanding Pilihan 1">
+                        <TrendingDown className="size-2.5" /> {selisihPeluang}% Lebih Ketat
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                        Setara Target
+                      </span>
+                    )}
+                  </div>
 
-          <Panel title="Rekomendasi Alternatif Pilihan 2 & Strategi">
-            <ul className="space-y-2.5">
-              {alternatif.map(({ prodi: p, ptn: ptnTarget, hasil: h, alasan, tag, adaAlumni, jumlahAlumni }) => (
-                <li
-                  key={p.id}
-                  className="rounded-xl border border-border bg-muted/40 p-3 text-sm transition-all hover:border-primary/50"
-                >
-                  <div className="flex items-start justify-between gap-3">
+                  {/* Nama Prodi & Kampus */}
+                  <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <p className="font-semibold text-foreground">{p.nama}</p>
-                        <span
-                          className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${
-                            tag === "Opsi Aman (Safety)"
-                              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                              : tag === "Sesuai Regulasi Jabar"
-                                ? "bg-blue-500/10 text-blue-600 dark:text-blue-400"
-                                : tag === "Rekomendasi Alumni"
-                                  ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
-                                  : "bg-muted text-muted-foreground"
-                          }`}
-                        >
-                          {tag}
-                        </span>
-                        {adaAlumni ? (
-                          <span className="flex items-center gap-1 text-[10px] text-amber-600 dark:text-amber-400 font-medium">
-                            <Award className="size-2.5" /> {jumlahAlumni} Alumni
-                          </span>
-                        ) : null}
-                      </div>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        {ptnTarget.nama} ({ptnTarget.singkatan}) · {ptnTarget.provinsi}
+                      <p className="font-semibold text-foreground text-sm leading-tight truncate">{p.nama}</p>
+                      <p className="text-xs text-muted-foreground truncate mt-0.5">
+                        {ptnTarget.singkatan} — {ptnTarget.nama}
                       </p>
                     </div>
                     <div className="shrink-0 text-right">
-                      <p className="font-bold text-primary">{h.peluang}%</p>
+                      <p className="font-bold text-primary text-base leading-tight">{h.peluang}%</p>
                       <KategoriBadge kategori={h.kategori} />
                     </div>
                   </div>
-                  <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">{alasan}</p>
-                  <div className="mt-2.5 flex items-center justify-between border-t border-border/50 pt-2 text-[11px]">
-                    <span className="text-muted-foreground">
-                      Kuota: <strong>{p.kuotaSnbp}</strong> · Keketatan: <strong>{h.rasioKeketatan}:1</strong>
+
+                  {/* Chips Metadata */}
+                  <div className="mt-2.5 flex flex-wrap gap-1">
+                    <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground border border-border/50">
+                      {kluster}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPtnId(p.ptnId);
-                        setProdiId(p.id);
-                        setSimulasi({});
-                      }}
-                      className="font-semibold text-primary hover:underline"
-                    >
-                      Analisis Prodi Ini →
-                    </button>
+                    <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                      {kemiripan}% Mirip
+                    </span>
+                    {adaAlumni ? (
+                      <span
+                        className={`rounded-md px-1.5 py-0.5 text-[10px] font-medium flex items-center gap-1 border ${h.jumlahAlumniSnbp > 0
+                            ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                            : "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20"
+                          }`}
+                      >
+                        <Award className="size-2.5" /> {jumlahAlumni} Alumni ({h.jumlahAlumniSnbp} SNBP)
+                      </span>
+                    ) : null}
+                    {isJabar ? (
+                      <span className="rounded-md bg-blue-500/10 px-1.5 py-0.5 text-[10px] font-medium text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                        Jawa Barat
+                      </span>
+                    ) : (
+                      <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                        {ptnTarget.provinsi}
+                      </span>
+                    )}
                   </div>
-                </li>
-              ))}
-            </ul>
-            <ul className="mt-4 space-y-2 text-sm">
-              {strategiAlternatif(hasil, rekap).map((s, i) => (
-                <li key={i} className="flex gap-2.5">
-                  <Sparkles className="mt-0.5 size-4 shrink-0 text-success" />
-                  <span>{s}</span>
-                </li>
-              ))}
-            </ul>
+
+                  {/* Statistik Keketatan, Kuota & Passing Grade */}
+                  <div className="mt-2.5 grid grid-cols-3 gap-1 rounded-lg bg-muted/50 p-2 text-center text-[10.5px]">
+                    <div>
+                      <span className="text-muted-foreground block text-[9.5px]">Keketatan</span>
+                      <strong className="font-semibold text-foreground">{h.rasioKeketatan}:1</strong>
+                    </div>
+                    <div className="border-x border-border/60">
+                      <span className="text-muted-foreground block text-[9.5px]">Daya Tampung</span>
+                      <strong className="font-semibold text-foreground">{p.kuotaSnbp} Kursi</strong>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground block text-[9.5px]">Target Kalibrasi</span>
+                      <strong className="font-semibold text-foreground">{h.passingGradeTarget}</strong>
+                    </div>
+                  </div>
+
+                  {/* Rationale Alur SNBP */}
+                  <p className="mt-2.5 text-[11px] leading-relaxed text-muted-foreground line-clamp-2">
+                    {alasan}
+                  </p>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="mt-3.5 flex items-center justify-between border-t border-border/60 pt-2.5 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPilihanKe("2");
+                      setPtnId(p.ptnId);
+                      setProdiId(p.id);
+                      setSimulasi({});
+                    }}
+                    className="rounded-md bg-primary/10 hover:bg-primary/20 text-primary px-2.5 py-1 text-[11px] font-semibold transition-colors"
+                  >
+                    Jadikan Pilihan 2
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPtnId(p.ptnId);
+                      setProdiId(p.id);
+                      setSimulasi({});
+                    }}
+                    className="text-[11px] font-semibold text-muted-foreground hover:text-foreground hover:underline transition-colors"
+                  >
+                    Simulasi Pilihan Ini →
+                  </button>
+                </div>
+              </div>
+            ))}
+            {!terdekat.length ? (
+              <p className="col-span-3 text-sm text-muted-foreground">Belum ada prodi serumpun di PTN lain pada database.</p>
+            ) : null}
+          </div>
+        </Panel>
+
+
+        <div className="grid gap-5 xl:grid-cols-3">
+          {/* PANEL 1: HASIL PREDIKSI AI (PILIHAN 1 / PILIHAN 2) */}
+          <Panel
+            title={`Hasil Prediksi AI — ${isP2Active ? "Pilihan 2 (Cadangan / Pengaman)" : "Pilihan 1 (Pilihan Utama)"}`}
+            description={`${prodi.nama} (${ptn.singkatan}) · ${ptn.provinsi}`}
+            className="xl:col-span-1"
+          >
+            <div className="relative h-56">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie data={donut} dataKey="value" innerRadius={70} outerRadius={95} startAngle={90} endAngle={-270} stroke="none">
+                    <Cell fill={isP2Active ? "#10b981" : "var(--color-chart-1)"} />
+                    <Cell fill="var(--color-muted)" />
+                  </Pie>
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                <span className={`font-display text-4xl font-bold ${isP2Active ? "text-emerald-600 dark:text-emerald-400" : "text-gradient-brand"}`}>
+                  {hasil.peluang}%
+                </span>
+                <span className="text-[11px] text-muted-foreground">indeks estimasi (non-jaminan)</span>
+              </div>
+            </div>
+
+            {/* Badge Status */}
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
+              <KategoriBadge kategori={hasil.kategori} />
+              <Pill tone="info">Kelengkapan Data {hasil.confidence}%</Pill>
+              {isP2Active ? (
+                <Pill
+                  tone={
+                    hasil.efekUrutan?.status === "Bahaya (Blunder)"
+                      ? "danger"
+                      : hasil.efekUrutan?.status === "Peringatan"
+                        ? "warning"
+                        : "success"
+                  }
+                >
+                  Pilihan 2: {hasil.efekUrutan?.status} (Tier {hasil.efekUrutan?.tierPTN})
+                </Pill>
+              ) : (
+                <Pill tone="info">Pilihan 1: Prioritas Utama (100% Kuota)</Pill>
+              )}
+              {hasil.lintasJurusan === "Linear" ? (
+                <Pill tone="success">Linear ({rekap.siswa.jurusan} → {prodi.rumpun})</Pill>
+              ) : hasil.lintasJurusan === "IPA ke Soshum" ? (
+                <Pill tone="warning">Lintas Jurusan (IPA → Soshum)</Pill>
+              ) : (
+                <Pill tone="danger">Lintas Jurusan (IPS → Saintek)</Pill>
+              )}
+              {!showEligible ? (
+                <Pill tone="muted">Status Eligible: Belum Diumumkan</Pill>
+              ) : rekap.eligible === "Eligible" ? (
+                <Pill tone="success">Eligible SNBP (40%)</Pill>
+              ) : rekap.eligible === "Cadangan" ? (
+                <Pill tone="info">Cadangan Kuota</Pill>
+              ) : rekap.eligible.includes("Diskualifikasi") ? (
+                <Pill tone="danger">Diskualifikasi SP</Pill>
+              ) : (
+                <Pill tone="warning">Non-Eligible</Pill>
+              )}
+              {hasil.alumniAda ? (
+                <Pill tone={hasil.jumlahAlumniSnbp > 0 ? "success" : "warning"}>
+                  Alumni: {hasil.jumlahAlumni} ({hasil.jumlahAlumniSnbp} SNBP)
+                </Pill>
+              ) : (
+                <Pill tone="muted">Belum Ada Alumni (0 SNBP)</Pill>
+              )}
+              {Object.keys(simulasi).length ? (
+                <Pill tone={hasil.peluang >= hasilAsli.peluang ? "success" : "danger"}>
+                  Simulasi {hasil.peluang - hasilAsli.peluang > 0 ? "+" : ""}
+                  {(hasil.peluang - hasilAsli.peluang).toFixed(1)} poin
+                </Pill>
+              ) : null}
+            </div>
+
+            {/* Grid 4 Metrik Kunci */}
+            <div className="mt-4 grid grid-cols-2 gap-2 text-center text-xs">
+              <div className="rounded-xl bg-muted/60 p-2.5">
+                <p className="text-[11px] text-muted-foreground">Rasio Keketatan</p>
+                <p className="font-display mt-1 text-sm font-bold text-foreground">{hasil.rasioKeketatan} : 1</p>
+              </div>
+              <div className="rounded-xl bg-muted/60 p-2.5">
+                <p className="text-[11px] text-muted-foreground">Nilai Siswa (Pendukung)</p>
+                <p className="font-display mt-1 text-sm font-bold text-foreground">{hasil.nilaiPendukung}</p>
+              </div>
+              <div className="rounded-xl bg-muted/60 p-2.5">
+                <p className="text-[11px] text-muted-foreground">Target Kalibrasi (Tier & Rasio)</p>
+                <p className="font-display mt-1 text-sm font-bold text-foreground">{hasil.passingGradeTarget ?? prodi.gradeSekarang}</p>
+              </div>
+              <div className="rounded-xl bg-muted/60 p-2.5">
+                <p className="text-[11px] text-muted-foreground">Selisih vs Target</p>
+                <p className={`font-display mt-1 text-sm font-bold ${(hasil.selisihGrade ?? 0) >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+                  {(hasil.selisihGrade ?? 0) >= 0 ? "+" : ""}{(hasil.selisihGrade ?? 0).toFixed(1)} poin
+                </p>
+              </div>
+            </div>
+
+            {/* Rekomendasi Aksi Guru BK */}
+            <div className="mt-4 rounded-xl border border-primary/20 bg-primary/5 p-3 text-xs leading-relaxed">
+              <div className="flex items-center gap-1.5 font-semibold text-primary">
+                <Sparkles className="size-3.5" /> Rekomendasi Aksi Guru BK
+              </div>
+              <p className="mt-1 text-foreground/90">{hasil.rekomendasiAksi}</p>
+              {isP2Active && hasil.efekUrutan && (
+                <p className="mt-2 border-t border-primary/10 pt-1.5 text-[11px] text-muted-foreground">
+                  <strong className="text-foreground">Karakteristik Pilihan 2:</strong> {hasil.efekUrutan.catatan}
+                </p>
+              )}
+            </div>
           </Panel>
 
+          {/* PANEL 2: RADAR FAKTOR PENILAIAN AI (DUAL KOMPARASI P1 VS P2) */}
+          <Panel
+            title="Radar Faktor Penilaian AI"
+            description={`Komparasi 8 Dimensi: P1 (${p1Ptn.singkatan}) vs P2 (${p2Ptn.singkatan})`}
+          >
+            <div className="h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <RadarChart cx="50%" cy="50%" outerRadius="55%" margin={{ top: 12, right: 35, bottom: 12, left: 35 }} data={radarDualData}>
+                  <PolarGrid stroke="var(--color-border)" />
+                  <PolarAngleAxis dataKey="label" fontSize={10} tick={{ fill: "currentColor", fontSize: 10 }} />
+                  <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
+                  <Tooltip
+                    contentStyle={{
+                      borderRadius: 12,
+                      fontSize: 12,
+                      background: "var(--color-card)",
+                      border: "1px solid var(--color-border)",
+                    }}
+                  />
+                  <Legend wrapperStyle={{ fontSize: 11, paddingTop: 6 }} />
+                  <Radar
+                    name={`Pilihan 1: ${p1Ptn.singkatan} (${p1Prodi.nama.slice(0, 14)}...)`}
+                    dataKey="p1"
+                    stroke="#2563eb"
+                    fill="#2563eb"
+                    fillOpacity={isP2Active ? 0.15 : 0.4}
+                    strokeWidth={isP2Active ? 1.5 : 2.5}
+                  />
+                  <Radar
+                    name={`Pilihan 2: ${p2Ptn.singkatan} (${p2Prodi.nama.slice(0, 14)}...)`}
+                    dataKey="p2"
+                    stroke="#10b981"
+                    fill="#10b981"
+                    fillOpacity={isP2Active ? 0.4 : 0.15}
+                    strokeWidth={isP2Active ? 2.5 : 1.5}
+                  />
+                </RadarChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="mt-2 flex items-center justify-between text-[11px] text-muted-foreground border-t border-border/50 pt-2">
+              <span>Biru: Pilihan 1 ({p1Hasil.peluang}%)</span>
+              <span>Hijau: Pilihan 2 ({p2Hasil.peluang}%)</span>
+              <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                Indeks Gabungan: {portofolio.peluangKumulatif}%
+              </span>
+            </div>
+          </Panel>
+
+          {/* PANEL 3: HEATMAP NILAI MAPEL PENDUKUNG */}
+          <Panel
+            title="Heatmap Nilai Mapel Pendukung"
+            description={`${prodi.nama} (${ptn.singkatan}) — Semester 1–4 (S5 Berjalan)`}
+          >
+            <div className="space-y-2.5">
+              {prodi.mapelPendukung.map((m) => {
+                const punya = Object.keys(rekap.siswa.nilai[1] || {}).includes(m);
+                return (
+                  <div key={m}>
+                    <div className="mb-1 flex justify-between text-xs">
+                      <span className="font-medium text-foreground">{m}</span>
+                      {!punya ? <span className="text-muted-foreground">tidak diambil</span> : null}
+                    </div>
+                    <div className="grid grid-cols-5 gap-1.5">
+                      {SEMESTERS.map((s) => {
+                        const raw = rekap.siswa.nilai[s]?.[m];
+                        const ada = punya && typeof raw === "number" && Number.isFinite(raw);
+                        const v = ada ? raw : 0;
+                        const t = Math.max(0, Math.min(1, (v - 70) / 25));
+                        const isS5Pending = s === 5 && !ada;
+                        return (
+                          <div
+                            key={s}
+                            className="rounded-lg py-2 text-center text-[11px] font-semibold transition-all hover:scale-105"
+                            style={{
+                              background: ada
+                                ? `color-mix(in oklch, var(--color-chart-1) ${15 + t * 70}%, var(--color-card))`
+                                : "var(--color-muted)",
+                              color: ada && t > 0.55 ? "var(--color-primary-foreground)" : undefined,
+                            }}
+                            title={
+                              isS5Pending
+                                ? "Semester 5: Masih berlangsung / belum diinput oleh kurikulum sekolah"
+                                : `Semester ${s}: ${ada ? v.toFixed(1) : "Tidak ada nilai"}`
+                            }
+                          >
+                            <span className="block text-[8.5px] font-normal opacity-70">
+                              S{s}{isS5Pending ? "*" : ""}
+                            </span>
+                            {ada ? (
+                              v.toFixed(1)
+                            ) : isS5Pending ? (
+                              <span className="text-[9.5px] font-normal text-muted-foreground">Proses</span>
+                            ) : (
+                              "-"
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="mt-3 rounded-lg bg-muted/40 p-2 text-[11px] text-muted-foreground flex flex-wrap items-center justify-between gap-1.5">
+              <span>Rata-rata Pendukung: <strong className="text-foreground">{hasil.nilaiPendukung}</strong></span>
+              <span>Target Kalibrasi: <strong className="text-foreground">{hasil.passingGradeTarget ?? prodi.minAlumni}</strong></span>
+            </div>
+            <p className="mt-2 text-[10px] text-muted-foreground text-center">
+              {hasil.hasSem5
+                ? "*Semester 1–5 sudah lengkap; tetap pantau validasi TKA & ketetapan Indeks Sekolah PTN."
+                : "*Semester 5 belum masuk (masih S1–S4) dan/atau TKA belum lengkap. Hasil ini estimasi awal, bukan jaminan lolos."}
+            </p>
+          </Panel>
         </div>
-      </div>
+
+        {/* ============================================================== */}
+        {/* PANEL SINERGI PORTOFOLIO & AUDIT KOMPARASI SNBP (P1 + P2)     */}
+        {/* ============================================================== */}
+        <Panel
+          className="mt-5 border-emerald-500/30 bg-gradient-to-br from-card via-card to-emerald-500/[0.02] shadow-sm"
+          headerIcon={<Scale className="size-4 text-emerald-600" />}
+          title="Evaluasi Sinergi Portofolio & Audit Regulasi SNBP (Pilihan 1 + Pilihan 2)"
+          description="Analisis matematis indeks gabungan berkorelasi, verifikasi kepatuhan wilayah Jawa Barat, dan audit hierarki keketatan jurusan."
+        >
+          {/* 3 Top Stat Cards */}
+          <div className="grid gap-3 sm:grid-cols-3 mb-4">
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5">
+              <div className="flex items-center justify-between text-xs text-emerald-900 dark:text-emerald-200">
+                <span className="font-semibold">Estimasi Indeks Gabungan (Non-Jaminan)</span>
+                <ShieldCheck className="size-4 text-emerald-600" />
+              </div>
+              <div className="mt-2 flex items-baseline gap-2">
+                <span className="font-display text-3xl font-extrabold text-emerald-700 dark:text-emerald-300">
+                  {portofolio.peluangKumulatif}%
+                </span>
+                <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                  {portofolio.kategoriKumulatif}
+                </span>
+              </div>
+              <p className="mt-1 text-[10.5px] leading-snug text-emerald-800/85 dark:text-emerald-300/85">
+                Model korelasi (ρ≈0,65): P_maks + 0,35×(1−P_maks)×P_min · Kap konservatif ≤{p1Hasil.hasSem5 ? "82%" : "76%"}
+              </p>
+            </div>
+
+            <div
+              className={`rounded-xl border p-3.5 ${portofolio.kepatuhanWilayah.lolos
+                  ? "border-blue-500/30 bg-blue-500/10 text-blue-950 dark:text-blue-200"
+                  : "border-rose-500/30 bg-rose-500/10 text-rose-950 dark:text-rose-200"
+                }`}
+            >
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold">Kepatuhan Wilayah Jabar</span>
+                {portofolio.kepatuhanWilayah.lolos ? (
+                  <CheckCircle2 className="size-4 text-blue-600" />
+                ) : (
+                  <AlertTriangle className="size-4 text-rose-600" />
+                )}
+              </div>
+              <div className="mt-2 font-bold text-base">
+                {portofolio.kepatuhanWilayah.status}
+              </div>
+              <p className="mt-1 text-[11px] opacity-85 leading-tight">
+                {portofolio.kepatuhanWilayah.catatan}
+              </p>
+            </div>
+
+            <div
+              className={`rounded-xl border p-3.5 ${portofolio.hierarkiPilihan.valid
+                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-950 dark:text-emerald-200"
+                  : "border-amber-500/30 bg-amber-500/10 text-amber-950 dark:text-amber-200"
+                }`}
+            >
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold">Audit Hierarki Pilihan</span>
+                {portofolio.hierarkiPilihan.valid ? (
+                  <ShieldCheck className="size-4 text-emerald-600" />
+                ) : (
+                  <AlertTriangle className="size-4 text-amber-600" />
+                )}
+              </div>
+              <div className="mt-2 font-bold text-base">
+                {portofolio.hierarkiPilihan.status}
+              </div>
+              <p className="mt-1 text-[11px] opacity-85 leading-tight">
+                {portofolio.hierarkiPilihan.catatan}
+              </p>
+            </div>
+          </div>
+
+          {/* Tabel Komparasi Head-to-Head */}
+          <div className="overflow-x-auto rounded-xl border border-border/80">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-border bg-muted/60 text-muted-foreground font-semibold">
+                  <th className="py-2.5 px-3">Parameter Analisis</th>
+                  <th className="py-2.5 px-3 bg-primary/5 text-primary">
+                    Pilihan 1 (Pilihan Utama)
+                  </th>
+                  <th className="py-2.5 px-3 bg-emerald-500/5 text-emerald-700 dark:text-emerald-400">
+                    Pilihan 2 (Pilihan Pengaman)
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/60">
+                <tr>
+                  <td className="py-2 px-3 font-medium text-muted-foreground">Perguruan Tinggi (PTN)</td>
+                  <td className="py-2 px-3 font-semibold text-foreground bg-primary/[0.02]">
+                    {p1Ptn.nama} ({p1Ptn.singkatan}) · {p1Ptn.provinsi}
+                  </td>
+                  <td className="py-2 px-3 font-semibold text-foreground bg-emerald-500/[0.02]">
+                    {p2Ptn.nama} ({p2Ptn.singkatan}) · {p2Ptn.provinsi}
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-2 px-3 font-medium text-muted-foreground">Klasifikasi Tier & Daya Serap</td>
+                  <td className="py-2 px-3 bg-primary/[0.02]">
+                    <span className="font-medium">Tier {p1Hasil.efekUrutan?.tierPTN}</span> · Dievaluasi Pertama (100% Kuota)
+                  </td>
+                  <td className="py-2 px-3 bg-emerald-500/[0.02]">
+                    <span className={`font-semibold ${p2Hasil.efekUrutan?.status === "Bahaya (Blunder)" ? "text-rose-600" : p2Hasil.efekUrutan?.status === "Peringatan" ? "text-amber-600" : "text-emerald-600"}`}>
+                      Tier {p2Hasil.efekUrutan?.tierPTN} ({p2Hasil.efekUrutan?.status})
+                    </span>
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-2 px-3 font-medium text-muted-foreground">Program Studi & Rumpun</td>
+                  <td className="py-2 px-3 font-bold text-foreground bg-primary/[0.02]">
+                    {p1Prodi.nama} ({p1Prodi.rumpun})
+                  </td>
+                  <td className="py-2 px-3 font-bold text-foreground bg-emerald-500/[0.02]">
+                    {p2Prodi.nama} ({p2Prodi.rumpun})
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-2 px-3 font-medium text-muted-foreground">Peminat & Daya Tampung SNBP</td>
+                  <td className="py-2 px-3 bg-primary/[0.02]">
+                    {p1Prodi.peminatSekarang.toLocaleString()} peminat / {p1Prodi.kuotaSnbp} kursi
+                  </td>
+                  <td className="py-2 px-3 bg-emerald-500/[0.02]">
+                    {p2Prodi.peminatSekarang.toLocaleString()} peminat / {p2Prodi.kuotaSnbp} kursi
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-2 px-3 font-medium text-muted-foreground">Rasio Keketatan Seleksi</td>
+                  <td className="py-2 px-3 font-semibold text-foreground bg-primary/[0.02]">
+                    {p1Hasil.rasioKeketatan} : 1
+                  </td>
+                  <td className="py-2 px-3 font-semibold text-foreground bg-emerald-500/[0.02]">
+                    {p2Hasil.rasioKeketatan} : 1
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-2 px-3 font-medium text-muted-foreground">Passing Grade Target vs Siswa</td>
+                  <td className="py-2 px-3 bg-primary/[0.02]">
+                    Target: {p1Hasil.passingGradeTarget} · Siswa: {p1Hasil.nilaiPendukung} (Selisih: {(p1Hasil.selisihGrade ?? 0) >= 0 ? "+" : ""}{(p1Hasil.selisihGrade ?? 0).toFixed(1)})
+                  </td>
+                  <td className="py-2 px-3 bg-emerald-500/[0.02]">
+                    Target: {p2Hasil.passingGradeTarget} · Siswa: {p2Hasil.nilaiPendukung} (Selisih: {(p2Hasil.selisihGrade ?? 0) >= 0 ? "+" : ""}{(p2Hasil.selisihGrade ?? 0).toFixed(1)})
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-2 px-3 font-medium text-muted-foreground">Estimasi Indeks Peluang SNBP</td>
+                  <td className="py-2 px-3 bg-primary/[0.02]">
+                    <span className="font-extrabold text-base text-primary">{p1Hasil.peluang}%</span> ({p1Hasil.kategori})
+                  </td>
+                  <td className="py-2 px-3 bg-emerald-500/[0.02]">
+                    <span className="font-extrabold text-base text-emerald-600 dark:text-emerald-400">{p2Hasil.peluang}%</span> ({p2Hasil.kategori})
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-2 px-3 font-medium text-muted-foreground">Rekam Jejak Alumni SMA NU</td>
+                  <td className="py-2 px-3 bg-primary/[0.02]">
+                    {p1Hasil.alumniAda ? `${p1Hasil.jumlahAlumni} Alumni (${p1Hasil.jumlahAlumniSnbp} SNBP)` : "Belum ada alumni (0 SNBP)"}
+                  </td>
+                  <td className="py-2 px-3 bg-emerald-500/[0.02]">
+                    {p2Hasil.alumniAda ? `${p2Hasil.jumlahAlumni} Alumni (${p2Hasil.jumlahAlumniSnbp} SNBP)` : "Belum ada alumni (0 SNBP)"}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          {/* Saran Strategis Portofolio untuk Konselor BK */}
+          <div className="mt-4 rounded-xl border border-border/80 bg-background/60 p-3.5">
+            <div className="flex items-center gap-2 text-xs font-bold text-foreground mb-2">
+              <Compass className="size-4 text-primary" />
+              <span>Rekomendasi Konseling Guru BK untuk Kombinasi P1 & P2:</span>
+            </div>
+            <ul className="space-y-1.5 text-xs text-muted-foreground">
+              {portofolio.saranBK.map((s, i) => (
+                <li key={i} className="flex items-start gap-2">
+                  <span className="size-1.5 rounded-full bg-emerald-600 mt-1.5 shrink-0" />
+                  <span className="leading-relaxed text-foreground/90">{s}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </Panel>
+
+        <div className="mt-5 grid gap-5 xl:grid-cols-2">
+          <Panel
+            title="Simulasi Nilai"
+            description="Ubah nilai mapel pendukung, AI menghitung ulang peluang secara langsung"
+            actions={
+              <Button variant="ghost" size="sm" onClick={() => setSimulasi({})}>
+                <RotateCcw className="size-4" /> Reset
+              </Button>
+            }
+          >
+            <div className="space-y-4">
+              {mapelSimulasi.map((m) => {
+                const asli = rekap.siswa.nilai[SEMESTER_TERAKHIR]?.[m] ?? 0;
+                const nilai = simulasi[m] ?? asli;
+                return (
+                  <div key={m}>
+                    <div className="mb-1 flex items-center justify-between text-sm">
+                      <span className="font-medium">{m}</span>
+                      <span>
+                        <span className="text-muted-foreground">{asli.toFixed(1)} → </span>
+                        <strong className="text-primary">{nilai.toFixed(1)}</strong>
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={60}
+                      max={100}
+                      step={0.5}
+                      value={nilai}
+                      onChange={(e) => setSimulasi((prev) => ({ ...prev, [m]: Number(e.target.value) }))}
+                      className="w-full accent-[var(--color-primary)]"
+                    />
+                  </div>
+                );
+              })}
+              {!mapelSimulasi.length ? (
+                <p className="text-sm text-muted-foreground">
+                  Mata pelajaran pendukung prodi ini tidak tersedia pada jurusan siswa.
+                </p>
+              ) : null}
+            </div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <StatCard label="Peluang Awal" value={`${hasilAsli.peluang}%`} hint={hasilAsli.kategori} />
+              <StatCard
+                label="Peluang Simulasi"
+                value={`${hasil.peluang}%`}
+                hint={hasil.kategori}
+                tone={hasil.peluang >= hasilAsli.peluang ? "success" : "warning"}
+              />
+            </div>
+          </Panel>
+
+          <div className="space-y-5">
+            <Panel title="Analisis AI">
+              <ul className="space-y-2.5 text-sm">
+                {hasil.narasi.map((n, i) => (
+                  <li key={i} className="flex gap-2.5">
+                    <Brain className="mt-0.5 size-4 shrink-0 text-primary" />
+                    <span>{n}</span>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+
+            <Panel
+              title="Dasar Regulasi & Kebutuhan Kampus"
+              description="Ketentuan SNPMB/SNBP yang dipakai sebagai dasar perhitungan"
+            >
+              <ul className="space-y-2.5 text-sm">
+                {hasil.regulasi.map((r, i) => (
+                  <li key={i} className="flex gap-2.5">
+                    <ScrollText className="mt-0.5 size-4 shrink-0 text-primary" />
+                    <span className="text-muted-foreground">{r}</span>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+
+
+            <Panel title="Rekomendasi Alternatif Pilihan 2 & Strategi">
+              <ul className="space-y-2.5">
+                {alternatif.map(({ prodi: p, ptn: ptnTarget, hasil: h, alasan, tag, adaAlumni, jumlahAlumni }) => (
+                  <li
+                    key={p.id}
+                    className="rounded-xl border border-border bg-muted/40 p-3 text-sm transition-all hover:border-primary/50"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="font-semibold text-foreground">{p.nama}</p>
+                          <span
+                            className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${tag === "Opsi Aman (Safety)"
+                                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                                : tag === "Sesuai Regulasi Jabar"
+                                  ? "bg-blue-500/10 text-blue-600 dark:text-blue-400"
+                                  : tag === "Rekomendasi Alumni"
+                                    ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                                    : "bg-muted text-muted-foreground"
+                              }`}
+                          >
+                            {tag}
+                          </span>
+                          {adaAlumni ? (
+                            <span className="flex items-center gap-1 text-[10px] text-amber-600 dark:text-amber-400 font-medium">
+                              <Award className="size-2.5" /> {jumlahAlumni} Alumni
+                            </span>
+                          ) : null}
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {ptnTarget.nama} ({ptnTarget.singkatan}) · {ptnTarget.provinsi}
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="font-bold text-primary">{h.peluang}%</p>
+                        <KategoriBadge kategori={h.kategori} />
+                      </div>
+                    </div>
+                    <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">{alasan}</p>
+                    <div className="mt-2.5 flex items-center justify-between border-t border-border/50 pt-2 text-[11px]">
+                      <span className="text-muted-foreground">
+                        Kuota: <strong>{p.kuotaSnbp}</strong> · Keketatan: <strong>{h.rasioKeketatan}:1</strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPtnId(p.ptnId);
+                          setProdiId(p.id);
+                          setSimulasi({});
+                        }}
+                        className="font-semibold text-primary hover:underline"
+                      >
+                        Analisis Prodi Ini →
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <ul className="mt-4 space-y-2 text-sm">
+                {strategiAlternatif(hasil, rekap).map((s, i) => (
+                  <li key={i} className="flex gap-2.5">
+                    <Sparkles className="mt-0.5 size-4 shrink-0 text-success" />
+                    <span>{s}</span>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+
+          </div>
+        </div>
       </div>
 
       {/* MODAL DIALOG SURAT PERNYATAAN & PAKTA INTEGRITAS KOMITMEN SNBP */}
