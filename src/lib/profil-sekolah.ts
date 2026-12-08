@@ -34,6 +34,7 @@ export interface ProfilSekolah {
   tahunPelajaran: string;
   semester: "Ganjil" | "Genap";
   kuotaSnbpPersen: number;
+  tampilkanEligible?: boolean;
   kotaTandaTangan: string;
   visi: string;
   misi: string[];
@@ -73,6 +74,7 @@ export const DEFAULT_PROFIL_SEKOLAH: ProfilSekolah = {
   tahunPelajaran: "2026/2027",
   semester: "Ganjil",
   kuotaSnbpPersen: 40,
+  tampilkanEligible: false,
   kotaTandaTangan: "Indramayu",
   visi: "Terwujudnya Generasi Ahlussunnah wal Jama'ah yang Berakhlakul Karimah, Unggul dalam Prestasi Akademik, dan Berdaya Saing Global.",
   misi: [

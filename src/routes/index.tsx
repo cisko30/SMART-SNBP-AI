@@ -4,6 +4,8 @@ import {
   AlertTriangle,
   Award,
   CalendarDays,
+  Eye,
+  EyeOff,
   GraduationCap,
   LineChart as LineChartIcon,
   Sparkle,
@@ -30,9 +32,11 @@ import {
   SEMESTERS,
   getSiswaVersion,
   ptnById,
+  saveProfilSekolah,
   subscribeSiswa,
   useProfilSekolah,
 } from "@/lib/data";
+import { useAuth } from "@/lib/auth";
 import { getNilaiVersion, subscribeNilai } from "@/lib/import-nilai";
 import { JADWAL_PTN_PTS, evaluateStatusJadwal } from "@/lib/jadwal";
 import { getRekap, prediksi } from "@/lib/analysis";
@@ -61,6 +65,9 @@ export const Route = createFileRoute("/")({
 
 function Dashboard() {
   const profil = useProfilSekolah();
+  const { session } = useAuth();
+  const isGuruBK = session?.role === "admin_bk";
+  const showEligible = Boolean(profil.tampilkanEligible);
   const [persen, setPersen] = useState(profil.kuotaSnbpPersen || 40);
   const [dataVer, setDataVer] = useState(() => getSiswaVersion() + getNilaiVersion());
 
@@ -189,6 +196,49 @@ function Dashboard() {
         </div>
       </div>
 
+      {/* Banner Kontrol Pengumuman Eligible (Khusus Guru BK) */}
+      {isGuruBK && (
+        <div
+          className={`mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs shadow-2xs ${
+            showEligible
+              ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-950 dark:text-emerald-200"
+              : "border-amber-500/40 bg-amber-500/10 text-amber-950 dark:text-amber-200"
+          }`}
+        >
+          <div className="flex items-center gap-2.5">
+            {showEligible ? (
+              <Eye className="size-4 shrink-0 text-emerald-600" />
+            ) : (
+              <EyeOff className="size-4 shrink-0 text-amber-600" />
+            )}
+            <span>
+              {showEligible
+                ? "Status & Peringkat Siswa Eligible saat ini DITAMPILKAN (Sudah Diumumkan)."
+                : "Status & Peringkat Siswa Eligible saat ini DISEMBUNYIKAN sementara (Belum Diumumkan)."}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => saveProfilSekolah({ tampilkanEligible: !showEligible })}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold shadow-xs transition-colors ${
+              showEligible
+                ? "bg-amber-600 text-white hover:bg-amber-700"
+                : "bg-emerald-600 text-white hover:bg-emerald-700"
+            }`}
+          >
+            {showEligible ? (
+              <>
+                <EyeOff className="size-3.5" /> Sembunyikan Eligible
+              </>
+            ) : (
+              <>
+                <Eye className="size-3.5" /> Umumkan / Tampilkan Eligible
+              </>
+            )}
+          </button>
+        </div>
+      )}
+
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Total Siswa Kelas XII"
@@ -198,10 +248,10 @@ function Dashboard() {
         />
         <StatCard
           label="Siswa Eligible"
-          value={eligible.length}
-          hint={`${cadangan.length} cadangan · kuota ${persen}%`}
+          value={showEligible ? eligible.length : "Disembunyikan"}
+          hint={showEligible ? `${cadangan.length} cadangan · kuota ${persen}%` : "Menunggu pengumuman resmi"}
           icon={<Award className="size-4.5" />}
-          tone="success"
+          tone={showEligible ? "success" : "warning"}
         />
         <StatCard
           label="Rata-rata Peluang SNBP"
@@ -308,60 +358,80 @@ function Dashboard() {
 
       <div className="mt-5 grid gap-5 xl:grid-cols-3">
         <Panel
-          title={`Top ${Math.min(40, eligible.length)} Siswa Eligible`}
-          description="Ranking sekolah berdasarkan nilai murni + prestasi"
+          title={showEligible ? `Top ${Math.min(40, eligible.length)} Siswa Eligible` : "Daftar Siswa Eligible (Disembunyikan)"}
+          description={showEligible ? "Ranking sekolah berdasarkan nilai murni rapor" : "Akan ditampilkan kembali setelah pengumuman resmi oleh Guru BK"}
           className="xl:col-span-2"
         >
-          <div className="max-h-96 overflow-auto rounded-xl border border-border">
-            <table className="w-full text-sm">
-              <thead className="sticky top-0 bg-muted/80 backdrop-blur">
-                <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
-                  <th className="px-3 py-2">#</th>
-                  <th className="px-3 py-2">Nama</th>
-                  <th className="px-3 py-2">Kelas</th>
-                  <th className="px-3 py-2">Skor</th>
-                  <th className="px-3 py-2">Tren</th>
-                  <th className="px-3 py-2">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {eligible.slice(0, 40).map((r) => (
-                  <tr key={r.siswa.id} className="border-t border-border/70 hover:bg-muted/50">
-                    <td className="px-3 py-2 font-semibold text-muted-foreground">{r.rankSekolah}</td>
-                    <td className="px-3 py-2">
-                      <Link
-                        to="/siswa/$siswaId"
-                        params={{ siswaId: r.siswa.id }}
-                        className="font-medium text-primary hover:underline"
-                      >
-                        {r.siswa.nama}
-                      </Link>
-                    </td>
-                    <td className="px-3 py-2 text-muted-foreground">{r.siswa.kelas}</td>
-                    <td className="px-3 py-2 font-semibold">{r.skor.toFixed(2)}</td>
-                    <td className="px-3 py-2">
-                      <Pill tone={r.trendLabel === "Naik" ? "success" : r.trendLabel === "Turun" ? "danger" : "muted"}>
-                        {r.trendLabel} {r.trend > 0 ? "+" : ""}
-                        {r.trend}
-                      </Pill>
-                    </td>
-                    <td className="px-3 py-2">
-                      <EligibleBadge status={r.eligible} />
-                    </td>
+          {showEligible ? (
+            <div className="max-h-96 overflow-auto rounded-xl border border-border">
+              <table className="w-full text-sm">
+                <thead className="sticky top-0 bg-muted/80 backdrop-blur">
+                  <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
+                    <th className="px-3 py-2">#</th>
+                    <th className="px-3 py-2">Nama</th>
+                    <th className="px-3 py-2">Kelas</th>
+                    <th className="px-3 py-2">Skor</th>
+                    <th className="px-3 py-2">Tren</th>
+                    <th className="px-3 py-2">Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {eligible.slice(0, 40).map((r) => (
+                    <tr key={r.siswa.id} className="border-t border-border/70 hover:bg-muted/50">
+                      <td className="px-3 py-2 font-semibold text-muted-foreground">{r.rankSekolah}</td>
+                      <td className="px-3 py-2">
+                        <Link
+                          to="/siswa/$siswaId"
+                          params={{ siswaId: r.siswa.id }}
+                          className="font-medium text-primary hover:underline"
+                        >
+                          {r.siswa.nama}
+                        </Link>
+                      </td>
+                      <td className="px-3 py-2 text-muted-foreground">{r.siswa.kelas}</td>
+                      <td className="px-3 py-2 font-semibold">{r.skor.toFixed(2)}</td>
+                      <td className="px-3 py-2">
+                        <Pill tone={r.trendLabel === "Naik" ? "success" : r.trendLabel === "Turun" ? "danger" : "muted"}>
+                          {r.trendLabel} {r.trend > 0 ? "+" : ""}
+                          {r.trend}
+                        </Pill>
+                      </td>
+                      <td className="px-3 py-2">
+                        <EligibleBadge status={r.eligible} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-amber-500/40 bg-amber-500/5 py-12 px-4 text-center">
+              <EyeOff className="size-8 text-amber-600 mb-2" />
+              <p className="text-sm font-bold text-foreground">Daftar & Peringkat Siswa Eligible Disembunyikan Sementara</p>
+              <p className="mt-1 max-w-md text-xs text-muted-foreground">
+                Status kelayakan eligible saat ini belum diumumkan. Guru BK dapat menampilkannya kembali kapan saja melalui tombol pengumuman di atas.
+              </p>
+            </div>
+          )}
         </Panel>
 
         <div className="space-y-5">
-          <Panel title="Top 10 IPA" description="Ranking jurusan IPA">
-            <RankList items={ipa.slice(0, 10)} />
-          </Panel>
-          <Panel title="Top 10 IPS" description="Ranking jurusan IPS">
-            <RankList items={ips.slice(0, 10)} />
-          </Panel>
+          {showEligible ? (
+            <>
+              <Panel title="Top 10 IPA" description="Ranking jurusan IPA">
+                <RankList items={ipa.slice(0, 10)} />
+              </Panel>
+              <Panel title="Top 10 IPS" description="Ranking jurusan IPS">
+                <RankList items={ips.slice(0, 10)} />
+              </Panel>
+            </>
+          ) : (
+            <Panel title="Peringkat Jurusan" description="Menunggu pengumuman">
+              <p className="py-6 text-center text-xs text-muted-foreground">
+                Peringkat Top 10 IPA & IPS disembunyikan sampai status eligible diumumkan.
+              </p>
+            </Panel>
+          )}
         </div>
       </div>
 

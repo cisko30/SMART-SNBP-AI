@@ -30,7 +30,7 @@ import {
 } from "recharts";
 import { AppShell } from "@/components/AppShell";
 import { ImportNilaiPanel } from "@/components/ImportNilaiPanel";
-import { EligibleBadge, PageHeader, Panel, StatCard } from "@/components/kit";
+import { EligibleBadge, PageHeader, Panel, Pill, StatCard } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/routes/siswa/index";
@@ -44,6 +44,7 @@ import {
   perluDiperbaiki,
   subscribeSiswa,
   updateSiswa,
+  useProfilSekolah,
 } from "@/lib/data";
 import { exportCSV, exportExcel } from "@/lib/export";
 import { useAuth, type UserSession } from "@/lib/auth";
@@ -75,6 +76,8 @@ const KELAS = [...new Set(SISWA.map((s) => s.kelas))];
 function HalamanNilai() {
   const { session } = useAuth();
   const isSiswa = session?.role === "siswa";
+  const profil = useProfilSekolah();
+  const showEligible = Boolean(profil.tampilkanEligible);
 
   const [semester, setSemester] = useState("5");
   const [jurusan, setJurusan] = useState("Semua");
@@ -447,7 +450,11 @@ function HalamanNilai() {
                       );
                     })}
                     <td className="px-3.5 py-2.5 text-center">
-                      <EligibleBadge status={r.eligible} />
+                      {showEligible ? (
+                        <EligibleBadge status={r.eligible} />
+                      ) : (
+                        <Pill tone="muted">Disembunyikan</Pill>
+                      )}
                     </td>
                   </tr>
                 );
@@ -558,6 +565,8 @@ function TranskripNilaiSiswaMandiri({
   session: UserSession;
   rekap: ReturnType<typeof getRekap>;
 }) {
+  const profil = useProfilSekolah();
+  const showEligible = Boolean(profil.tampilkanEligible);
   const [activeSem, setActiveSem] = useState<number | "Semua">("Semua");
   const [inputPrestasi, setInputPrestasi] = useState("");
   const [prestasiSavedMsg, setPrestasiSavedMsg] = useState<string | null>(null);
@@ -697,13 +706,19 @@ function TranskripNilaiSiswaMandiri({
         />
         <StatCard
           label="Status Eligible SNBP"
-          value={<EligibleBadge status={myRekap.eligible} />}
-          hint="Berdasarkan kuota 40% akreditasi A"
+          value={
+            showEligible ? (
+              <EligibleBadge status={myRekap.eligible} />
+            ) : (
+              <Pill tone="muted">Belum Diumumkan</Pill>
+            )
+          }
+          hint={showEligible ? "Berdasarkan kuota 40% akreditasi A" : "Menunggu pengumuman resmi Guru BK"}
         />
         <StatCard
           label="Peringkat Paralel Angkatan"
-          value={`#${myRekap.rankSekolah}`}
-          hint={`Dari total ${rekap.length} siswa kelas XII`}
+          value={showEligible ? `#${myRekap.rankSekolah}` : "—"}
+          hint={showEligible ? `Dari total ${rekap.length} siswa kelas XII` : "Menunggu pengumuman resmi"}
         />
         <StatCard
           label="Mapel Tuntas (≥75)"

@@ -132,6 +132,8 @@ function OptSelect({
 function HalamanTryOut() {
   const { session } = useAuth();
   const isSiswa = session?.role === "siswa";
+  const profil = useProfilSekolah();
+  const showEligible = Boolean(profil.tampilkanEligible);
 
   const [siswaId, setSiswaId] = useState(
     () => (session?.role === "siswa" && session.siswaId ? session.siswaId : (SISWA[0]?.id ?? "")),
@@ -462,13 +464,17 @@ function HalamanTryOut() {
                 Siswa: <strong className="text-foreground">{siswa.nama}</strong> · {siswa.kelas}
               </span>
               <span className="text-muted-foreground">
-                Ranking Sekolah: <strong className="text-primary">#{rekapSiswa.rankSekolah}</strong>
+                Ranking Sekolah: <strong className="text-primary">{showEligible ? `#${rekapSiswa.rankSekolah}` : "Belum Diumumkan"}</strong>
               </span>
               <span className="text-muted-foreground">
                 Jurusan: <strong className="text-foreground">{siswa.jurusan}</strong>
               </span>
-              <Pill tone={rekapSiswa.eligible === "Eligible" ? "success" : "muted"}>
-                {rekapSiswa.eligible === "Eligible" ? "Eligible SNBP" : "Jalur SNBT/Mandiri"}
+              <Pill tone={showEligible && rekapSiswa.eligible === "Eligible" ? "success" : "muted"}>
+                {showEligible
+                  ? rekapSiswa.eligible === "Eligible"
+                    ? "Eligible SNBP"
+                    : "Jalur SNBT/Mandiri"
+                  : "Status Eligible: Belum Diumumkan"}
               </Pill>
             </div>
             <div className="flex items-center gap-2">
@@ -1080,12 +1086,18 @@ function LembarCetakAnalisis({
               </tr>
               <tr>
                 <td className="py-0.5 text-neutral-600">Ranking Sekolah</td>
-                <td className="py-0.5 font-bold text-black">: Peringkat #{rekapSiswa.rankSekolah} dari seluruh siswa</td>
+                <td className="py-0.5 font-bold text-black">
+                  : {useProfilSekolah().tampilkanEligible ? `Peringkat #${rekapSiswa.rankSekolah} dari seluruh siswa` : "Menunggu Pengumuman Resmi"}
+                </td>
               </tr>
               <tr>
                 <td className="py-0.5 text-neutral-600">Status SNBP</td>
                 <td className="py-0.5 font-medium text-black">
-                  : {rekapSiswa.eligible === "Eligible" ? "Eligible SNBP (Siswa Kuota 40% Teratas)" : "Fokus Jalur UTBK-SNBT / Mandiri"}
+                  : {useProfilSekolah().tampilkanEligible
+                    ? rekapSiswa.eligible === "Eligible"
+                      ? "Eligible SNBP (Siswa Kuota 40% Teratas)"
+                      : "Fokus Jalur UTBK-SNBT / Mandiri"
+                    : "Menunggu Pengumuman Resmi Sekolah"}
                 </td>
               </tr>
               <tr>

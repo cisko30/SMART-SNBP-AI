@@ -14,12 +14,12 @@ import {
   X,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { EligibleBadge, PageHeader, Panel, StatCard } from "@/components/kit";
+import { EligibleBadge, PageHeader, Panel, Pill, StatCard } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/routes/siswa/index";
 import { getRekap } from "@/lib/analysis";
-import { SISWA, getSiswaVersion, subscribeSiswa } from "@/lib/data";
+import { SISWA, getSiswaVersion, subscribeSiswa, useProfilSekolah } from "@/lib/data";
 import { getNilaiVersion, subscribeNilai } from "@/lib/import-nilai";
 import { exportCSV, exportExcel } from "@/lib/export";
 import { useAuth, type UserSession } from "@/lib/auth";
@@ -68,6 +68,8 @@ const KELAS = [...new Set(SISWA.map((s) => s.kelas))];
 
 function HalamanTKA() {
   const { session } = useAuth();
+  const profil = useProfilSekolah();
+  const showEligible = Boolean(profil.tampilkanEligible);
   const isSiswa = session?.role === "siswa";
 
   const [jurusan, setJurusan] = useState("IPA");
@@ -310,7 +312,11 @@ function HalamanTKA() {
                           )}
                         </td>
                         <td className="px-3 py-2">
-                          <EligibleBadge status={r.eligible} />
+                          {showEligible ? (
+                            <EligibleBadge status={r.eligible} />
+                          ) : (
+                            <Pill tone="muted">Disembunyikan</Pill>
+                          )}
                         </td>
 
                       </tr>

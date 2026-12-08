@@ -10,6 +10,7 @@ import {
   Download,
   Edit3,
   Eye,
+  EyeOff,
   Pencil,
   Plus,
   RotateCcw,
@@ -36,9 +37,11 @@ import {
   hapusSiswa,
   pulihkanSemuaSiswa,
   pulihkanSiswa,
+  saveProfilSekolah,
   subscribeSiswa,
   updateBanyakSiswa,
   updateSiswa,
+  useProfilSekolah,
   type Jurusan,
   type Siswa,
   type StatusSP,
@@ -72,6 +75,8 @@ export const Route = createFileRoute("/siswa/")({
 function DaftarSiswa() {
   const { session } = useAuth();
   const isGuruBK = session?.role === "admin_bk";
+  const profil = useProfilSekolah();
+  const showEligible = Boolean(profil.tampilkanEligible);
   const [persen, setPersen] = useState(40);
   const [q, setQ] = useState("");
   const deferredQ = useDeferredValue(q);
@@ -272,6 +277,28 @@ function DaftarSiswa() {
         badge="Data Siswa"
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {isGuruBK && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => saveProfilSekolah({ tampilkanEligible: !showEligible })}
+                className={`shadow-2xs font-medium ${
+                  showEligible
+                    ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                    : "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                }`}
+              >
+                {showEligible ? (
+                  <>
+                    <EyeOff className="size-3.5 mr-1" /> Sembunyikan Eligible
+                  </>
+                ) : (
+                  <>
+                    <Eye className="size-3.5 mr-1" /> Tampilkan Eligible
+                  </>
+                )}
+              </Button>
+            )}
             {jumlahTerhapus > 0 && (
               <Button
                 variant="outline"
@@ -291,7 +318,7 @@ function DaftarSiswa() {
                 exportCSV(
                   "data-siswa-kelas-xii",
                   rows.map((r) => ({
-                    Ranking: r.rankSekolah,
+                    Ranking: showEligible ? r.rankSekolah : "-",
                     NIS: r.siswa.nis,
                     NISN: r.siswa.nisn,
                     Nama: r.siswa.nama,
@@ -302,7 +329,7 @@ function DaftarSiswa() {
                     Skor: r.skor,
                     Tren: r.trend,
                     Konsistensi: r.konsistensi,
-                    Status: r.eligible,
+                    Status: showEligible ? r.eligible : "Belum Diumumkan",
                     Prestasi: r.siswa.prestasi.join(" | "),
                   })),
                 )
@@ -482,7 +509,9 @@ function DaftarSiswa() {
                         className="size-3.5 rounded border-border accent-primary cursor-pointer"
                       />
                     </td>
-                    <td className="px-3 py-2 font-semibold text-muted-foreground">{r.rankSekolah}</td>
+                    <td className="px-3 py-2 font-semibold text-muted-foreground">
+                      {showEligible ? r.rankSekolah : "—"}
+                    </td>
                     <td className="px-3 py-2">
                       <Link
                         to="/siswa/$siswaId"
@@ -544,7 +573,11 @@ function DaftarSiswa() {
                       )}
                     </td>
                     <td className="px-3 py-2">
-                      <EligibleBadge status={r.eligible} />
+                      {showEligible ? (
+                        <EligibleBadge status={r.eligible} />
+                      ) : (
+                        <Pill tone="muted">Disembunyikan</Pill>
+                      )}
                     </td>
                     <td className="px-3 py-2 text-center">
                       <div className="flex items-center justify-center gap-1">

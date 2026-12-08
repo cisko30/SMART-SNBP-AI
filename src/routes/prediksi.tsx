@@ -402,6 +402,7 @@ function LembarCetakPrediksi({
   onClose?: () => void;
 }) {
   const profil = useProfilSekolah();
+  const showEligible = Boolean(profil.tampilkanEligible);
   const tanggalHariIni = new Intl.DateTimeFormat("id-ID", {
     day: "numeric",
     month: "long",
@@ -510,12 +511,20 @@ function LembarCetakPrediksi({
               </tr>
               <tr>
                 <td className="py-0.5 text-neutral-600">Ranking Sekolah</td>
-                <td className="py-0.5 font-bold text-black">: Peringkat #{rekap.rankSekolah} dari seluruh siswa</td>
+                <td className="py-0.5 font-bold text-black">
+                  : {profil.tampilkanEligible ? `Peringkat #${rekap.rankSekolah} dari seluruh siswa` : "Menunggu Pengumuman Resmi"}
+                </td>
               </tr>
               <tr>
                 <td className="py-0.5 text-neutral-600">Status SNBP</td>
                 <td className="py-0.5 font-medium text-black">
-                  : {rekap.eligible === "Eligible" ? "Eligible SNBP (Siswa Kuota 40% Teratas & Bebas SP)" : rekap.eligible.includes("Diskualifikasi") ? "Didiskualifikasi SNBP (Ada Sanksi SP/Pelanggaran)" : "Cadangan / Fokus Jalur SNBT"}
+                  : {profil.tampilkanEligible
+                    ? rekap.eligible === "Eligible"
+                      ? "Eligible SNBP (Siswa Kuota 40% Teratas & Bebas SP)"
+                      : rekap.eligible.includes("Diskualifikasi")
+                        ? "Didiskualifikasi SNBP (Ada Sanksi SP/Pelanggaran)"
+                        : "Cadangan / Fokus Jalur SNBT"
+                    : "Menunggu Pengumuman Resmi Sekolah"}
                 </td>
               </tr>
               <tr>
@@ -1033,6 +1042,7 @@ function HalamanPrediksi() {
   const [showSuratKomitmenModal, setShowSuratKomitmenModal] = useState(false);
   const [cetakMode, setCetakMode] = useState<"rekomendasi" | "komitmen">("rekomendasi");
   const profil = useProfilSekolah();
+  const showEligible = Boolean(profil.tampilkanEligible);
 
   const handleCetakRekomendasi = () => {
     setCetakMode("rekomendasi");
@@ -1628,7 +1638,7 @@ function HalamanPrediksi() {
         </div>
 
         {/* Banner Khusus: Siswa Non-Eligible / Cadangan tetap mendapatkan prediksi */}
-        {rekap.eligible !== "Eligible" && (
+        {showEligible && rekap.eligible !== "Eligible" && (
           <div className="mt-3.5 flex items-start gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/[0.08] p-3 text-xs text-foreground shadow-2xs">
             <Sparkles className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
             <div className="space-y-0.5">
@@ -1691,23 +1701,29 @@ function HalamanPrediksi() {
           <div className="flex flex-wrap items-center gap-2">
             <span>Siswa: <strong className="text-foreground">{rekap.siswa.nama}</strong> ({rekap.siswa.kelas})</span>
             <span>·</span>
-            <span>Ranking: <strong className="text-foreground">#{rekap.rankSekolah}</strong></span>
+            <span>Ranking: <strong className="text-foreground">{showEligible ? `#${rekap.rankSekolah}` : "Belum Diumumkan"}</strong></span>
             <span>·</span>
             <span className="flex items-center gap-1">
               Status Kuota:{" "}
-              <span
-                className={`rounded-md px-2 py-0.5 text-[10.5px] font-bold ${
-                  rekap.eligible === "Eligible"
-                    ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
-                    : rekap.eligible === "Cadangan"
-                      ? "bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30"
-                      : rekap.eligible.includes("Diskualifikasi")
-                        ? "bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30"
-                        : "bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30"
-                }`}
-              >
-                {rekap.eligible}
-              </span>
+              {showEligible ? (
+                <span
+                  className={`rounded-md px-2 py-0.5 text-[10.5px] font-bold ${
+                    rekap.eligible === "Eligible"
+                      ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
+                      : rekap.eligible === "Cadangan"
+                        ? "bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30"
+                        : rekap.eligible.includes("Diskualifikasi")
+                          ? "bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30"
+                          : "bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30"
+                  }`}
+                >
+                  {rekap.eligible}
+                </span>
+              ) : (
+                <span className="rounded-md px-2 py-0.5 text-[10.5px] font-bold bg-muted text-muted-foreground border border-border">
+                  Belum Diumumkan
+                </span>
+              )}
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -1872,7 +1888,7 @@ function HalamanPrediksi() {
           <StatCard
             label="Skor Akademik"
             value={rekap.skor.toFixed(2)}
-            hint={`ranking #${rekap.rankSekolah} · ${rekap.eligible}`}
+            hint={showEligible ? `ranking #${rekap.rankSekolah} · ${rekap.eligible}` : "menunggu pengumuman eligible"}
           />
         </div>
 
@@ -2136,7 +2152,9 @@ function HalamanPrediksi() {
             ) : (
               <Pill tone="danger">Lintas Jurusan (IPS → Saintek)</Pill>
             )}
-            {rekap.eligible === "Eligible" ? (
+            {!showEligible ? (
+              <Pill tone="muted">Status Eligible: Belum Diumumkan</Pill>
+            ) : rekap.eligible === "Eligible" ? (
               <Pill tone="success">Eligible SNBP (40%)</Pill>
             ) : rekap.eligible === "Cadangan" ? (
               <Pill tone="info">Cadangan Kuota</Pill>

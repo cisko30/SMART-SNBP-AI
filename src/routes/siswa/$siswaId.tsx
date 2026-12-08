@@ -43,6 +43,7 @@ import { useAuth } from "@/lib/auth";
 import {
   PRODI_LIST,
   SEMESTERS,
+  useProfilSekolah,
   SEMESTER_TERAKHIR,
   getNamaWali,
   getSiswaVersion,
@@ -86,6 +87,8 @@ function DetailSiswa() {
   const { siswaId } = Route.useParams();
   const navigate = useNavigate();
   const { session } = useAuth();
+  const profil = useProfilSekolah();
+  const showEligible = Boolean(profil.tampilkanEligible);
   const isSiswa = session?.role === "siswa";
 
   // Jika siswa mencoba melihat profil siswa lain, tolak akses!
@@ -224,7 +227,11 @@ function DetailSiswa() {
       <PageHeader
         title={s.nama}
         description={`${s.kelas} · Wali Kelas ${s.waliKelas} · NIS ${s.nis}`}
-        badge={`Ranking #${rekap.rankSekolah} · ${rekap.eligible}`}
+        badge={
+          showEligible
+            ? `Ranking #${rekap.rankSekolah} · ${rekap.eligible}`
+            : "Status Eligible: Disembunyikan"
+        }
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -316,7 +323,11 @@ function DetailSiswa() {
             </p>
             <div className="mt-3 flex flex-wrap justify-center gap-2">
               <Pill tone="primary">{s.jurusan}</Pill>
-              <EligibleBadge status={rekap.eligible} />
+              {showEligible ? (
+                <EligibleBadge status={rekap.eligible} />
+              ) : (
+                <Pill tone="muted">Eligible Disembunyikan</Pill>
+              )}
             </div>
 
             <div className="mt-3 w-full">
@@ -408,8 +419,12 @@ function DetailSiswa() {
             <StatCard label="Skor Nilai Murni" value={rekap.skor.toFixed(2)} hint="Bobot semester 1-4" />
             <StatCard
               label="Ranking Sekolah"
-              value={`#${rekap.rankSekolah}`}
-              hint={`#${rekap.rankJurusan} ${s.jurusan} · #${rekap.rankKelas} kelas`}
+              value={showEligible ? `#${rekap.rankSekolah}` : "—"}
+              hint={
+                showEligible
+                  ? `#${rekap.rankJurusan} ${s.jurusan} · #${rekap.rankKelas} kelas`
+                  : "Menunggu pengumuman resmi"
+              }
               tone="info"
             />
             <StatCard
