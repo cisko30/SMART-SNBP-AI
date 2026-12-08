@@ -25,9 +25,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { SISWA, useProfilSekolah } from "@/lib/data";
-import { initFirebaseSync } from "@/lib/firebase-sync";
+import { initFirebaseSync, syncStudentPasswordsFromCloud } from "@/lib/firebase-sync";
 import {
   authenticateUnified,
+  hasCloudPasswordsSynced,
   hasCustomStudentPassword,
   type UserRole,
 } from "@/lib/auth";
@@ -55,7 +56,7 @@ export function LoginScreen() {
     type: "success" | "info" | "error";
   } | null>(null);
 
-  const handleLogin = (e?: React.FormEvent) => {
+  const handleLogin = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!username.trim()) {
       setError("Silakan masukkan username atau NIS Anda.");
@@ -64,14 +65,18 @@ export function LoginScreen() {
     setLoading(true);
     setError(null);
 
-    setTimeout(() => {
-      const res = authenticateUnified(username, password);
+    if (!hasCloudPasswordsSynced()) {
+      await Promise.race([
+        syncStudentPasswordsFromCloud(),
+        new Promise((resolve) => setTimeout(resolve, 1500)),
+      ]);
+    }
 
-      if (!res.ok) {
-        setError(res.error || "Gagal masuk. Periksa kembali username dan kata sandi Anda.");
-      }
-      setLoading(false);
-    }, 200);
+    const res = authenticateUnified(username, password);
+    if (!res.ok) {
+      setError(res.error || "Gagal masuk. Periksa kembali username dan kata sandi Anda.");
+    }
+    setLoading(false);
   };
 
   const handleCheckAccount = (e?: React.FormEvent) => {

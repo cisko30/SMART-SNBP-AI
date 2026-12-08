@@ -760,6 +760,51 @@ function attachRealtimeListeners(db: Firestore) {
 }
 
 /**
+ * Mengambil peta kata sandi siswa terbaru langsung dari Firestore (dipakai saat login).
+ */
+export async function syncStudentPasswordsFromCloud(): Promise<boolean> {
+  if (typeof window === "undefined") return false;
+  const { db } = getFirebaseClient();
+  if (!db) return false;
+  try {
+    const snap = await getDoc(doc(db, "app_state", "student_passwords"));
+    if (snap.exists()) {
+      const d = snap.data() as { passwords?: Record<string, string> };
+      applyCloudStudentPasswords(d.passwords ?? {});
+    }
+    return true;
+  } catch (e) {
+    console.warn("[syncStudentPasswordsFromCloud]", e);
+    return false;
+  }
+}
+
+/**
+ * Menyimpan 1 kata sandi siswa secara atomik (merge) ke Firestore agar tidak menimpa perubahan siswa lain.
+ */
+export async function pushSingleStudentPassword(nis: string, newPass: string): Promise<boolean> {
+  if (typeof window === "undefined") return false;
+  const { db } = getFirebaseClient();
+  if (!db) return false;
+  try {
+    const cleanNis = nis.trim().toLowerCase();
+    await setDoc(
+      doc(db, "app_state", "student_passwords"),
+      stripUndefined({
+        passwords: { [cleanNis]: newPass },
+        updatedAt: new Date().toISOString(),
+      }),
+      { merge: true },
+    );
+    markSynced("Kata sandi tersimpan ke Firebase");
+    return true;
+  } catch (e) {
+    console.warn("[pushSingleStudentPassword]", e);
+    return false;
+  }
+}
+
+/**
  * Memulai sinkronisasi Real-Time Firebase Firestore saat aplikasi dimuat.
  */
 export async function initFirebaseSync(forceReinit = false): Promise<void> {

@@ -367,12 +367,26 @@ if (typeof window !== "undefined") {
 // MANAJEMEN KATA SANDI MANDIRI SISWA (CUSTOM STUDENT PASSWORDS)
 // ============================================================================
 const STUDENT_PASSWORDS_STORAGE = "smartsnbp.student_passwords.v1";
+let cloudPasswordsSynced = false;
+
+export function hasCloudPasswordsSynced(): boolean {
+  return cloudPasswordsSynced;
+}
 
 export function getCustomStudentPasswords(): Record<string, string> {
   if (typeof window !== "undefined") {
     try {
       const raw = window.localStorage.getItem(STUDENT_PASSWORDS_STORAGE);
-      if (raw) return JSON.parse(raw);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Record<string, string>;
+        const normalized: Record<string, string> = {};
+        Object.entries(parsed).forEach(([k, v]) => {
+          if (typeof v === "string" && v.trim()) {
+            normalized[k.trim().toLowerCase()] = v;
+          }
+        });
+        return normalized;
+      }
     } catch {
       // fallback
     }
@@ -387,9 +401,16 @@ export function hasCustomStudentPassword(nis: string): boolean {
 
 export function applyCloudStudentPasswords(nextMap: Record<string, string>): void {
   if (!nextMap || typeof nextMap !== "object") return;
+  cloudPasswordsSynced = true;
   if (typeof window !== "undefined") {
     try {
-      window.localStorage.setItem(STUDENT_PASSWORDS_STORAGE, JSON.stringify(nextMap));
+      const normalized: Record<string, string> = {};
+      Object.entries(nextMap).forEach(([k, v]) => {
+        if (typeof v === "string" && v.trim()) {
+          normalized[k.trim().toLowerCase()] = v;
+        }
+      });
+      window.localStorage.setItem(STUDENT_PASSWORDS_STORAGE, JSON.stringify(normalized));
     } catch {
       // fallback
     }
@@ -397,20 +418,23 @@ export function applyCloudStudentPasswords(nextMap: Record<string, string>): voi
   notify();
 }
 
-export function setCustomStudentPassword(nis: string, newPass: string): void {
+export function setCustomStudentPassword(nis: string, newPass: string): Promise<boolean> {
+  const cleanNis = nis.trim().toLowerCase();
   const map = getCustomStudentPasswords();
-  map[nis.trim().toLowerCase()] = newPass;
+  map[cleanNis] = newPass;
   if (typeof window !== "undefined") {
     try {
       window.localStorage.setItem(STUDENT_PASSWORDS_STORAGE, JSON.stringify(map));
-      import("./firebase-sync")
-        .then((m) => m.pushCloudSyncImmediate("student_passwords", map))
-        .catch(() => {});
+      notify();
+      return import("./firebase-sync")
+        .then((m) => m.pushSingleStudentPassword(cleanNis, newPass))
+        .catch(() => false);
     } catch {
       // fallback
     }
   }
   notify();
+  return Promise.resolve(false);
 }
 
 export function resetStudentPasswordToDefault(nis: string): void {
@@ -442,14 +466,16 @@ export function changeStudentPassword(
 
   const map = getCustomStudentPasswords();
   const currentSavedPass = map[student.nis.toLowerCase()];
+  const cleanOld = oldPass.trim();
 
-  // Verifikasi password lama
+  // Verifikasi password lama (mendukung password default Smanuk28 maupun fallback NIS/NISN)
   const isValidOld = currentSavedPass
-    ? oldPass.trim() === currentSavedPass
-    : oldPass.trim() === student.nis ||
-      oldPass.trim() === student.nisn ||
-      oldPass.trim() === "siswa" ||
-      oldPass.trim() === "123456";
+    ? cleanOld === currentSavedPass
+    : cleanOld === "Smanuk28" ||
+      cleanOld === student.nis ||
+      cleanOld === student.nisn ||
+      cleanOld === "siswa" ||
+      cleanOld === "123456";
 
   if (!isValidOld) {
     return { ok: false, error: "Kata sandi lama yang Anda masukkan salah." };
@@ -459,8 +485,43 @@ export function changeStudentPassword(
     return { ok: false, error: "Kata sandi baru minimal harus terdiri dari 6 karakter demi keamanan." };
   }
 
-  setCustomStudentPassword(student.nis, newPass.trim());
+  void setCustomStudentPassword(student.nis, newPass.trim());
   return { ok: true };
+}
+
+export async function changeStudentPasswordWithSync(
+  nis: string,
+  oldPass: string,
+  newPass: string,
+): Promise<{ ok: boolean; syncedCloud?: boolean; error?: string }> {
+  const cleanNis = nis.trim().toLowerCase();
+  const student = SISWA.find((s) => s.nis.toLowerCase() === cleanNis || s.id.toLowerCase() === cleanNis);
+  if (!student) {
+    return { ok: false, error: "Data siswa tidak ditemukan." };
+  }
+
+  const map = getCustomStudentPasswords();
+  const currentSavedPass = map[student.nis.toLowerCase()];
+  const cleanOld = oldPass.trim();
+
+  const isValidOld = currentSavedPass
+    ? cleanOld === currentSavedPass
+    : cleanOld === "Smanuk28" ||
+      cleanOld === student.nis ||
+      cleanOld === student.nisn ||
+      cleanOld === "siswa" ||
+      cleanOld === "123456";
+
+  if (!isValidOld) {
+    return { ok: false, error: "Kata sandi lama yang Anda masukkan salah." };
+  }
+
+  if (newPass.trim().length < 6) {
+    return { ok: false, error: "Kata sandi baru minimal harus terdiri dari 6 karakter demi keamanan." };
+  }
+
+  const syncedCloud = await setCustomStudentPassword(student.nis, newPass.trim());
+  return { ok: true, syncedCloud };
 }
 
 /** Login sebagai Siswa */

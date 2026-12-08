@@ -34,7 +34,7 @@ import {
   useProfilSekolah,
   type Siswa,
 } from "@/lib/data";
-import { changeStudentPassword, useAuth } from "@/lib/auth";
+import { changeStudentPasswordWithSync, useAuth } from "@/lib/auth";
 import { initFirebaseSync, subscribeSyncStatus, getSyncStatus, type SyncInfo } from "@/lib/firebase-sync";
 import { AksesTerbatas, LoginScreen } from "./LoginScreen";
 import { Button } from "./ui/button";
@@ -185,7 +185,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     }, 1100);
   };
 
-  const handleUpdatePassword = (e: React.FormEvent) => {
+  const handleUpdatePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setPwError(null);
     setPwSuccess(null);
@@ -200,13 +200,17 @@ export function AppShell({ children }: { children: ReactNode }) {
       return;
     }
 
-    const res = changeStudentPassword(session.nis, oldPassword, newPassword);
+    const res = await changeStudentPasswordWithSync(session.nis, oldPassword, newPassword);
     if (!res.ok) {
       setPwError(res.error || "Gagal memperbarui kata sandi.");
       return;
     }
 
-    setPwSuccess("Kata sandi Anda berhasil diperbarui! Nilai Anda kini aman dari akses siswa lain.");
+    setPwSuccess(
+      res.syncedCloud
+        ? "Kata sandi berhasil diperbarui dan tersimpan permanen di server! Gunakan kata sandi baru saat login berikutnya."
+        : "Kata sandi berhasil diperbarui di perangkat ini! Gunakan kata sandi baru saat login berikutnya.",
+    );
     setOldPassword("");
     setNewPassword("");
     setConfirmPassword("");
