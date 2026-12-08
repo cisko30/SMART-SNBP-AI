@@ -814,9 +814,9 @@ function SuratKomitmenCetak({
       )}
 
       {/* 1. KOP SURAT RESMI SEKOLAH */}
-      <div className="border-b-4 border-double border-black pb-1.5 text-center print-avoid-break">
+      <div className="border-b-4 border-double border-black pb-1 text-center print-avoid-break">
         <div className="flex items-center justify-between gap-3">
-          <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-neutral-300 bg-white p-1">
+          <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-neutral-300 bg-white p-0.5">
             <img
               src={profil.logoUrl || "/logo-smanu.jpg"}
               alt={`Logo ${profil.nama}`}
@@ -825,59 +825,59 @@ function SuratKomitmenCetak({
           </div>
 
           <div className="flex-1 text-center leading-tight">
-            <p className="text-[10.5px] font-bold uppercase tracking-wider text-neutral-800 font-sans">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-800 font-sans">
               {profil.yayasan}
             </p>
-            <h1 className="font-serif text-base sm:text-lg font-extrabold uppercase tracking-wide text-black">
+            <h1 className="font-serif text-base font-extrabold uppercase tracking-wide text-black">
               {profil.nama}
             </h1>
-            <p className="text-[9.5px] font-semibold text-neutral-700 font-sans">
+            <p className="text-[9px] font-semibold text-neutral-700 font-sans">
               STATUS AKREDITASI: {profil.akreditasi} (SK: {profil.skAkreditasi}) · NPSN: {profil.npsn}
             </p>
-            <p className="text-[8.5px] text-neutral-600 font-sans mt-0.5">
-              {profil.alamat}, Kec. {profil.kecamatan}, Kab. {profil.kabupaten}, {profil.provinsi} {profil.kodePos}
+            <p className="text-[8px] text-neutral-600 font-sans">
+              {profil.alamat}, Kec. {profil.kecamatan}, Kab. {profil.kabupaten}, {profil.provinsi} {profil.kodePos} · Telp: {profil.telepon}
             </p>
-            <p className="text-[8.5px] text-neutral-600 font-sans">
-              Telp: {profil.telepon} | Email: {profil.email} | Website: {profil.website}
+            <p className="text-[8px] text-neutral-600 font-sans">
+              Email: {profil.email} | Website: {profil.website}
             </p>
           </div>
 
-          <div className="size-16 shrink-0 opacity-0" />
+          <div className="size-14 shrink-0 opacity-0" />
         </div>
       </div>
 
       {/* 2. JUDUL DOKUMEN RESMI */}
-      <div className="my-2.5 text-center print-avoid-break">
-        <h2 className="text-sm font-extrabold uppercase tracking-wide underline underline-offset-4 text-black font-serif">
+      <div className="my-1.5 text-center print-avoid-break">
+        <h2 className="text-[13px] font-extrabold uppercase tracking-wide underline underline-offset-2 text-black font-serif">
           SURAT PERNYATAAN KESEDIAAN PENGAMBILAN KELULUSAN &amp; PAKTA INTEGRITAS
         </h2>
-        <p className="text-[11px] font-bold uppercase tracking-wider text-black mt-0.5 font-sans">
+        <p className="text-[10px] font-bold uppercase tracking-wider text-black font-sans">
           SELEKSI NASIONAL BERDASARKAN PRESTASI (SNBP) TAHUN AJARAN {profil.tahunPelajaran}
         </p>
-        <p className="text-[9.5px] text-neutral-600 font-sans mt-0.5">
+        <p className="text-[9px] text-neutral-600 font-sans">
           Nomor: 421.3 / ...... / SMA-NU / SNBP / {new Date().getFullYear()}
         </p>
       </div>
 
       {/* 3. PARAGRAF PENGANTAR & IDENTITAS */}
-      <div className="space-y-2 text-[10px] sm:text-[10.5px] leading-snug text-neutral-900 font-sans">
-        <p className="text-justify indent-6">
+      <div className="space-y-1.5 text-[9.5px] leading-snug text-neutral-900 font-sans">
+        <p className="text-justify indent-5">
           Kami yang bertanda tangan di bawah ini, siswa dan orang tua/wali siswa <strong>{profil.nama}</strong>:
         </p>
 
         {/* Tabel Identitas Siswa & Orang Tua */}
-        <div className="rounded-lg border border-neutral-300 bg-neutral-50/60 p-2.5 text-[10px] space-y-1 print-avoid-break">
-          <div className="grid grid-cols-[150px_10px_1fr]">
+        <div className="rounded border border-neutral-300 bg-neutral-50/60 px-2.5 py-1.5 text-[9.5px] space-y-0.5 print-avoid-break">
+          <div className="grid grid-cols-[140px_8px_1fr]">
             <span className="font-semibold text-neutral-700">Nama Lengkap Siswa</span>
             <span>:</span>
             <span className="font-bold text-black uppercase">{siswa.nama}</span>
           </div>
-          <div className="grid grid-cols-[150px_10px_1fr]">
+          <div className="grid grid-cols-[140px_8px_1fr]">
             <span className="font-semibold text-neutral-700">NIS / NISN</span>
             <span>:</span>
             <span className="font-mono">{siswa.nis} / {siswa.nisn}</span>
           </div>
-          <div className="grid grid-cols-[150px_10px_1fr]">
+          <div className="grid grid-cols-[140px_8px_1fr]">
             <span className="font-semibold text-neutral-700">Kelas / Jurusan</span>
             <span>:</span>
             <span>
@@ -889,7 +889,7 @@ function SuratKomitmenCetak({
               </strong>
             </span>
           </div>
-          <div className="grid grid-cols-[150px_10px_1fr]">
+          <div className="grid grid-cols-[140px_8px_1fr]">
             <span className="font-semibold text-neutral-700">Nama Orang Tua / Wali</span>
             <span>:</span>
             {siswa.namaOrtu?.trim() ? (
@@ -898,17 +898,17 @@ function SuratKomitmenCetak({
               <span className="border-b border-dotted border-neutral-400 font-medium">............................................................................................</span>
             )}
           </div>
-          <div className="grid grid-cols-[150px_10px_1fr]">
+          <div className="grid grid-cols-[140px_8px_1fr]">
             <span className="font-semibold text-neutral-700">NIK Orang Tua / Wali</span>
             <span>:</span>
             <span className="border-b border-dotted border-neutral-400 font-medium">............................................................................................</span>
           </div>
-          <div className="grid grid-cols-[150px_10px_1fr]">
+          <div className="grid grid-cols-[140px_8px_1fr]">
             <span className="font-semibold text-neutral-700">No. HP / WhatsApp Ortu</span>
             <span>:</span>
             <span>{siswa.waOrtu || siswa.hp || "......................................................."}</span>
           </div>
-          <div className="grid grid-cols-[150px_10px_1fr]">
+          <div className="grid grid-cols-[140px_8px_1fr]">
             <span className="font-semibold text-neutral-700">Alamat Domisili</span>
             <span>:</span>
             <span>{siswa.alamat || "-"}</span>
@@ -916,32 +916,32 @@ function SuratKomitmenCetak({
         </div>
 
         {/* Tabel Pilihan PTN & Program Studi */}
-        <div className="space-y-1 print-avoid-break">
-          <p className="font-bold text-neutral-900 text-[10px]">
+        <div className="space-y-0.5 print-avoid-break">
+          <p className="font-bold text-neutral-900 text-[9.5px]">
             Menyatakan secara resmi penetapan pilihan Perguruan Tinggi Negeri (PTN) dan Program Studi pada SNBP {profil.tahunPelajaran} sebagai berikut:
           </p>
-          <div className="overflow-hidden rounded-lg border border-neutral-300 text-[10px]">
+          <div className="overflow-hidden rounded border border-neutral-300 text-[9.5px]">
             <table className="w-full border-collapse">
               <thead>
                 <tr className="bg-neutral-100 text-neutral-800 border-b border-neutral-300 font-bold">
-                  <th className="p-1.5 text-center w-28">Prioritas</th>
-                  <th className="p-1.5 text-left">Perguruan Tinggi Negeri (PTN)</th>
-                  <th className="p-1.5 text-left">Program Studi Pilihan</th>
-                  <th className="p-1.5 text-center w-20">Rumpun</th>
+                  <th className="px-2 py-1 text-center w-28">Prioritas</th>
+                  <th className="px-2 py-1 text-left">Perguruan Tinggi Negeri (PTN)</th>
+                  <th className="px-2 py-1 text-left">Program Studi Pilihan</th>
+                  <th className="px-2 py-1 text-center w-20">Rumpun</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-200">
                 <tr>
-                  <td className="p-1.5 text-center font-bold bg-neutral-50/80">Pilihan 1 (Utama)</td>
-                  <td className="p-1.5 font-semibold text-black">{p1Ptn.nama} ({p1Ptn.singkatan}) — {p1Ptn.provinsi}</td>
-                  <td className="p-1.5 font-bold text-neutral-900">{p1Prodi.nama}</td>
-                  <td className="p-1.5 text-center font-medium">{p1Prodi.rumpun}</td>
+                  <td className="px-2 py-1 text-center font-bold bg-neutral-50/80">Pilihan 1 (Utama)</td>
+                  <td className="px-2 py-1 font-semibold text-black">{p1Ptn.nama} ({p1Ptn.singkatan}) — {p1Ptn.provinsi}</td>
+                  <td className="px-2 py-1 font-bold text-neutral-900">{p1Prodi.nama}</td>
+                  <td className="px-2 py-1 text-center font-medium">{p1Prodi.rumpun}</td>
                 </tr>
                 <tr>
-                  <td className="p-1.5 text-center font-bold bg-neutral-50/80">Pilihan 2 (Cadangan)</td>
-                  <td className="p-1.5 font-semibold text-black">{p2Ptn.nama} ({p2Ptn.singkatan}) — {p2Ptn.provinsi}</td>
-                  <td className="p-1.5 font-bold text-neutral-900">{p2Prodi.nama}</td>
-                  <td className="p-1.5 text-center font-medium">{p2Prodi.rumpun}</td>
+                  <td className="px-2 py-1 text-center font-bold bg-neutral-50/80">Pilihan 2 (Cadangan)</td>
+                  <td className="px-2 py-1 font-semibold text-black">{p2Ptn.nama} ({p2Ptn.singkatan}) — {p2Ptn.provinsi}</td>
+                  <td className="px-2 py-1 font-bold text-neutral-900">{p2Prodi.nama}</td>
+                  <td className="px-2 py-1 text-center font-medium">{p2Prodi.rumpun}</td>
                 </tr>
               </tbody>
             </table>
@@ -949,11 +949,11 @@ function SuratKomitmenCetak({
         </div>
 
         {/* Butir-Butir Pernyataan Resmi */}
-        <p className="font-bold text-neutral-900 text-[10px] text-justify">
+        <p className="font-bold text-neutral-900 text-[9.5px] text-justify">
           Dengan ini menyatakan secara sadar, sungguh-sungguh, dan penuh rasa tanggung jawab:
         </p>
 
-        <ol className="list-decimal space-y-1 pl-4 text-justify text-[9.5px] sm:text-[10px] leading-snug">
+        <ol className="list-decimal space-y-0.5 pl-4 text-justify text-[9px] leading-[1.32]">
           <li>
             <strong>Kemufakatan Pilihan &amp; Kepercayaan Sekolah:</strong> Bahwa program studi dan PTN pada Pilihan 1 dan Pilihan 2 tersebut di atas merupakan hasil keputusan bersama siswa dan orang tua/wali atas bimbingan Guru BK {profil.nama}. Kami memahami bahwa kelulusan SNBP merupakan bentuk kepercayaan dan rekomendasi sekolah, sehingga kami berkewajiban menjaga integritas, komitmen, dan nama baik sekolah.
           </li>
@@ -977,60 +977,60 @@ function SuratKomitmenCetak({
           </li>
         </ol>
 
-        <p className="text-justify indent-6 pt-1">
+        <p className="text-justify indent-5 pt-0.5 text-[9px]">
           Demikian Surat Pernyataan Kesediaan Pengambilan Kelulusan dan Pakta Integritas ini kami buat dengan sebenar-benarnya, dalam keadaan sadar, sehat jasmani rohani, dan <strong>tanpa paksaan dari pihak mana pun</strong>, serta dibubuhi meterai Rp10.000 agar dapat dipergunakan sebagaimana mestinya.
         </p>
       </div>
 
       {/* 4. KOLOM TANDA TANGAN 4 PIHAK RESMI */}
-      <div className="mt-3 pt-1 font-sans text-[10px] print-avoid-break">
-        <div className="mb-2 text-right">
+      <div className="mt-2 pt-1 font-sans text-[9.5px] print-avoid-break">
+        <div className="mb-1 text-right">
           <p>{profil.kotaTandaTangan || "Indramayu"}, {tanggalHariIni}</p>
         </div>
 
-        <div className="grid grid-cols-2 gap-x-8 gap-y-4 text-center">
+        <div className="grid grid-cols-2 gap-x-8 gap-y-2.5 text-center">
           {/* Baris 1 Kiri: Ortu */}
           <div className="print-avoid-break">
-            <p className="font-semibold text-neutral-800">Menyetujui,<br />Orang Tua / Wali Siswa,</p>
-            <div className="my-1.5 flex justify-center">
-              <div className="flex h-10 w-24 items-center justify-center rounded border border-dashed border-neutral-400 text-[8.5px] text-neutral-400">
+            <p className="font-semibold text-neutral-800 leading-tight">Menyetujui,<br />Orang Tua / Wali Siswa,</p>
+            <div className="my-1 flex justify-center">
+              <div className="flex h-8 w-20 items-center justify-center rounded border border-dashed border-neutral-400 text-[8px] text-neutral-400">
                 Meterai Rp10.000
               </div>
             </div>
-            <p className="font-bold text-black uppercase border-b border-black inline-block min-w-[160px] pb-0.5">
+            <p className="font-bold text-black uppercase border-b border-black inline-block min-w-[150px] pb-0.5">
               {siswa.namaOrtu?.trim() ? siswa.namaOrtu : "( .................................................... )"}
             </p>
-            <p className="text-[8.5px] text-neutral-600">Tanda Tangan &amp; Nama Terang</p>
+            <p className="text-[8px] text-neutral-600">Tanda Tangan &amp; Nama Terang</p>
           </div>
 
           {/* Baris 1 Kanan: Siswa */}
           <div className="print-avoid-break">
-            <p className="font-semibold text-neutral-800">Yang Membuat Pernyataan,<br />Siswa Bersangkutan,</p>
-            <div className="h-[52px]" />
-            <p className="font-bold text-black uppercase border-b border-black inline-block min-w-[160px] pb-0.5">
+            <p className="font-semibold text-neutral-800 leading-tight">Yang Membuat Pernyataan,<br />Siswa Bersangkutan,</p>
+            <div className="h-10" />
+            <p className="font-bold text-black uppercase border-b border-black inline-block min-w-[150px] pb-0.5">
               {siswa.nama}
             </p>
-            <p className="text-[8.5px] text-neutral-600">NIS. {siswa.nis} · NISN. {siswa.nisn}</p>
+            <p className="text-[8px] text-neutral-600">NIS. {siswa.nis} · NISN. {siswa.nisn}</p>
           </div>
 
           {/* Baris 2 Kiri: Guru BK */}
           <div className="print-avoid-break">
-            <p className="font-semibold text-neutral-800">Mengetahui,<br />Guru Bimbingan Konseling (BK),</p>
-            <div className="h-10" />
-            <p className="font-bold text-black border-b border-black inline-block min-w-[160px] pb-0.5">
+            <p className="font-semibold text-neutral-800 leading-tight">Mengetahui,<br />Guru Bimbingan Konseling (BK),</p>
+            <div className="h-8" />
+            <p className="font-bold text-black border-b border-black inline-block min-w-[150px] pb-0.5">
               {profil.guruBK || "Fatimah"}
             </p>
-            <p className="text-[8.5px] text-neutral-600">NIP. {profil.nipGuruBK || "-"}</p>
+            <p className="text-[8px] text-neutral-600">NIP. {profil.nipGuruBK || "-"}</p>
           </div>
 
           {/* Baris 2 Kanan: Kepala Sekolah */}
           <div className="print-avoid-break">
-            <p className="font-semibold text-neutral-800">Mengetahui &amp; Menyetujui,<br />Kepala {profil.nama},</p>
-            <div className="h-10" />
-            <p className="font-bold text-black border-b border-black inline-block min-w-[160px] pb-0.5">
+            <p className="font-semibold text-neutral-800 leading-tight">Mengetahui &amp; Menyetujui,<br />Kepala {profil.nama},</p>
+            <div className="h-8" />
+            <p className="font-bold text-black border-b border-black inline-block min-w-[150px] pb-0.5">
               {profil.kepalaSekolah || "Ade Reza Muhammad, Lc"}
             </p>
-            <p className="text-[8.5px] text-neutral-600">NIP. {profil.nipKepalaSekolah || "-"}</p>
+            <p className="text-[8px] text-neutral-600">NIP. {profil.nipKepalaSekolah || "-"}</p>
           </div>
         </div>
       </div>
