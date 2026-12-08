@@ -17,6 +17,7 @@ import {
   Trash2,
   TrendingDown,
   TrendingUp,
+  Users,
   X,
 } from "lucide-react";
 import {
@@ -178,6 +179,7 @@ function DetailSiswa() {
   const [editJurusan, setEditJurusan] = useState<Jurusan>(s.jurusan);
   const [editKelas, setEditKelas] = useState(s.kelas);
   const [editNama, setEditNama] = useState(s.nama);
+  const [editNamaOrtu, setEditNamaOrtu] = useState(s.namaOrtu ?? "");
   const [editNis, setEditNis] = useState(s.nis);
   const [editNisn, setEditNisn] = useState(s.nisn);
   const [editStatusSP, setEditStatusSP] = useState<StatusSP>(s.statusSP ?? "Tidak Ada");
@@ -195,6 +197,7 @@ function DetailSiswa() {
     const kelasFinal = editKelas === "LAINNYA" ? customKelasInput.trim() || s.kelas : editKelas;
     updateSiswa(s.id, {
       nama: editNama.trim() || s.nama,
+      namaOrtu: editNamaOrtu.trim(),
       nis: editNis.trim() || s.nis,
       nisn: editNisn.trim() || s.nisn,
       jurusan: editJurusan,
@@ -376,6 +379,7 @@ function DetailSiswa() {
           <dl className="mt-5 space-y-2.5 text-sm">
             <Row icon={<MapPin className="size-4" />} label="Alamat" value={s.alamat} />
             <Row icon={<Phone className="size-4" />} label="HP Siswa" value={s.hp} />
+            <Row icon={<Users className="size-4" />} label="Nama Orang Tua" value={s.namaOrtu || "-"} />
             <Row icon={<Phone className="size-4" />} label="WA Orang Tua" value={s.waOrtu} />
             <Row
               icon={<Award className="size-4" />}
@@ -722,6 +726,19 @@ function DetailSiswa() {
                   placeholder="Nama lengkap siswa"
                   required
                   className="text-sm font-medium"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-foreground mb-1.5">
+                  Nama Orang Tua / Wali
+                </label>
+                <Input
+                  type="text"
+                  value={editNamaOrtu}
+                  onChange={(e) => setEditNamaOrtu(e.target.value)}
+                  placeholder="Nama ayah / ibu / wali siswa"
+                  className="text-xs"
                 />
               </div>
 

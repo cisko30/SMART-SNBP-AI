@@ -124,6 +124,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [bioTanggal, setBioTanggal] = useState("");
   const [bioAlamat, setBioAlamat] = useState("");
   const [bioHp, setBioHp] = useState("");
+  const [bioNamaOrtu, setBioNamaOrtu] = useState("");
   const [bioWaOrtu, setBioWaOrtu] = useState("");
   const [bioOrg, setBioOrg] = useState("");
   const [bioSuccess, setBioSuccess] = useState<string | null>(null);
@@ -151,6 +152,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     setBioTanggal(currentSiswa.tanggalLahir || "");
     setBioAlamat(currentSiswa.alamat || "");
     setBioHp(currentSiswa.hp || "");
+    setBioNamaOrtu(currentSiswa.namaOrtu || "");
     setBioWaOrtu(currentSiswa.waOrtu || "");
     setBioOrg((currentSiswa.organisasi || []).join(", "));
     setBioSuccess(null);
@@ -169,6 +171,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       tanggalLahir: bioTanggal.trim(),
       alamat: bioAlamat.trim(),
       hp: bioHp.trim(),
+      namaOrtu: bioNamaOrtu.trim(),
       waOrtu: bioWaOrtu.trim(),
       organisasi: bioOrg
         .split(",")
@@ -837,6 +840,16 @@ export function AppShell({ children }: { children: ReactNode }) {
                   className="text-xs"
                 />
               </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-foreground">Nama Orang Tua / Wali</label>
+              <Input
+                value={bioNamaOrtu}
+                onChange={(e) => setBioNamaOrtu(e.target.value)}
+                placeholder="Nama ayah / ibu / wali"
+                className="text-xs"
+              />
             </div>
 
             <div className="grid grid-cols-2 gap-3">

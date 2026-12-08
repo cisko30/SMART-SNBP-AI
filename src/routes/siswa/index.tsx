@@ -113,6 +113,7 @@ function DaftarSiswa() {
   const [editKelas, setEditKelas] = useState("XII IPA 1");
   const [editNama, setEditNama] = useState("");
   const [editNis, setEditNis] = useState("");
+  const [editNamaOrtu, setEditNamaOrtu] = useState("");
   const [editNisn, setEditNisn] = useState("");
   const [editStatusSP, setEditStatusSP] = useState<StatusSP>("Tidak Ada");
   const [editJumlahPelanggaran, setEditJumlahPelanggaran] = useState(0);
@@ -133,6 +134,7 @@ function DaftarSiswa() {
     setEditJurusan(s.jurusan);
     setEditKelas(s.kelas);
     setEditNama(s.nama);
+    setEditNamaOrtu(s.namaOrtu ?? "");
     setEditNis(s.nis);
     setEditNisn(s.nisn);
     setEditStatusSP(s.statusSP ?? "Tidak Ada");
@@ -150,6 +152,7 @@ function DaftarSiswa() {
     const kelasFinal = editKelas === "LAINNYA" ? customKelasInput.trim() || siswaDiedit.kelas : editKelas;
     updateSiswa(siswaDiedit.id, {
       nama: editNama.trim() || siswaDiedit.nama,
+      namaOrtu: editNamaOrtu.trim(),
       nis: editNis.trim() || siswaDiedit.nis,
       nisn: editNisn.trim() || siswaDiedit.nisn,
       jurusan: editJurusan,
@@ -926,6 +929,19 @@ function DaftarSiswa() {
                   placeholder="Nama lengkap siswa"
                   required
                   className="text-sm font-medium"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-foreground mb-1.5">
+                  Nama Orang Tua / Wali
+                </label>
+                <Input
+                  type="text"
+                  value={editNamaOrtu}
+                  onChange={(e) => setEditNamaOrtu(e.target.value)}
+                  placeholder="Nama ayah / ibu / wali siswa"
+                  className="text-xs"
                 />
               </div>
 

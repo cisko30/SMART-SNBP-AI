@@ -56,6 +56,7 @@ export interface Siswa {
   tanggalLahir: string;
   alamat: string;
   hp: string;
+  namaOrtu?: string;
   waOrtu: string;
   jurusan: Jurusan;
   kelas: string;
@@ -702,6 +703,7 @@ export function updateSiswa(
       | "tanggalLahir"
       | "alamat"
       | "hp"
+      | "namaOrtu"
       | "waOrtu"
       | "waliKelas"
       | "statusSP"
