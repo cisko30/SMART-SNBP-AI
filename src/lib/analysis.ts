@@ -880,6 +880,7 @@ export function rekomendasiAlternatif(
   const ptnAsal = ptnById(prodi.ptnId);
   const ptnAsalDiLuarJabar = ptnAsal && ptnAsal.provinsi !== "Jawa Barat";
   const allowPortofolioKhusus = isProdiPortofolioKhusus(prodi.nama);
+  const klusterAsal = klusterOf(prodi.nama);
 
   const mapelKuat = mapelOf(rekap.siswa.jurusan)
     .map((m) => ({ m, n: rataMapel(rekap.siswa, m) }))
@@ -887,13 +888,15 @@ export function rekomendasiAlternatif(
     .slice(0, 3)
     .map((x) => x.m);
 
-  // Saring & urutkan prioritas regional (Jawa Barat -> Pulau Jawa -> Mitra Alumni) sebelum membatasi pool
+  // Saring & urutkan prioritas kluster serumpun + regional + kesesuaian mapel terkuat siswa
   const candidatePool = PRODI_LIST.filter((p) => {
     if (p.id === prodi.id) return false;
     if (rekap.siswa.jurusan === "IPS" && p.rumpun === "Saintek") return false;
     if (!allowPortofolioKhusus && isProdiPortofolioKhusus(p.nama)) return false;
     const ptnTarget = ptnById(p.ptnId);
     if (!ptnTarget) return false;
+    const samaKluster = klusterOf(p.nama) === klusterAsal;
+    if (samaKluster && WILAYAH_PRIORITAS_JAWA.has(ptnTarget.provinsi)) return true;
     if (p.ptnId === prodi.ptnId || PTN_PRIORITAS_KAPLONGAN.has(p.ptnId.toLowerCase())) return true;
     const cocokMapel = p.mapelPendukung.some((m) => mapelKuat.includes(m));
     return cocokMapel && WILAYAH_PRIORITAS_JAWA.has(ptnTarget.provinsi);
@@ -902,19 +905,23 @@ export function rekomendasiAlternatif(
       const pA = ptnById(a.ptnId);
       const pB = ptnById(b.ptnId);
       const score = (p: JurusanPTN, ptn: PTN | undefined) =>
-        (ptn?.provinsi === "Jawa Barat" ? 40 : WILAYAH_PRIORITAS_JAWA.has(ptn?.provinsi ?? "") ? 20 : 0) +
-        (PTN_PRIORITAS_KAPLONGAN.has(p.ptnId.toLowerCase()) ? 15 : 0);
+        (klusterOf(p.nama) === klusterAsal ? 50 : 0) +
+        (p.mapelPendukung.some((m) => mapelKuat.slice(0, 2).includes(m)) ? 22 : 0) +
+        (ptn?.provinsi === "Jawa Barat" ? 30 : WILAYAH_PRIORITAS_JAWA.has(ptn?.provinsi ?? "") ? 15 : 0) +
+        (PTN_PRIORITAS_KAPLONGAN.has(p.ptnId.toLowerCase()) ? 12 : 0);
       return score(b, pB) - score(a, pA);
     })
     .slice(0, 120);
 
   const candidates = candidatePool.map((p) => {
     const ptnTarget = ptnById(p.ptnId)!;
-    const hasil = prediksi(rekap, p);
+    const hasil = prediksi(rekap, p, undefined, undefined, "2");
 
     const alumniInfo = hitungRekamAlumni(ptnTarget, ptnTarget.id);
     const adaAlumni = alumniInfo.total > 0;
+    const samaKluster = klusterOf(p.nama) === klusterAsal;
     const cocokMapel = p.mapelPendukung.filter((m) => mapelKuat.includes(m)).length;
+    const cocokMapelUtama = p.mapelPendukung.filter((m) => mapelKuat.slice(0, 2).includes(m)).length;
     const isJabar = ptnTarget.provinsi === "Jawa Barat";
 
     // Tagging strategis
@@ -923,7 +930,7 @@ export function rekomendasiAlternatif(
       tag = "Sesuai Regulasi Jabar";
     } else if (alumniInfo.raporCount > 0) {
       tag = "Rekomendasi Alumni";
-    } else if (hasil.peluang >= 60) {
+    } else if (hasil.peluang >= 55) {
       tag = "Opsi Aman (Safety)";
     }
 
@@ -931,20 +938,22 @@ export function rekomendasiAlternatif(
     if (ptnAsalDiLuarJabar && isJabar) {
       alasan = `Memenuhi syarat SNBP Pilihan 2 (PTN Jawa Barat) · Estimasi ${hasil.peluang}% · Keketatan ${hasil.rasioKeketatan}:1`;
     } else if (alumniInfo.raporCount > 0) {
-      alasan = `Didukung ${alumniInfo.raporCount} alumni jalur SNBP/rapor (total ${alumniInfo.total}) · Mapel cocok: ${p.mapelPendukung.filter((m) => mapelKuat.includes(m)).join(", ") || p.mapelPendukung[0]}`;
-    } else if (hasil.peluang >= 60) {
-      alasan = `Kompetitif realistis (${hasil.peluang}%) sebagai jaring pengaman (safety net) Pilihan 2`;
+      alasan = `Didukung ${alumniInfo.raporCount} alumni jalur SNBP/rapor · Mapel terkuat cocok: ${p.mapelPendukung.filter((m) => mapelKuat.includes(m)).join(", ") || p.mapelPendukung[0]}`;
+    } else if (hasil.peluang >= 55) {
+      alasan = `Kompetitif realistis (${hasil.peluang}%) sesuai kekuatan ${p.mapelPendukung.slice(0, 2).join(", ")}`;
     } else {
       alasan = `Kesesuaian mapel pendukung ${p.mapelPendukung.slice(0, 2).join(", ")} · Daya tampung SNBP ${p.kuotaSnbp} kursi`;
     }
 
-    // Skor seleksi alternatif
+    // Skor seleksi alternatif: utamakan kluster serumpun + kekuatan mapel pribadi siswa + Jabar + alumni
     const skorAlternatif =
       hasil.peluang * 0.5 +
-      (ptnAsalDiLuarJabar && isJabar ? 35 : isJabar ? 15 : 0) +
-      alumniInfo.raporCount * 6 +
-      (adaAlumni ? 10 : 0) +
-      cocokMapel * 8;
+      (samaKluster ? 36 : 0) +
+      (ptnAsalDiLuarJabar && isJabar ? 28 : isJabar ? 12 : 0) +
+      alumniInfo.raporCount * 4 +
+      cocokMapelUtama * 16 +
+      cocokMapel * 6 +
+      Math.max(-10, Math.min(15, hasil.selisihGrade * 2));
 
     return {
       prodi: p,

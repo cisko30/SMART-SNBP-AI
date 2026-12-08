@@ -61,6 +61,7 @@ import {
   type PeranSNBP,
   type RekapSiswa,
   type RekomendasiAlternatif,
+  type RekomendasiTerdekat,
 } from "@/lib/analysis";
 import {
   PRODI_LIST,
@@ -388,7 +389,7 @@ function LembarCetakPrediksi({
   hasil,
   pilihanKe,
   geminiResult,
-  alternatif,
+  terdekat,
   onClose,
 }: {
   siswa: Siswa;
@@ -398,7 +399,7 @@ function LembarCetakPrediksi({
   hasil: HasilPrediksi;
   pilihanKe: "1" | "2";
   geminiResult: AnalisisGeminiResult | null;
-  alternatif: RekomendasiAlternatif[];
+  terdekat: RekomendasiTerdekat[];
   onClose?: () => void;
 }) {
   const profil = useProfilSekolah();
@@ -701,22 +702,22 @@ function LembarCetakPrediksi({
             </tr>
           </thead>
           <tbody>
-            {alternatif.slice(0, 3).map((alt, idx) => (
-              <tr key={alt.prodi.id} className={idx % 2 === 0 ? "bg-white" : "bg-neutral-50/70"}>
+            {terdekat.slice(0, 3).map((rec, idx) => (
+              <tr key={rec.prodi.id} className={idx % 2 === 0 ? "bg-white" : "bg-neutral-50/70"}>
                 <td className="border border-neutral-400 px-2 py-1 text-center font-medium">{idx + 1}</td>
-                <td className="border border-neutral-400 px-2 py-1 font-bold text-black">{alt.prodi.nama} ({alt.prodi.rumpun})</td>
-                <td className="border border-neutral-400 px-2 py-1">{alt.ptn.nama} ({alt.ptn.singkatan})</td>
+                <td className="border border-neutral-400 px-2 py-1 font-bold text-black">{rec.prodi.nama} ({rec.prodi.rumpun})</td>
+                <td className="border border-neutral-400 px-2 py-1">{rec.ptn.nama} ({rec.ptn.singkatan})</td>
                 <td
                   className={`border border-neutral-400 px-2 py-1 text-center font-bold ${
-                    alt.hasil.peluang >= 60 ? "text-emerald-700" : "text-amber-700"
+                    rec.hasil.peluang >= 60 ? "text-emerald-700" : "text-amber-700"
                   }`}
                 >
-                  {alt.hasil.peluang}%
+                  {rec.hasil.peluang}%
                 </td>
-                <td className="border border-neutral-400 px-2 py-1 text-center">{alt.prodi.kuotaSnbp} kursi</td>
+                <td className="border border-neutral-400 px-2 py-1 text-center">{rec.prodi.kuotaSnbp} kursi</td>
                 <td className="border border-neutral-400 px-2 py-1 text-neutral-800">
-                  <span className="mr-1 font-semibold underline">{alt.tag}:</span>
-                  {alt.alasan} {alt.adaAlumni ? `· (${alt.jumlahAlumni} alumni diterima)` : ""}
+                  <span className="mr-1 font-semibold underline">{rec.peranSNBP}:</span>
+                  {rec.alasan} {rec.adaAlumni ? `· (${rec.jumlahAlumni} alumni, ${rec.hasil.jumlahAlumniSnbp} SNBP)` : ""}
                 </td>
               </tr>
             ))}
@@ -1322,7 +1323,7 @@ function HalamanPrediksi() {
           hasil={hasil}
           pilihanKe={activePilihanKe}
           geminiResult={geminiResult}
-          alternatif={alternatif}
+          terdekat={terdekat}
           onClose={() => setShowPreview(false)}
         />
       </div>
