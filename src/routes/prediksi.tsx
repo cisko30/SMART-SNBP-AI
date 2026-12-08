@@ -849,7 +849,7 @@ function SuratKomitmenCetak({
       {/* 2. JUDUL DOKUMEN RESMI */}
       <div className="my-4 text-center">
         <h2 className="text-sm sm:text-base font-extrabold uppercase tracking-wide underline underline-offset-4 text-black font-serif">
-          SURAT PERNYATAAN & PAKTA INTEGRITAS KOMITMEN KELULUSAN
+          SURAT PERNYATAAN KESEDIAAN PENGAMBILAN KELULUSAN &amp; PAKTA INTEGRITAS
         </h2>
         <p className="text-xs font-bold uppercase tracking-wider text-black mt-0.5 font-sans">
           SELEKSI NASIONAL BERDASARKAN PRESTASI (SNBP) TAHUN AJARAN {profil.tahunPelajaran}
@@ -897,6 +897,11 @@ function SuratKomitmenCetak({
             ) : (
               <span className="border-b border-dotted border-neutral-400 font-medium">....................................................................................................</span>
             )}
+          </div>
+          <div className="grid grid-cols-[140px_10px_1fr]">
+            <span className="font-semibold text-neutral-700">NIK Orang Tua / Wali</span>
+            <span>:</span>
+            <span className="border-b border-dotted border-neutral-400 font-medium">....................................................................................................</span>
           </div>
           <div className="grid grid-cols-[140px_10px_1fr]">
             <span className="font-semibold text-neutral-700">No. HP / WhatsApp Ortu</span>
@@ -950,24 +955,30 @@ function SuratKomitmenCetak({
 
         <ol className="list-decimal space-y-2 pl-5 text-justify leading-relaxed">
           <li>
-            <strong>Kemufakatan Pilihan Bersama:</strong> Bahwa program studi dan PTN pada Pilihan 1 dan Pilihan 2 tersebut di atas merupakan hasil keputusan bersama yang telah dipertimbangkan secara matang dan disepakati oleh siswa serta orang tua/wali, atas bimbingan dan konsultasi konselor Guru BK {profil.nama}, tanpa adanya unsur paksaan dari pihak mana pun.
+            <strong>Kemufakatan Pilihan &amp; Kepercayaan Sekolah:</strong> Bahwa program studi dan PTN pada Pilihan 1 dan Pilihan 2 tersebut di atas merupakan hasil keputusan bersama siswa dan orang tua/wali atas bimbingan Guru BK {profil.nama}. Kami memahami bahwa kelulusan SNBP merupakan bentuk kepercayaan dan rekomendasi sekolah, sehingga kami berkewajiban menjaga integritas, komitmen, dan nama baik sekolah.
           </li>
           <li>
-            <strong>Komitmen Mutlak Mengambil Kelulusan:</strong> Bahwa apabila siswa dinyatakan <strong>LOLOS / DITERIMA</strong> pada Seleksi Nasional Berdasarkan Prestasi (SNBP) Tahun 2026/2027, baik pada <strong>PILIHAN 1 MAUPUN PILIHAN 2</strong>, maka siswa dan orang tua/wali <strong>BERKOMITMEN MUTLAK DAN MENYATAKAN SIAP UNTUK MENDAFTAR ULANG SERTA MENEMPUH STUDI</strong> di Perguruan Tinggi Negeri yang menerima.
+            <strong>Kesediaan Mengambil Kelulusan (Final &amp; Mengikat):</strong> Bahwa kami bersedia dan berkomitmen mutlak untuk mengambil (menerima) kelulusan SNBP apabila dinyatakan <strong>LOLOS / DITERIMA</strong> pada PTN dan program studi yang ditetapkan oleh Panitia SNPMB (baik Pilihan 1 maupun Pilihan 2). Kelulusan SNBP bersifat <strong>final dan mengikat</strong>, serta peserta yang dinyatakan lulus <strong>tidak diperkenankan mengundurkan diri dengan alasan apa pun</strong> sesuai ketentuan SNPMB dan edaran resmi sekolah.
           </li>
           <li>
-            <strong>Pemahaman Regulasi Kunci SNPMB:</strong> Bahwa kami memahami sepenuhnya regulasi resmi Panitia SNPMB dan Permendikbudristek No. 48/2022 Pasal 10 ayat (4), di mana siswa yang telah dinyatakan lolos seleksi jalur SNBP secara otomatis <strong>DIKUNCI OLEH SISTEM / TIDAK DAPAT MENDAFTAR</strong> pada jalur Ujian Tulis Berbasis Komputer (UTBK-SNBT) maupun Jalur Mandiri di seluruh PTN di Indonesia selama 3 (tiga) tahun berturut-turut.
+            <strong>Tanggung Jawab Proses Daftar Ulang:</strong> Bahwa kami bertanggung jawab penuh atas seluruh proses daftar ulang, pemenuhan persyaratan akademik dan administrasi, serta kepatuhan terhadap seluruh ketentuan perguruan tinggi tujuan.
           </li>
           <li>
-            <strong>Tanggung Jawab Moral terhadap Almamater:</strong> Bahwa kami menyadari kelulusan SNBP yang disia-siakan (tidak diambil/mengundurkan diri) berdampak fatal terhadap dijatuhkannya <strong>sanksi penurunan indeks sekolah dan pemotongan kuota (*blacklist*)</strong> oleh PTN terkait, yang akan sangat merugikan hak dan kesempatan adik-adik kelas {profil.nama} pada tahun-tahun berikutnya.
+            <strong>Pemahaman Regulasi Kunci SNPMB:</strong> Bahwa kami memahami sepenuhnya regulasi resmi Panitia SNPMB dan Permendikbudristek No. 48/2022 Pasal 10 ayat (4), di mana siswa yang telah dinyatakan lolos seleksi jalur SNBP secara otomatis <strong>DIKUNCI OLEH SISTEM / TIDAK DAPAT MENDAFTAR</strong> pada jalur UTBK-SNBT maupun Jalur Mandiri di seluruh PTN di Indonesia selama 3 (tiga) tahun berturut-turut.
           </li>
           <li>
-            <strong>Kesediaan Menerima Sanksi:</strong> Apabila di kemudian hari kami melanggar isi surat pernyataan ini (tidak mendaftar ulang setelah dinyatakan diterima), kami bersedia menerima sanksi moral, administratif, dan konsekuensi sesuai tata tertib sekolah serta regulasi seleksi nasional penerimaan mahasiswa baru.
+            <strong>Tanggung Jawab Moral terhadap Almamater:</strong> Bahwa kami menyadari kelulusan SNBP yang disia-siakan (tidak diambil/mengundurkan diri) berdampak fatal terhadap dijatuhkannya <strong>sanksi penurunan indeks sekolah dan pemotongan kuota (blacklist)</strong> oleh PTN terkait, yang akan merugikan kesempatan adik-adik kelas {profil.nama} pada tahun-tahun berikutnya.
+          </li>
+          <li>
+            <strong>Kesediaan Menerima Sanksi Administratif &amp; Konsekuensi:</strong> Apabila di kemudian hari kami tidak mengambil kelulusan SNBP (tidak mendaftar ulang setelah dinyatakan diterima), kami bersedia menerima <strong>sanksi administratif berupa melunasi biaya daftar ulang sesuai dengan kampus yang dituju</strong>, sanksi moral/tata tertib sekolah, serta segala konsekuensi yang ditetapkan oleh Panitia SNPMB.
+          </li>
+          <li>
+            <strong>Ketentuan Finalitas Pernyataan:</strong> Kami menyatakan <strong>tidak akan mengajukan keberatan, tuntutan, atau permohonan perubahan</strong> terhadap hasil SNBP dan kebijakan sekolah setelah surat pernyataan ini ditandatangani.
           </li>
         </ol>
 
         <p className="text-justify indent-6 pt-1">
-          Demikian Surat Pernyataan dan Pakta Integritas ini kami buat dengan sebenar-benarnya dalam keadaan sadar dan sehat jasmani rohani, serta dibubuhi meterai bernilai cukup agar dapat dipergunakan sebagaimana mestinya.
+          Demikian Surat Pernyataan Kesediaan Pengambilan Kelulusan dan Pakta Integritas ini kami buat dengan sebenar-benarnya, dalam keadaan sadar, sehat jasmani rohani, dan <strong>tanpa paksaan dari pihak mana pun</strong>, serta dibubuhi meterai Rp10.000 agar dapat dipergunakan sebagaimana mestinya.
         </p>
       </div>
 
