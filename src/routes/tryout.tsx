@@ -1311,34 +1311,34 @@ function LembarCetakAnalisis({
       </div>
 
       {/* 8. LEMBAR PENGESAHAN TIGA PIHAK (TANDA TANGAN RESMI) */}
-      <div className="mt-4 pt-2 text-[9.5px] print-avoid-break">
-        <div className="mb-2 text-right text-neutral-800">
+      <div className="mt-3 pt-1.5 text-[9.5px] print-avoid-break">
+        <div className="mb-1.5 text-right text-neutral-800">
           {profil.kotaTandaTangan}, {tanggalHariIni}
         </div>
         <div className="grid grid-cols-3 gap-4 text-center">
           <div>
             <p className="font-medium text-neutral-700">Siswa Bersangkutan,</p>
-            <div className="h-16" />
+            <div className="h-12" />
             <p className="font-bold uppercase text-black underline">{siswa.nama}</p>
             <p className="text-[8.5px] text-neutral-600">NIS. {siswa.nis}</p>
           </div>
 
           <div>
             <p className="font-medium text-neutral-700">Guru Pembimbing / Konselor BK,</p>
-            <div className="h-16" />
-            <p className="font-bold text-black underline">{profil.guruBK}</p>
-            <p className="text-[8.5px] text-neutral-600">NIP. {profil.nipGuruBK}</p>
+            <div className="h-12" />
+            <p className="font-bold text-black underline">{profil.guruBK || "Fatimah"}</p>
+            <p className="text-[8.5px] text-neutral-600">NIP. {profil.nipGuruBK || "-"}</p>
           </div>
 
           <div>
             <p className="font-medium text-neutral-700">Mengetahui,<br />Kepala {profil.nama},</p>
-            <div className="h-14" />
-            <p className="font-bold text-black underline">{profil.kepalaSekolah}</p>
-            <p className="text-[8.5px] text-neutral-600">NIP. {profil.nipKepalaSekolah}</p>
+            <div className="h-10" />
+            <p className="font-bold text-black underline">{profil.kepalaSekolah || "Ade Reza Muhammad, Lc"}</p>
+            <p className="text-[8.5px] text-neutral-600">NIP. {profil.nipKepalaSekolah || "-"}</p>
           </div>
         </div>
 
-        <div className="mt-3 border-t border-neutral-300 pt-1 text-center text-[8px] text-neutral-500">
+        <div className="mt-2.5 border-t border-neutral-300 pt-1 text-center text-[8px] text-neutral-500">
           Dokumen ini diterbitkan oleh SMART SNBP AI Decision Support System — {profil.nama} {profil.kabupaten}.
         </div>
       </div>

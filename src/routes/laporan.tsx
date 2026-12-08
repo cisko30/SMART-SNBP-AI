@@ -1207,7 +1207,7 @@ function LembarCetakLaporan({
       </div>
 
       {/* 4. TABEL DATA SISWA */}
-      <div className="rounded border border-black/70 p-2.5 text-[9px] print-avoid-break">
+      <div className="rounded border border-black/70 p-2.5 text-[9px]">
         <div className="mb-1.5 flex items-center justify-between border-b border-black/30 pb-1">
           <span className="text-[9.5px] font-bold uppercase tracking-wider text-black">
             DAFTAR PERINGKAT DAN STATUS KELAYAKAN SISWA
@@ -1293,16 +1293,16 @@ function LembarCetakLaporan({
 
           <div>
             <p className="font-medium text-neutral-700">Guru Pembimbing / Konselor BK,</p>
-            <div className="h-16" />
-            <p className="font-bold text-black underline">{profil.guruBK}</p>
-            <p className="text-[8.5px] text-neutral-600">NIP. {profil.nipGuruBK}</p>
+            <div className="h-12" />
+            <p className="font-bold text-black underline">{profil.guruBK || "Fatimah"}</p>
+            <p className="text-[8.5px] text-neutral-600">NIP. {profil.nipGuruBK || "-"}</p>
           </div>
 
           <div>
             <p className="font-medium text-neutral-700">Mengetahui,<br />Kepala {profil.nama},</p>
-            <div className="h-14" />
-            <p className="font-bold text-black underline">{profil.kepalaSekolah}</p>
-            <p className="text-[8.5px] text-neutral-600">NIP. {profil.nipKepalaSekolah}</p>
+            <div className="h-10" />
+            <p className="font-bold text-black underline">{profil.kepalaSekolah || "Ade Reza Muhammad, Lc"}</p>
+            <p className="text-[8.5px] text-neutral-600">NIP. {profil.nipKepalaSekolah || "-"}</p>
           </div>
         </div>
 

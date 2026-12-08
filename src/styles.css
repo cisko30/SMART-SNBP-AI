@@ -203,7 +203,7 @@
 @media print {
   @page {
     size: A4 portrait;
-    margin: 10mm 12mm 12mm 12mm;
+    margin: 9mm 11mm 10mm 11mm;
   }
 
   html,
@@ -211,9 +211,22 @@
     background: #ffffff !important;
     background-image: none !important;
     color: #000000 !important;
-    font-size: 10pt !important;
+    font-size: 9.5pt !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
+  }
+
+  table {
+    page-break-inside: auto;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tr {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
   }
 
   /* Sembunyikan chrome web, navigasi sidebar, dan elemen non-cetak */
