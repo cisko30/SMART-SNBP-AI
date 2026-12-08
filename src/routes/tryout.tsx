@@ -846,24 +846,20 @@ function HalamanTryOut() {
         </Panel>
 
         {/* Riwayat TO & Form Input & Siswa Paling Rutin */}
-        <div className="mt-5 grid gap-5 lg:grid-cols-2">
+        <div className={`mt-5 grid gap-5 ${isSiswa ? "grid-cols-1" : "lg:grid-cols-2"}`}>
           <Panel
             title="Riwayat Try Out Siswa"
-            description={
-              isSiswa
-                ? "Daftar hasil simulasi UTBK-SNBT yang telah Anda ikuti"
-                : "Tambah hasil simulasi TO baru untuk memperbarui analisis"
-            }
+            description="Tambah hasil simulasi TO baru untuk memperbarui analisis"
           >
-            {!isSiswa && <FormTO siswaId={siswaId} />}
-            <div className={`${!isSiswa ? "mt-4" : ""} overflow-auto rounded-xl border border-border`}>
+            <FormTO siswaId={siswaId} />
+            <div className="mt-4 overflow-auto rounded-xl border border-border">
               <table className="w-full min-w-[500px] text-sm">
                 <thead className="bg-muted/70 text-left text-xs uppercase tracking-wide text-muted-foreground">
                   <tr>
                     <th className="px-3 py-2.5">Simulasi Try Out</th>
                     <th className="px-3 py-2.5">Tanggal</th>
                     <th className="px-3 py-2.5">Skor Total</th>
-                    {!isSiswa && <th className="px-3 py-2.5 text-right">Aksi</th>}
+                    <th className="px-3 py-2.5 text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -872,18 +868,16 @@ function HalamanTryOut() {
                       <td className="px-3 py-2 font-medium">{t.nama}</td>
                       <td className="px-3 py-2 text-xs text-muted-foreground">{t.tanggal}</td>
                       <td className="px-3 py-2 font-bold text-primary">{skorTotal(t)}</td>
-                      {!isSiswa && (
-                        <td className="px-3 py-2 text-right">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="text-destructive hover:bg-destructive/10"
-                            onClick={() => hapusTO(siswaId, t.id)}
-                          >
-                            <Trash2 className="size-3.5" />
-                          </Button>
-                        </td>
-                      )}
+                      <td className="px-3 py-2 text-right">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-destructive hover:bg-destructive/10"
+                          onClick={() => hapusTO(siswaId, t.id)}
+                        >
+                          <Trash2 className="size-3.5" />
+                        </Button>
+                      </td>
                     </tr>
                   ))}
                   {!riwayat.length && (
@@ -1416,22 +1410,17 @@ function FormTO({ siswaId }: { siswaId: string }) {
         <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
           Nilai 7 Subtes UTBK (Skala IRT 0–1000)
         </label>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {SUBTES.map((s) => (
             <div key={s.key} className="rounded-lg border border-border/80 bg-card p-2 text-center">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-primary">{s.key}</span>
-                <span className="truncate text-[10px] text-muted-foreground" title={s.nama}>
-                  {s.nama.split(" ")[0]}
-                </span>
-              </div>
+              <div className="text-xs font-bold text-primary">{s.key}</div>
               <p className="mt-0.5 truncate text-[10px] text-muted-foreground" title={s.nama}>
                 {s.nama}
               </p>
               <Input
                 inputMode="numeric"
                 placeholder="0–1000"
-                className="mt-1 h-8 text-center text-xs font-semibold"
+                className="mt-1.5 h-8 px-1.5 text-center text-xs font-semibold"
                 value={skor[s.key] ?? ""}
                 onChange={(e) => setSkor((p) => ({ ...p, [s.key]: e.target.value }))}
               />
