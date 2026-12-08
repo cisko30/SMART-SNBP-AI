@@ -55,6 +55,7 @@ import {
   type TryOut,
 } from "./tryout";
 import { applyCloudStudentPasswords, getCustomStudentPasswords } from "./auth";
+import { applyCloudJadwalCustom, type ItemJadwal } from "./jadwal";
 
 export type SyncState = "idle" | "syncing" | "synced" | "offline" | "error" | "unconfigured";
 
@@ -675,6 +676,23 @@ function attachRealtimeListeners(db: Firestore) {
       },
       (err) => {
         console.warn("[Firestore Listener student_passwords]", err);
+      },
+    ),
+  );
+
+  // 8. Jadwal Pembukaan PTN & PTS Kustom
+  unsubscribers.push(
+    onSnapshot(
+      doc(db, "app_state", "jadwal_custom"),
+      (snap) => {
+        if (snap.exists()) {
+          const d = snap.data() as { items?: ItemJadwal[] };
+          applyCloudJadwalCustom(d.items ?? []);
+          markSynced();
+        }
+      },
+      (err) => {
+        console.warn("[Firestore Listener jadwal_custom]", err);
       },
     ),
   );
