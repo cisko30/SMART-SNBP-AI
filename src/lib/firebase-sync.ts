@@ -27,6 +27,7 @@ import {
   getAllSiswaMaster,
   getCompactProdiPayload,
   isSiswaDeleted,
+  loadMasterDataLocal,
   type AlumniItem,
   type CompactProdiPayload,
   type FirebaseSiswaDoc,
@@ -809,6 +810,7 @@ export async function pushSingleStudentPassword(nis: string, newPass: string): P
  */
 export async function initFirebaseSync(forceReinit = false): Promise<void> {
   if (typeof window === "undefined") return;
+  loadMasterDataLocal();
   if (isInitialized && !forceReinit) return;
   isInitialized = true;
 

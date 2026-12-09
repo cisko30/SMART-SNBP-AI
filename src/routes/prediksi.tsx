@@ -1044,7 +1044,7 @@ function HalamanPrediksi() {
   const { session } = useAuth();
   const isSiswa = session?.role === "siswa";
   const { siswa: siswaParam } = Route.useSearch();
-  const [, setSyncVer] = useState(() => getSiswaVersion() + getNilaiVersion());
+  const [syncVer, setSyncVer] = useState(() => getSiswaVersion() + getNilaiVersion());
   useEffect(() => {
     const bump = () => setSyncVer(getSiswaVersion() + getNilaiVersion());
     const u1 = subscribeSiswa(bump);
@@ -1108,6 +1108,7 @@ function HalamanPrediksi() {
   const [p2ProdiId, setP2ProdiId] = useState("");
 
   const ptnFiltered = useMemo(() => {
+    void syncVer;
     return PTN_LIST.filter((p) => {
       if (filterJenis !== "Semua" && p.jenis !== filterJenis) return false;
       if (filterProvinsi !== "Semua") {
@@ -1120,25 +1121,33 @@ function HalamanPrediksi() {
       }
       return true;
     });
-  }, [filterJenis, filterProvinsi]);
+  }, [filterJenis, filterProvinsi, syncVer]);
 
   // Objek Pilihan 1
-  const p1Ptn = useMemo(() => PTN_LIST.find((p) => p.id === p1PtnId) ?? PTN_LIST[0], [p1PtnId]);
+  const p1Ptn = useMemo(() => {
+    void syncVer;
+    return PTN_LIST.find((p) => p.id === p1PtnId) ?? PTN_LIST[0];
+  }, [p1PtnId, syncVer]);
   const p1ProdiOptions = useMemo(() => {
+    void syncVer;
     const list = PRODI_LIST.filter((p) => p.ptnId === p1Ptn.id);
     return list.length ? list : PRODI_LIST.slice(0, 1);
-  }, [p1Ptn.id]);
+  }, [p1Ptn.id, syncVer]);
   const p1Prodi = useMemo(() => {
     const found = p1ProdiOptions.find((p) => p.id === p1ProdiId);
     return found ?? p1ProdiOptions[0] ?? PRODI_LIST[0];
   }, [p1ProdiOptions, p1ProdiId]);
 
   // Objek Pilihan 2
-  const p2Ptn = useMemo(() => PTN_LIST.find((p) => p.id === p2PtnId) ?? PTN_LIST[1] ?? PTN_LIST[0], [p2PtnId]);
+  const p2Ptn = useMemo(() => {
+    void syncVer;
+    return PTN_LIST.find((p) => p.id === p2PtnId) ?? PTN_LIST[1] ?? PTN_LIST[0];
+  }, [p2PtnId, syncVer]);
   const p2ProdiOptions = useMemo(() => {
+    void syncVer;
     const list = PRODI_LIST.filter((p) => p.ptnId === p2Ptn.id);
     return list.length ? list : PRODI_LIST.slice(0, 1);
-  }, [p2Ptn.id]);
+  }, [p2Ptn.id, syncVer]);
   const p2Prodi = useMemo(() => {
     const found = p2ProdiOptions.find((p) => p.id === p2ProdiId);
     return found ?? p2ProdiOptions[0] ?? PRODI_LIST[0];
@@ -1210,9 +1219,18 @@ function HalamanPrediksi() {
     [rekap, p1Prodi, p2Prodi, simulasi],
   );
 
-  const alternatif = useMemo(() => rekomendasiAlternatif(rekap, p1Prodi), [rekap, p1Prodi]);
-  const terdekat = useMemo(() => rekomendasiTerdekat(rekap, p1Prodi), [rekap, p1Prodi]);
-  const kampusLain = useMemo(() => rekomendasiKampusLain(rekap, prodi), [rekap, prodi]);
+  const alternatif = useMemo(() => {
+    void syncVer;
+    return rekomendasiAlternatif(rekap, p1Prodi);
+  }, [rekap, p1Prodi, syncVer]);
+  const terdekat = useMemo(() => {
+    void syncVer;
+    return rekomendasiTerdekat(rekap, p1Prodi);
+  }, [rekap, p1Prodi, syncVer]);
+  const kampusLain = useMemo(() => {
+    void syncVer;
+    return rekomendasiKampusLain(rekap, prodi);
+  }, [rekap, prodi, syncVer]);
   const [rekomTab, setRekomTab] = useState<"strategis" | "kampus_lain">("strategis");
   const rapor = useMemo(() => analisisRapor(rekap), [rekap]);
   const cocok = hasilAsli.peluang >= 60;

@@ -994,16 +994,79 @@ export function getCompactProdiPayload(): CompactProdiPayload {
   return activeCompactProdi;
 }
 
-export function applyCloudMasterData(payload: {
-  ptn?: PTN[];
-  prodiCompact?: CompactProdiPayload;
-  alumni?: AlumniItem[];
-}): void {
+const MASTER_PTN_STORAGE = "smartsnbp.master_ptn.v1";
+const MASTER_PRODI_STORAGE = "smartsnbp.master_prodi.v1";
+let masterLocalLoaded = false;
+
+function persistMasterLocal(type: "ptn" | "prodi") {
+  if (typeof window === "undefined") return;
+  try {
+    if (type === "ptn") {
+      window.localStorage.setItem(MASTER_PTN_STORAGE, JSON.stringify(PTN_LIST));
+    } else {
+      window.localStorage.setItem(MASTER_PRODI_STORAGE, JSON.stringify(activeCompactProdi));
+    }
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function loadMasterDataLocal(): void {
+  if (masterLocalLoaded || typeof window === "undefined") return;
+  masterLocalLoaded = true;
+  try {
+    const rawPtn = window.localStorage.getItem(MASTER_PTN_STORAGE);
+    const rawProdi = window.localStorage.getItem(MASTER_PRODI_STORAGE);
+    const payload: { ptn?: PTN[]; prodiCompact?: CompactProdiPayload } = {};
+    if (rawPtn) {
+      const parsed = JSON.parse(rawPtn) as PTN[];
+      if (Array.isArray(parsed) && parsed.length > 0) payload.ptn = parsed;
+    }
+    if (rawProdi) {
+      const parsed = JSON.parse(rawProdi) as CompactProdiPayload;
+      if (parsed && Array.isArray(parsed.p) && parsed.p.length > 0) payload.prodiCompact = parsed;
+    }
+    if (payload.ptn || payload.prodiCompact) {
+      applyCloudMasterData(payload, false);
+    }
+  } catch {
+    // ignore malformed local cache
+  }
+}
+
+function rebuildProdiIndexFromCompact(payload: CompactProdiPayload) {
+  activeCompactProdi = payload;
+  MAPEL_LIST = payload.m;
+  AKREDITASI_LIST = payload.a as ("Unggul" | "A" | "B")[];
+  JENJANG_LIST = payload.j;
+
+  const rebuilt = (payload.p as any[][]).map((raw) => new ProdiModel(raw));
+  PRODI_LIST.length = 0;
+  PRODI_LIST.push(...rebuilt);
+
+  for (const key of Object.keys(PRODI_BY_PTN)) {
+    delete PRODI_BY_PTN[key];
+  }
+  for (const p of PRODI_LIST) {
+    if (!PRODI_BY_PTN[p.ptnId]) PRODI_BY_PTN[p.ptnId] = [];
+    PRODI_BY_PTN[p.ptnId].push(p);
+  }
+}
+
+export function applyCloudMasterData(
+  payload: {
+    ptn?: PTN[];
+    prodiCompact?: CompactProdiPayload;
+    alumni?: AlumniItem[];
+  },
+  saveLocal = true,
+): void {
   let changed = false;
 
   if (Array.isArray(payload.ptn) && payload.ptn.length > 0) {
     PTN_LIST.length = 0;
     PTN_LIST.push(...payload.ptn);
+    if (saveLocal) persistMasterLocal("ptn");
     changed = true;
   }
 
@@ -1015,22 +1078,8 @@ export function applyCloudMasterData(payload: {
     Array.isArray(payload.prodiCompact.p) &&
     payload.prodiCompact.p.length > 0
   ) {
-    activeCompactProdi = payload.prodiCompact;
-    MAPEL_LIST = payload.prodiCompact.m;
-    AKREDITASI_LIST = payload.prodiCompact.a as ("Unggul" | "A" | "B")[];
-    JENJANG_LIST = payload.prodiCompact.j;
-
-    const rebuilt = (payload.prodiCompact.p as any[][]).map((raw) => new ProdiModel(raw));
-    PRODI_LIST.length = 0;
-    PRODI_LIST.push(...rebuilt);
-
-    for (const key of Object.keys(PRODI_BY_PTN)) {
-      delete PRODI_BY_PTN[key];
-    }
-    for (const p of PRODI_LIST) {
-      if (!PRODI_BY_PTN[p.ptnId]) PRODI_BY_PTN[p.ptnId] = [];
-      PRODI_BY_PTN[p.ptnId].push(p);
-    }
+    rebuildProdiIndexFromCompact(payload.prodiCompact);
+    if (saveLocal) persistMasterLocal("prodi");
     changed = true;
   }
 
@@ -1042,6 +1091,156 @@ export function applyCloudMasterData(payload: {
 
   if (changed) {
     notifySiswa();
+  }
+}
+
+/** Menambah atau memperbarui data PTN dan langsung menyinkronkan ke Firebase Firestore. */
+export async function upsertPTN(ptnInput: PTN): Promise<boolean> {
+  const idx = PTN_LIST.findIndex((p) => p.id === ptnInput.id);
+  if (idx >= 0) {
+    PTN_LIST[idx] = { ...PTN_LIST[idx], ...ptnInput };
+  } else {
+    PTN_LIST.unshift(ptnInput);
+  }
+  persistMasterLocal("ptn");
+  notifySiswa();
+  try {
+    const m = await import("./firebase-sync");
+    return await m.pushCloudSyncImmediate("ptn", [...PTN_LIST]);
+  } catch {
+    return false;
+  }
+}
+
+/** Menghapus PTN beserta program studinya dan langsung menyinkronkan ke Firebase Firestore. */
+export async function deletePTN(ptnId: string): Promise<boolean> {
+  const nextPtn = PTN_LIST.filter((p) => p.id !== ptnId);
+  PTN_LIST.length = 0;
+  PTN_LIST.push(...nextPtn);
+  persistMasterLocal("ptn");
+
+  const nextRows = (activeCompactProdi.p as any[][]).filter((row) => row[2] !== ptnId);
+  rebuildProdiIndexFromCompact({ ...activeCompactProdi, p: nextRows });
+  persistMasterLocal("prodi");
+  notifySiswa();
+
+  try {
+    const m = await import("./firebase-sync");
+    const ok1 = await m.pushCloudSyncImmediate("ptn", [...PTN_LIST]);
+    const ok2 = await m.pushCloudSyncImmediate("prodi", activeCompactProdi);
+    return ok1 && ok2;
+  } catch {
+    return false;
+  }
+}
+
+export interface ProdiUpsertInput {
+  id?: string;
+  ptnId: string;
+  nama: string;
+  rumpun: "Saintek" | "Soshum";
+  kuotaSnbp: number;
+  peminat: number;
+  gradeSekarang: number;
+  mapelPendukung: string[];
+  portofolio?: string;
+  akreditasi: "Unggul" | "A" | "B";
+  jenjang: string;
+}
+
+/** Menambah atau memperbarui Program Studi pada suatu PTN dan langsung menyinkronkan ke Firebase Firestore. */
+export async function upsertProdi(input: ProdiUpsertInput): Promise<{ prodiId: string; synced: boolean }> {
+  const mList = [...activeCompactProdi.m];
+  const aList = [...activeCompactProdi.a];
+  const jList = [...activeCompactProdi.j];
+
+  const mapelIndices = input.mapelPendukung
+    .map((mp) => mp.trim())
+    .filter(Boolean)
+    .map((mp) => {
+      let i = mList.indexOf(mp);
+      if (i < 0) {
+        i = mList.length;
+        mList.push(mp);
+      }
+      return i;
+    });
+
+  let aIdx = aList.indexOf(input.akreditasi);
+  if (aIdx < 0) {
+    aIdx = aList.length;
+    aList.push(input.akreditasi);
+  }
+
+  const jenjangVal = input.jenjang.trim() || "S1";
+  let jIdx = jList.indexOf(jenjangVal);
+  if (jIdx < 0) {
+    jIdx = jList.length;
+    jList.push(jenjangVal);
+  }
+
+  const prodiId =
+    input.id ||
+    `${input.ptnId}-${input.nama
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)/g, "")}-${Date.now().toString(36).slice(-4)}`;
+
+  const newRow: any[] = [
+    prodiId,
+    input.nama.trim(),
+    input.ptnId,
+    input.rumpun === "Saintek" ? 1 : 0,
+    Math.max(1, Math.round(input.kuotaSnbp)),
+    Math.max(0, Math.round(input.peminat)),
+    Number(input.gradeSekarang) || 85,
+    mapelIndices,
+    input.portofolio?.trim() || "",
+    aIdx,
+    jIdx,
+  ];
+
+  const rows = [...(activeCompactProdi.p as any[][])];
+  const existingIdx = rows.findIndex((r) => r[0] === prodiId);
+  if (existingIdx >= 0) {
+    rows[existingIdx] = newRow;
+  } else {
+    rows.unshift(newRow);
+  }
+
+  rebuildProdiIndexFromCompact({
+    m: mList,
+    a: aList,
+    j: jList,
+    p: rows,
+  });
+  persistMasterLocal("prodi");
+  notifySiswa();
+
+  try {
+    const m = await import("./firebase-sync");
+    const synced = await m.pushCloudSyncImmediate("prodi", activeCompactProdi);
+    return { prodiId, synced };
+  } catch {
+    return { prodiId, synced: false };
+  }
+}
+
+/** Menghapus Program Studi dan langsung menyinkronkan ke Firebase Firestore. */
+export async function deleteProdi(prodiId: string): Promise<boolean> {
+  const rows = (activeCompactProdi.p as any[][]).filter((r) => r[0] !== prodiId);
+  rebuildProdiIndexFromCompact({
+    ...activeCompactProdi,
+    p: rows,
+  });
+  persistMasterLocal("prodi");
+  notifySiswa();
+
+  try {
+    const m = await import("./firebase-sync");
+    return await m.pushCloudSyncImmediate("prodi", activeCompactProdi);
+  } catch {
+    return false;
   }
 }
 

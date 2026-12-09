@@ -14,16 +14,42 @@ import {
   GraduationCap,
   Info,
   Landmark,
+  Pencil,
+  Plus,
   Search,
   ShieldCheck,
+  Trash2,
   TrendingUp,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { PageHeader, Panel, Pill, StatCard } from "@/components/kit";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/routes/siswa/index";
-import { ALUMNI, PRODI_LIST, PTN_LIST, getSiswaVersion, ptnById, subscribeSiswa } from "@/lib/data";
+import { useAuth } from "@/lib/auth";
+import {
+  ALUMNI,
+  PRODI_LIST,
+  PTN_LIST,
+  deletePTN,
+  deleteProdi,
+  getSiswaVersion,
+  loadMasterDataLocal,
+  ptnById,
+  subscribeSiswa,
+  upsertPTN,
+  upsertProdi,
+  type JurusanPTN,
+  type PTN,
+} from "@/lib/data";
 import { exportCSV } from "@/lib/export";
 import { cn } from "@/lib/utils";
 
@@ -52,8 +78,172 @@ type ModeTahun = "komparasi" | "2026" | "2025";
 type SortBy = "ketat" | "peminat" | "tren" | "grade" | "kuota" | "nama";
 
 function HalamanPTN() {
+  const { session } = useAuth();
+  const canManage = session?.role === "admin_bk" || session?.role === "wali_kelas";
+
   const [masterVer, setMasterVer] = useState(getSiswaVersion());
-  useEffect(() => subscribeSiswa(() => setMasterVer(getSiswaVersion())), []);
+  useEffect(() => {
+    loadMasterDataLocal();
+    return subscribeSiswa(() => setMasterVer(getSiswaVersion()));
+  }, []);
+
+  // State Modal PTN (Tambah / Edit)
+  const [ptnModalOpen, setPtnModalOpen] = useState(false);
+  const [ptnEditTargetId, setPtnEditTargetId] = useState<string>("__new__");
+  const [ptnIdInput, setPtnIdInput] = useState("");
+  const [ptnNama, setPtnNama] = useState("");
+  const [ptnSingkatan, setPtnSingkatan] = useState("");
+  const [ptnProvinsi, setPtnProvinsi] = useState("Jawa Barat");
+  const [ptnJenis, setPtnJenis] = useState<PTN["jenis"]>("Universitas");
+  const [ptnAkreditasi, setPtnAkreditasi] = useState<PTN["akreditasi"]>("Unggul");
+  const [ptnWebsite, setPtnWebsite] = useState("");
+  const [ptnSaving, setPtnSaving] = useState(false);
+  const [ptnMsg, setPtnMsg] = useState<string | null>(null);
+
+  // State Modal Prodi (Tambah / Edit)
+  const [prodiModalOpen, setProdiModalOpen] = useState(false);
+  const [prodiEditId, setProdiEditId] = useState<string | undefined>(undefined);
+  const [prodiPtnId, setProdiPtnId] = useState(() => PTN_LIST[0]?.id ?? "upi");
+  const [prodiNama, setProdiNama] = useState("");
+  const [prodiRumpun, setProdiRumpun] = useState<"Saintek" | "Soshum">("Saintek");
+  const [prodiJenjang, setProdiJenjang] = useState("S1");
+  const [prodiAkreditasi, setProdiAkreditasi] = useState<"Unggul" | "A" | "B">("Unggul");
+  const [prodiKuota, setProdiKuota] = useState("40");
+  const [prodiPeminat, setProdiPeminat] = useState("600");
+  const [prodiGrade, setProdiGrade] = useState("86.5");
+  const [prodiMapel, setProdiMapel] = useState("Matematika, Fisika");
+  const [prodiPortofolio, setProdiPortofolio] = useState("");
+  const [prodiSaving, setProdiSaving] = useState(false);
+  const [prodiMsg, setProdiMsg] = useState<string | null>(null);
+
+  const openPtnModal = (targetId = "__new__") => {
+    setPtnEditTargetId(targetId);
+    setPtnMsg(null);
+    if (targetId === "__new__") {
+      setPtnIdInput("");
+      setPtnNama("");
+      setPtnSingkatan("");
+      setPtnProvinsi("Jawa Barat");
+      setPtnJenis("Universitas");
+      setPtnAkreditasi("Unggul");
+      setPtnWebsite("");
+    } else {
+      const existing = PTN_LIST.find((p) => p.id === targetId);
+      if (existing) {
+        setPtnIdInput(existing.id);
+        setPtnNama(existing.nama);
+        setPtnSingkatan(existing.singkatan);
+        setPtnProvinsi(existing.provinsi);
+        setPtnJenis(existing.jenis);
+        setPtnAkreditasi(existing.akreditasi);
+        setPtnWebsite(existing.website || "");
+      }
+    }
+    setPtnModalOpen(true);
+  };
+
+  const openProdiModal = (existing?: JurusanPTN) => {
+    setProdiMsg(null);
+    if (existing) {
+      setProdiEditId(existing.id);
+      setProdiPtnId(existing.ptnId);
+      setProdiNama(existing.nama);
+      setProdiRumpun(existing.rumpun);
+      setProdiJenjang(existing.jenjang || "S1");
+      setProdiAkreditasi(existing.akreditasi);
+      setProdiKuota(String(existing.kuotaSnbp));
+      setProdiPeminat(String(existing.peminatSekarang));
+      setProdiGrade(String(existing.gradeSekarang));
+      setProdiMapel(existing.mapelPendukung.join(", "));
+      setProdiPortofolio(existing.portofolio || "");
+    } else {
+      setProdiEditId(undefined);
+      setProdiPtnId(PTN_LIST[0]?.id ?? "upi");
+      setProdiNama("");
+      setProdiRumpun("Saintek");
+      setProdiJenjang("S1");
+      setProdiAkreditasi("Unggul");
+      setProdiKuota("40");
+      setProdiPeminat("600");
+      setProdiGrade("86.5");
+      setProdiMapel("Matematika, Fisika");
+      setProdiPortofolio("");
+    }
+    setProdiModalOpen(true);
+  };
+
+  const handleSavePtn = async () => {
+    if (!ptnNama.trim() || !ptnSingkatan.trim()) {
+      setPtnMsg("Nama PTN dan Singkatan wajib diisi.");
+      return;
+    }
+    const cleanId =
+      ptnEditTargetId !== "__new__"
+        ? ptnEditTargetId
+        : (ptnIdInput.trim() || ptnSingkatan.trim())
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "");
+    if (!cleanId) {
+      setPtnMsg("ID / Singkatan PTN tidak valid.");
+      return;
+    }
+    setPtnSaving(true);
+    setPtnMsg(null);
+    const synced = await upsertPTN({
+      id: cleanId,
+      nama: ptnNama.trim(),
+      singkatan: ptnSingkatan.trim().toUpperCase(),
+      provinsi: ptnProvinsi.trim() || "Jawa Barat",
+      jenis: ptnJenis,
+      akreditasi: ptnAkreditasi,
+      website: ptnWebsite.trim() || `https://pmb.${cleanId}.ac.id`,
+    });
+    setPtnSaving(false);
+    setPtnMsg(
+      synced
+        ? "Data PTN berhasil diperbarui & tersinkron ke seluruh perangkat!"
+        : "Data PTN tersimpan di perangkat ini (menunggu koneksi Firebase).",
+    );
+    setTimeout(() => {
+      setPtnModalOpen(false);
+      setPtnMsg(null);
+    }, 900);
+  };
+
+  const handleSaveProdi = async () => {
+    if (!prodiNama.trim() || !prodiPtnId) {
+      setProdiMsg("Kampus PTN dan Nama Program Studi wajib diisi.");
+      return;
+    }
+    setProdiSaving(true);
+    setProdiMsg(null);
+    const res = await upsertProdi({
+      id: prodiEditId,
+      ptnId: prodiPtnId,
+      nama: prodiNama.trim(),
+      rumpun: prodiRumpun,
+      jenjang: prodiJenjang,
+      akreditasi: prodiAkreditasi,
+      kuotaSnbp: Number(prodiKuota) || 30,
+      peminat: Number(prodiPeminat) || 300,
+      gradeSekarang: Number(prodiGrade) || 85,
+      mapelPendukung: prodiMapel
+        .split(",")
+        .map((x) => x.trim())
+        .filter(Boolean),
+      portofolio: prodiPortofolio.trim() || undefined,
+    });
+    setProdiSaving(false);
+    setProdiMsg(
+      res.synced
+        ? "Program Studi berhasil diperbarui & tersinkron real-time ke seluruh perangkat!"
+        : "Program Studi tersimpan di perangkat ini (menunggu koneksi Firebase).",
+    );
+    setTimeout(() => {
+      setProdiModalOpen(false);
+      setProdiMsg(null);
+    }, 900);
+  };
   const [q, setQ] = useState("");
   const deferredQ = useDeferredValue(q);
   const [jenis, setJenis] = useState("Semua");
@@ -146,7 +336,26 @@ function HalamanPTN() {
         description="Data acuan resmi sinkronisasi SNPMB BPPP Kemdikbudristek (https://snpmb.id/snbp/daya-tampung-snbp): daya tampung SNBP, riwayat peminat, rasio keketatan, dan mapel pendukung Kurikulum Merdeka."
         badge="Data Acuan Resmi SNPMB"
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {canManage && (
+              <>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-8 text-xs font-semibold border-primary/40 text-primary hover:bg-primary/10"
+                  onClick={() => openPtnModal("__new__")}
+                >
+                  <Landmark className="size-3.5 mr-1" /> Kelola / Tambah PTN
+                </Button>
+                <Button
+                  size="sm"
+                  className="h-8 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"
+                  onClick={() => openProdiModal()}
+                >
+                  <Plus className="size-3.5 mr-1" /> Tambah Prodi
+                </Button>
+              </>
+            )}
             <a
               href="https://snpmb.id/snbp/daya-tampung-snbp"
               target="_blank"
@@ -416,6 +625,7 @@ function HalamanPTN() {
                 )}
 
                 <th className="px-3 py-3">Mapel Pendukung SNBP</th>
+                {canManage && <th className="px-3 py-3 text-right">Aksi</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-border/70">
@@ -428,7 +638,19 @@ function HalamanPTN() {
                   <tr key={prodi.id} className="hover:bg-muted/40 transition-colors">
                     {/* PTN */}
                     <td className="px-3 py-2.5">
-                      <p className="font-bold text-foreground">{ptn.singkatan}</p>
+                      <div className="flex items-center gap-1.5">
+                        <p className="font-bold text-foreground">{ptn.singkatan}</p>
+                        {canManage && (
+                          <button
+                            type="button"
+                            onClick={() => openPtnModal(ptn.id)}
+                            title={`Edit data PTN ${ptn.singkatan}`}
+                            className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-primary"
+                          >
+                            <Pencil className="size-3" />
+                          </button>
+                        )}
+                      </div>
                       <p className="text-xs text-muted-foreground">
                         {ptn.provinsi} · {ptn.jenis}
                       </p>
@@ -596,12 +818,40 @@ function HalamanPTN() {
                         {prodi.mapelPendukung.join(", ")}
                       </span>
                     </td>
+                    {canManage && (
+                      <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 px-2 text-xs text-primary hover:bg-primary/10"
+                            onClick={() => openProdiModal(prodi)}
+                            title="Edit Prodi"
+                          >
+                            <Pencil className="size-3.5" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 px-2 text-xs text-destructive hover:bg-destructive/10"
+                            onClick={() => {
+                              if (window.confirm(`Hapus prodi ${prodi.nama} di ${ptn.singkatan}?`)) {
+                                void deleteProdi(prodi.id);
+                              }
+                            }}
+                            title="Hapus Prodi"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </Button>
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 );
               })}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-12 text-center text-xs text-muted-foreground">
+                  <td colSpan={canManage ? 8 : 7} className="px-4 py-12 text-center text-xs text-muted-foreground">
                     Tidak ada data program studi atau kampus yang sesuai kriteria pencarian.
                   </td>
                 </tr>
@@ -733,6 +983,225 @@ function HalamanPTN() {
           </table>
         </div>
       </Panel>
+
+      {/* Modal Tambah / Edit PTN */}
+      <Dialog open={ptnModalOpen} onOpenChange={setPtnModalOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Kelola &amp; Perbarui Data PTN</DialogTitle>
+            <DialogDescription>
+              Perubahan PTN langsung tersinkron real-time ke seluruh perangkat dan halaman Prediksi PTN.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3 py-2 text-xs">
+            <label className="block">
+              <span className="mb-1 block font-semibold text-muted-foreground">Pilih PTN untuk Diedit atau Tambah Baru</span>
+              <select
+                value={ptnEditTargetId}
+                onChange={(e) => openPtnModal(e.target.value)}
+                className="h-9 w-full rounded-lg border border-input bg-card px-2.5 text-xs text-foreground"
+              >
+                <option value="__new__">+ Tambah PTN Baru</option>
+                {PTN_LIST.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.singkatan} — {p.nama} ({p.provinsi})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block">
+                <span className="mb-1 block font-semibold text-muted-foreground">Singkatan PTN *</span>
+                <Input placeholder="Misal: UPI / ITB" value={ptnSingkatan} onChange={(e) => setPtnSingkatan(e.target.value)} />
+              </label>
+              <label className="block">
+                <span className="mb-1 block font-semibold text-muted-foreground">Jenis Kampus</span>
+                <select
+                  value={ptnJenis}
+                  onChange={(e) => setPtnJenis(e.target.value as PTN["jenis"])}
+                  className="h-9 w-full rounded-lg border border-input bg-card px-2.5 text-xs text-foreground"
+                >
+                  <option value="Universitas">Universitas</option>
+                  <option value="Politeknik">Politeknik</option>
+                  <option value="PTKIN">PTKIN</option>
+                  <option value="Kedinasan">Kedinasan</option>
+                </select>
+              </label>
+            </div>
+            <label className="block">
+              <span className="mb-1 block font-semibold text-muted-foreground">Nama Lengkap PTN *</span>
+              <Input placeholder="Universitas Pendidikan Indonesia" value={ptnNama} onChange={(e) => setPtnNama(e.target.value)} />
+            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block">
+                <span className="mb-1 block font-semibold text-muted-foreground">Provinsi</span>
+                <Input placeholder="Jawa Barat" value={ptnProvinsi} onChange={(e) => setPtnProvinsi(e.target.value)} />
+              </label>
+              <label className="block">
+                <span className="mb-1 block font-semibold text-muted-foreground">Akreditasi</span>
+                <select
+                  value={ptnAkreditasi}
+                  onChange={(e) => setPtnAkreditasi(e.target.value as PTN["akreditasi"])}
+                  className="h-9 w-full rounded-lg border border-input bg-card px-2.5 text-xs text-foreground"
+                >
+                  <option value="Unggul">Unggul</option>
+                  <option value="A">A</option>
+                  <option value="B">B</option>
+                </select>
+              </label>
+            </div>
+            <label className="block">
+              <span className="mb-1 block font-semibold text-muted-foreground">Website Resmi</span>
+              <Input placeholder="https://..." value={ptnWebsite} onChange={(e) => setPtnWebsite(e.target.value)} />
+            </label>
+            {ptnMsg && (
+              <p className="rounded-lg bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                {ptnMsg}
+              </p>
+            )}
+          </div>
+          <DialogFooter className="flex-wrap justify-between gap-2">
+            {ptnEditTargetId !== "__new__" && (
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                disabled={ptnSaving}
+                onClick={async () => {
+                  if (window.confirm(`Hapus PTN ${ptnSingkatan} beserta semua prodinya?`)) {
+                    setPtnSaving(true);
+                    await deletePTN(ptnEditTargetId);
+                    setPtnSaving(false);
+                    setPtnModalOpen(false);
+                  }
+                }}
+              >
+                <Trash2 className="mr-1 size-3.5" /> Hapus PTN
+              </Button>
+            )}
+            <div className="flex items-center gap-2 ml-auto">
+              <Button variant="outline" size="sm" onClick={() => setPtnModalOpen(false)}>
+                Batal
+              </Button>
+              <Button size="sm" disabled={ptnSaving} onClick={handleSavePtn}>
+                {ptnSaving ? "Menyimpan..." : "Simpan & Sinkronkan"}
+              </Button>
+            </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Tambah / Edit Prodi */}
+      <Dialog open={prodiModalOpen} onOpenChange={setProdiModalOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{prodiEditId ? "Edit Data Program Studi" : "Tambah Program Studi Baru"}</DialogTitle>
+            <DialogDescription>
+              Perubahan prodi (kuota, peminat, passing grade, mapel) otomatis memperbarui analisis prediksi &amp; Firebase.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3 py-2 text-xs">
+            <label className="block">
+              <span className="mb-1 block font-semibold text-muted-foreground">Perguruan Tinggi Negeri (PTN) *</span>
+              <select
+                value={prodiPtnId}
+                onChange={(e) => setProdiPtnId(e.target.value)}
+                className="h-9 w-full rounded-lg border border-input bg-card px-2.5 text-xs text-foreground"
+              >
+                {PTN_LIST.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.singkatan} — {p.nama}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="mb-1 block font-semibold text-muted-foreground">Nama Program Studi *</span>
+              <Input placeholder="Misal: Teknik Industri" value={prodiNama} onChange={(e) => setProdiNama(e.target.value)} />
+            </label>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className="block">
+                <span className="mb-1 block font-semibold text-muted-foreground">Rumpun</span>
+                <select
+                  value={prodiRumpun}
+                  onChange={(e) => setProdiRumpun(e.target.value as "Saintek" | "Soshum")}
+                  className="h-9 w-full rounded-lg border border-input bg-card px-2.5 text-xs text-foreground"
+                >
+                  <option value="Saintek">Saintek</option>
+                  <option value="Soshum">Soshum</option>
+                </select>
+              </label>
+              <label className="block">
+                <span className="mb-1 block font-semibold text-muted-foreground">Jenjang</span>
+                <select
+                  value={prodiJenjang}
+                  onChange={(e) => setProdiJenjang(e.target.value)}
+                  className="h-9 w-full rounded-lg border border-input bg-card px-2.5 text-xs text-foreground"
+                >
+                  <option value="S1">S1</option>
+                  <option value="D4">D4</option>
+                  <option value="D3">D3</option>
+                </select>
+              </label>
+              <label className="block">
+                <span className="mb-1 block font-semibold text-muted-foreground">Akreditasi</span>
+                <select
+                  value={prodiAkreditasi}
+                  onChange={(e) => setProdiAkreditasi(e.target.value as "Unggul" | "A" | "B")}
+                  className="h-9 w-full rounded-lg border border-input bg-card px-2.5 text-xs text-foreground"
+                >
+                  <option value="Unggul">Unggul</option>
+                  <option value="A">A</option>
+                  <option value="B">B</option>
+                </select>
+              </label>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className="block">
+                <span className="mb-1 block font-semibold text-muted-foreground">Daya Tampung SNBP</span>
+                <Input type="number" value={prodiKuota} onChange={(e) => setProdiKuota(e.target.value)} />
+              </label>
+              <label className="block">
+                <span className="mb-1 block font-semibold text-muted-foreground">Jumlah Peminat</span>
+                <Input type="number" value={prodiPeminat} onChange={(e) => setProdiPeminat(e.target.value)} />
+              </label>
+              <label className="block">
+                <span className="mb-1 block font-semibold text-muted-foreground">Patokan Grade Rapor</span>
+                <Input type="number" step="0.1" value={prodiGrade} onChange={(e) => setProdiGrade(e.target.value)} />
+              </label>
+            </div>
+            <label className="block">
+              <span className="mb-1 block font-semibold text-muted-foreground">Mapel Pendukung (pisahkan koma)</span>
+              <Input
+                placeholder="Matematika, Fisika"
+                value={prodiMapel}
+                onChange={(e) => setProdiMapel(e.target.value)}
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block font-semibold text-muted-foreground">Portofolio Khusus (Opsional)</span>
+              <Input
+                placeholder="Kosongkan jika tidak perlu (misal: Seni Rupa / Olahraga)"
+                value={prodiPortofolio}
+                onChange={(e) => setProdiPortofolio(e.target.value)}
+              />
+            </label>
+            {prodiMsg && (
+              <p className="rounded-lg bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                {prodiMsg}
+              </p>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setProdiModalOpen(false)}>
+              Batal
+            </Button>
+            <Button size="sm" disabled={prodiSaving} onClick={handleSaveProdi}>
+              {prodiSaving ? "Menyimpan..." : "Simpan & Sinkronkan"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AppShell>
   );
 }
