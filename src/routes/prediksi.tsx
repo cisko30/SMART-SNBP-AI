@@ -94,7 +94,11 @@ import {
   type KodeProdiOverride,
   type RiasecHasilDoc,
 } from "@/lib/riasec-firestore";
-import { savePilihanTargetSiswa } from "@/lib/adapter-v1";
+import {
+  getPilihanTargetSiswa,
+  savePilihanTargetSiswa,
+  subscribeTargetPilihan,
+} from "@/lib/adapter-v1";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/prediksi")({
@@ -1130,17 +1134,46 @@ function HalamanPrediksi() {
   const [filterProvinsi, setFilterProvinsi] = useState("Semua");
   const [pilihanKe, setPilihanKe] = useState<"1" | "2" | "komparasi">("1");
 
-  // State Pilihan 1
+  // State Pilihan 1 & Pilihan 2 (inisialisasi dari target tersimpan siswa jika ada)
+  const initialTarget = getPilihanTargetSiswa(rekap.siswa.id);
   const [p1PtnId, setP1PtnId] = useState(() => {
-    return PTN_LIST.find((p) => p.id === "uns")?.id ?? PTN_LIST[0].id;
+    return (
+      (initialTarget?.p1PtnId && PTN_LIST.find((p) => p.id === initialTarget.p1PtnId)?.id) ||
+      PTN_LIST.find((p) => p.id === "uns")?.id ||
+      PTN_LIST[0].id
+    );
   });
-  const [p1ProdiId, setP1ProdiId] = useState("");
+  const [p1ProdiId, setP1ProdiId] = useState(() => initialTarget?.p1ProdiId ?? "");
 
   // State Pilihan 2 (Default ke kampus Jawa Barat yang ideal sebagai safety net)
   const [p2PtnId, setP2PtnId] = useState(() => {
-    return PTN_LIST.find((p) => p.id === "unsil")?.id ?? "unpad";
+    return (
+      (initialTarget?.p2PtnId && PTN_LIST.find((p) => p.id === initialTarget.p2PtnId)?.id) ||
+      PTN_LIST.find((p) => p.id === "unsil")?.id ||
+      "unpad"
+    );
   });
-  const [p2ProdiId, setP2ProdiId] = useState("");
+  const [p2ProdiId, setP2ProdiId] = useState(() => initialTarget?.p2ProdiId ?? "");
+  const targetReadySiswaRef = useRef<string | null>(rekap.siswa.id);
+
+  // Muat target pilihan tersimpan saat berganti siswa atau ada update lintas perangkat
+  useEffect(() => {
+    const syncFromStore = () => {
+      const saved = getPilihanTargetSiswa(rekap.siswa.id);
+      if (saved?.p1PtnId && PTN_LIST.some((p) => p.id === saved.p1PtnId)) {
+        setP1PtnId(saved.p1PtnId);
+        if (saved.p1ProdiId) setP1ProdiId(saved.p1ProdiId);
+      }
+      if (saved?.p2PtnId && PTN_LIST.some((p) => p.id === saved.p2PtnId)) {
+        setP2PtnId(saved.p2PtnId);
+        if (saved.p2ProdiId) setP2ProdiId(saved.p2ProdiId);
+      }
+      targetReadySiswaRef.current = rekap.siswa.id;
+    };
+    targetReadySiswaRef.current = null;
+    syncFromStore();
+    return subscribeTargetPilihan(syncFromStore);
+  }, [rekap.siswa.id]);
 
   const ptnFiltered = useMemo(() => {
     void syncVer;
@@ -1254,9 +1287,13 @@ function HalamanPrediksi() {
     [rekap, p1Prodi, p2Prodi, simulasi],
   );
 
-  // Simpan target pilihan siswa agar sinkron dengan Ruang Pemantauan & Adapter v2
+  // Simpan target pilihan siswa agar sinkron dua arah dengan Ruang Pemantauan, Riset & Firestore
   useEffect(() => {
-    if (rekap.siswa.id && p1Prodi?.id) {
+    if (
+      targetReadySiswaRef.current === rekap.siswa.id &&
+      rekap.siswa.id &&
+      p1Prodi?.id
+    ) {
       savePilihanTargetSiswa(rekap.siswa.id, {
         p1PtnId: p1Ptn.id,
         p1ProdiId: p1Prodi.id,

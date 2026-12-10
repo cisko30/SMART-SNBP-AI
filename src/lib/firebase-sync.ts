@@ -57,6 +57,11 @@ import {
 } from "./tryout";
 import { applyCloudStudentPasswords, getCustomStudentPasswords } from "./auth";
 import { applyCloudJadwalCustom, type ItemJadwal } from "./jadwal";
+import {
+  applyCloudPilihanTarget,
+  getPilihanTargetMap,
+  type PilihanTargetSiswa,
+} from "./adapter-v1";
 
 export type SyncState = "idle" | "syncing" | "synced" | "offline" | "error" | "unconfigured";
 
@@ -280,6 +285,12 @@ async function writeKeyToFirestore(db: Firestore, key: string, data: unknown): P
         stripUndefined({ passwords: data ?? {}, updatedAt: now }),
       );
       return;
+    case "pilihan_target":
+      await setDoc(
+        doc(db, "app_state", "pilihan_target"),
+        stripUndefined({ targets: data ?? {}, updatedAt: now }),
+      );
+      return;
     case "tryout": {
       const map = (data ?? {}) as DataTryOut;
       const ops = Object.entries(map).map(
@@ -450,6 +461,12 @@ export async function seedAllToFirebase(options?: {
       b.set(
         doc(db, "app_state", "student_passwords"),
         stripUndefined({ passwords: studentPasswords, updatedAt: now }),
+      ),
+    );
+    ops.push((b) =>
+      b.set(
+        doc(db, "app_state", "pilihan_target"),
+        stripUndefined({ targets: getPilihanTargetMap(), updatedAt: now }),
       ),
     );
 
@@ -698,7 +715,26 @@ function attachRealtimeListeners(db: Firestore) {
     ),
   );
 
-  // 8. Master Alumni SMA NU Kaplongan
+  // 8b. Target Pilihan PTN & Prodi Siswa
+  unsubscribers.push(
+    onSnapshot(
+      doc(db, "app_state", "pilihan_target"),
+      (snap) => {
+        if (snap.exists()) {
+          const d = snap.data() as { targets?: Record<string, PilihanTargetSiswa> };
+          if (d.targets) {
+            applyCloudPilihanTarget(d.targets);
+            markSynced();
+          }
+        }
+      },
+      (err) => {
+        console.warn("[Firestore Listener pilihan_target]", err);
+      },
+    ),
+  );
+
+  // 9. Master Alumni SMA NU Kaplongan
   unsubscribers.push(
     onSnapshot(
       doc(db, "master_data", "alumni_bundle"),
@@ -936,6 +972,7 @@ export async function restoreSnapshotToFirebase(payload: {
   tryout?: DataTryOut;
   pemetaan?: Parameters<typeof applyCloudPemetaan>[0];
   student_passwords?: Record<string, string>;
+  pilihan_target?: Record<string, PilihanTargetSiswa>;
   alumni?: AlumniItem[];
   ptn?: PTN[];
   prodi_compact?: CompactProdiPayload;
@@ -968,6 +1005,9 @@ export async function restoreSnapshotToFirebase(payload: {
   }
   if (payload.student_passwords) {
     applyCloudStudentPasswords(payload.student_passwords);
+  }
+  if (payload.pilihan_target) {
+    applyCloudPilihanTarget(payload.pilihan_target);
   }
   if (payload.alumni || payload.ptn || payload.prodi_compact) {
     applyCloudMasterData({

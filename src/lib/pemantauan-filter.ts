@@ -1,14 +1,14 @@
 // Mesin filter Ruang Pemantauan (PRD v2.0 bagian 9.2–9.3).
 // Aturan: DAN antar-kategori, ATAU di dalam satu kategori. Filter disimpan di query string URL.
 import type { SubKelompok, TahapSeleksi, Jalur, StatusSP } from "./seleksi";
-import type { Tipe, KategoriKongruensi } from "./riasec";
+import type { Tipe, KategoriKongruensi, Konsistensi } from "./riasec";
 import type { TingkatRisiko } from "./risiko";
 
 export type StatusKonseling = "Belum" | "Terjadwal" | "Selesai" | "Perlu tindak lanjut";
 export type KelengkapanTes = "Lengkap" | "Sebagian" | "Belum" | "Perlu tes ulang";
 export type Pembiayaan = "KIP/PIP" | "Minat KIP-K" | "Tidak ada data";
 
-/** Satu baris siswa yang sudah digabung dari semua sumber data (lihat pemantauan-data.ts). */
+/** Satu baris siswa yang sudah digabung dari semua sumber data v1 & v2 (lihat pemantauan-data.ts). */
 export interface BarisPemantauan {
   siswaId: string; nama: string; nisn: string; jenisKelamin: "L" | "P";
   angkatan: string; tingkat: "X" | "XI" | "XII"; rombel: string; jurusan: "IPA" | "IPS"; waliKelas: string;
@@ -20,6 +20,56 @@ export interface BarisPemantauan {
   peluangSnbp: "Tinggi" | "Sedang" | "Rendah" | null;
   statusSP: StatusSP; statusKonseling: StatusKonseling; risiko: { skor: number; tingkat: TingkatRisiko; alasan: string[] };
   pembiayaan: Pembiayaan; waOrtu?: string | null; hpSiswa?: string | null;
+  // ---- Field sinkronisasi lengkap v1 & v2 ----
+  nis?: string;
+  namaOrtu?: string | null;
+  alamat?: string | null;
+  sumberStatus?: "tersimpan" | "manual" | "proyeksi";
+  dataLengkap?: boolean;
+  semesterTerisi?: number;
+  perSemester?: Record<number, number>;
+  trendRapor?: number | null;
+  trendLabel?: "Naik" | "Stabil" | "Turun" | null;
+  konsistensiRapor?: number | null;
+  peringkatSekolah?: number | null;
+  peringkatKelas?: number | null;
+  mapelTerkuat?: { mapel: string; nilai: number } | null;
+  mapelTerlemah?: { mapel: string; nilai: number } | null;
+  jumlahPrestasi?: number;
+  prestasi?: string[];
+  poinPrestasi?: number;
+  organisasi?: string[];
+  rataTKA?: number | null;
+  jumlahMapelTKA?: number;
+  pemetaanSnbp?: boolean;
+  pemetaanSpan?: boolean;
+  jumlahKonseling?: number;
+  persetujuanRiset?: boolean;
+  persetujuanKonseling?: boolean;
+  pilihan1Label?: string | null;
+  pilihan1PtnSingkatan?: string | null;
+  pilihan1ProdiNama?: string | null;
+  pilihan1Peluang?: number | null;
+  pilihan1Keketatan?: number | null;
+  pilihan1AlumniSnbp?: number | null;
+  kodeRiasecPilihan1?: string | null;
+  pilihan2Label?: string | null;
+  pilihan2PtnSingkatan?: string | null;
+  pilihan2ProdiNama?: string | null;
+  pilihan2Peluang?: number | null;
+  kodeRiasecPilihan2?: string | null;
+  kongruensiPilihan2?: KategoriKongruensi | null;
+  peluangKumulatif?: number | null;
+  lintasJurusan?: "Linear" | "IPA ke Soshum" | "IPS ke Saintek" | null;
+  regulasiWilayahValid?: boolean | null;
+  auditHierarkiStatus?: "Sangat Ideal" | "Seimbang" | "Berisiko" | "Blunder Strategi" | null;
+  hasilAkhir?: string | null;
+  prodiDiterima?: string | null;
+  kodeX?: string | null;
+  kodeXI?: string | null;
+  kodeXII?: string | null;
+  diferensiasi?: number | null;
+  konsistensiRiasec?: Konsistensi | null;
 }
 
 export interface FilterPemantauan {
@@ -31,14 +81,24 @@ export interface FilterPemantauan {
   raporMin?: number; raporMax?: number; peringkatMin?: number; peringkatMax?: number;
   toMin?: number; toMax?: number; subtesTerlemah?: string[]; peluang?: string[];
   sp?: StatusSP[]; konseling?: StatusKonseling[]; risiko?: TingkatRisiko[]; pembiayaan?: Pembiayaan[]; jk?: ("L" | "P")[];
+  lintasJurusan?: ("Linear" | "IPA ke Soshum" | "IPS ke Saintek" | "Belum pilih")[];
+  tka?: ("Sudah" | "Belum")[];
+  prestasi?: ("Ada" | "Belum")[];
+  tren?: ("Naik" | "Stabil" | "Turun")[];
+  kelengkapanBerkas?: ("Lengkap 5 Sem" | "Belum Lengkap")[];
+  regulasiWilayah?: ("Patuh Jabar" | "Perlu Perbaiki" | "Belum pilih")[];
+  persetujuan?: ("Disetujui" | "Belum")[];
 }
 
-const ARRAY_KEYS = ["angkatan", "tingkat", "rombel", "jurusan", "waliKelas", "ruangTO", "subKelompok", "tahap", "jalur", "huruf",
-  "kongruensi", "diferensiasi", "kelengkapanTes", "minatBerubah", "subtesTerlemah", "peluang", "sp", "konseling", "risiko", "pembiayaan", "jk"] as const;
+const ARRAY_KEYS = [
+  "angkatan", "tingkat", "rombel", "jurusan", "waliKelas", "ruangTO", "subKelompok", "tahap", "jalur", "huruf",
+  "kongruensi", "diferensiasi", "kelengkapanTes", "minatBerubah", "subtesTerlemah", "peluang", "sp", "konseling",
+  "risiko", "pembiayaan", "jk", "lintasJurusan", "tka", "prestasi", "tren", "kelengkapanBerkas", "regulasiWilayah", "persetujuan",
+] as const;
 const NUM_KEYS = ["raporMin", "raporMax", "peringkatMin", "peringkatMax", "toMin", "toMax"] as const;
 
 /** Filter yang hanya boleh dipakai Guru BK (PRD 9.6). */
-export const FILTER_KHUSUS_BK: (keyof FilterPemantauan)[] = ["sp"];
+export const FILTER_KHUSUS_BK: (keyof FilterPemantauan)[] = ["sp", "persetujuan"];
 
 function inSet<T>(sel: T[] | undefined, v: T | null | undefined) { return !sel || sel.length === 0 || (v != null && sel.includes(v)); }
 function inRange(v: number | null, min?: number, max?: number) {
@@ -48,7 +108,24 @@ function inRange(v: number | null, min?: number, max?: number) {
 }
 
 export function cocok(b: BarisPemantauan, f: FilterPemantauan): boolean {
-  if (f.q) { const q = f.q.toLowerCase(); if (!b.nama.toLowerCase().includes(q) && !b.nisn.includes(q)) return false; }
+  if (f.q) {
+    const q = f.q.toLowerCase();
+    const matchText =
+      b.nama.toLowerCase().includes(q) ||
+      b.nisn.includes(q) ||
+      (b.nis?.toLowerCase().includes(q) ?? false) ||
+      (b.pilihan1Label?.toLowerCase().includes(q) ?? false) ||
+      (b.pilihan2Label?.toLowerCase().includes(q) ?? false);
+    if (!matchText) return false;
+  }
+  const lintasVal: NonNullable<FilterPemantauan["lintasJurusan"]>[number] = b.lintasJurusan ?? "Belum pilih";
+  const tkaVal: "Sudah" | "Belum" = b.rataTKA != null ? "Sudah" : "Belum";
+  const prestasiVal: "Ada" | "Belum" = (b.jumlahPrestasi ?? 0) > 0 ? "Ada" : "Belum";
+  const berkasVal: "Lengkap 5 Sem" | "Belum Lengkap" = b.dataLengkap ? "Lengkap 5 Sem" : "Belum Lengkap";
+  const regVal: NonNullable<FilterPemantauan["regulasiWilayah"]>[number] =
+    b.regulasiWilayahValid == null ? "Belum pilih" : b.regulasiWilayahValid ? "Patuh Jabar" : "Perlu Perbaiki";
+  const setujuVal: "Disetujui" | "Belum" = b.persetujuanRiset ? "Disetujui" : "Belum";
+
   return inSet(f.angkatan, b.angkatan) && inSet(f.tingkat, b.tingkat) && inSet(f.rombel, b.rombel) && inSet(f.jurusan, b.jurusan)
     && inSet(f.waliKelas, b.waliKelas) && inSet(f.ruangTO, b.ruangTO)
     && inSet(f.subKelompok, b.subKelompok) && inSet(f.tahap, b.tahap)
@@ -61,12 +138,15 @@ export function cocok(b: BarisPemantauan, f: FilterPemantauan): boolean {
     && inRange(b.rataRapor, f.raporMin, f.raporMax) && inRange(b.peringkatParalel, f.peringkatMin, f.peringkatMax)
     && inRange(b.rataTO, f.toMin, f.toMax) && inSet(f.subtesTerlemah, b.subtesTerlemah) && inSet(f.peluang, b.peluangSnbp)
     && inSet(f.sp, b.statusSP) && inSet(f.konseling, b.statusKonseling) && inSet(f.risiko, b.risiko.tingkat)
-    && inSet(f.pembiayaan, b.pembiayaan) && inSet(f.jk, b.jenisKelamin);
+    && inSet(f.pembiayaan, b.pembiayaan) && inSet(f.jk, b.jenisKelamin)
+    && inSet(f.lintasJurusan, lintasVal) && inSet(f.tka, tkaVal) && inSet(f.prestasi, prestasiVal)
+    && inSet(f.tren, b.trendLabel ?? null) && inSet(f.kelengkapanBerkas, berkasVal)
+    && inSet(f.regulasiWilayah, regVal) && inSet(f.persetujuan, setujuVal);
 }
 
 export interface Pengguna { peran: "admin_bk" | "wali_kelas" | "siswa"; rombelBinaan?: string[] }
 
-/** Menerapkan batas akses peran sebelum filter pengguna (walas hanya kelas binaan, tanpa filter SP). */
+/** Menerapkan batas akses peran sebelum filter pengguna (walas hanya kelas binaan, tanpa filter khusus BK). */
 export function terapkanFilter(rows: BarisPemantauan[], f: FilterPemantauan, user: Pengguna): BarisPemantauan[] {
   if (user.peran === "siswa") return [];
   const aman: FilterPemantauan = { ...f };
@@ -104,6 +184,8 @@ export const RUANG_BAWAAN: { id: string; nama: string; filter: FilterPemantauan 
   { id: "eligible-belum-final", nama: "Eligible belum finalisasi pilihan", filter: { tingkat: ["XII"], subKelompok: ["A"], tahap: ["Eligible"] } },
   { id: "risiko-tinggi", nama: "Risiko tinggi", filter: { risiko: ["Tinggi"] } },
   { id: "belum-tes", nama: "Belum tes RIASEC", filter: { kelengkapanTes: ["Belum", "Perlu tes ulang"] } },
+  { id: "lintas-kongruensi", nama: "Kongruensi rendah", filter: { kongruensi: ["Rendah"] } },
+  { id: "regulasi-jabar", nama: "Cek regulasi Jabar", filter: { regulasiWilayah: ["Perlu Perbaiki"] } },
   { id: "transisi-snbt", nama: "Tidak lolos SNBP – transisi SNBT", filter: { tahap: ["Tidak Lolos SNBP"] } },
 ];
 
@@ -112,6 +194,8 @@ export function ringkasan(rows: BarisPemantauan[]) {
     const m: Record<string, number> = {}; for (const r of rows) { const k = f(r) ?? "Belum ada"; m[k] = (m[k] ?? 0) + 1; } return m;
   };
   const rapor = rows.map((r) => r.rataRapor).filter((v): v is number => v != null);
+  const tka = rows.map((r) => r.rataTKA).filter((v): v is number => v != null);
+  const to = rows.map((r) => r.rataTO).filter((v): v is number => v != null);
   return {
     total: rows.length,
     huruf: hitung((r) => (r.kodeRiasec?.[0] ?? null)),
@@ -119,6 +203,12 @@ export function ringkasan(rows: BarisPemantauan[]) {
     kongruensi: hitung((r) => r.kongruensi),
     risiko: hitung((r) => r.risiko.tingkat),
     rataRapor: rapor.length ? rapor.reduce((a, b) => a + b, 0) / rapor.length : null,
+    rataTKA: tka.length ? tka.reduce((a, b) => a + b, 0) / tka.length : null,
+    rataTO: to.length ? to.reduce((a, b) => a + b, 0) / to.length : null,
+    sudahTarget: rows.filter((r) => Boolean(r.pilihan1ProdiNama)).length,
+    sudahPrestasi: rows.filter((r) => (r.jumlahPrestasi ?? 0) > 0).length,
+    sudahSetujuRiset: rows.filter((r) => Boolean(r.persetujuanRiset)).length,
+    lengkapBerkas: rows.filter((r) => Boolean(r.dataLengkap)).length,
   };
 }
 

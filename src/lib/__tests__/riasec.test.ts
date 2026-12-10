@@ -1,10 +1,12 @@
 import { describe, it, expect } from "vitest";
 import { hitungSkor, skorKongruensi, kategoriKongruensi, hitungKonsistensi, cekKualitas, ringkasProfil, TIPE } from "../riasec";
 import { BUTIR_RIASEC, acakButir } from "../riasec-items";
-import { mannWhitney, chiSquare, spearman, fisher2x2, kruskalWallis, sensor } from "../riset-stats";
+import { mannWhitney, chiSquare, spearman, fisher2x2, kruskalWallis, sensor, simpanganBaku, kuartil, pearsonUji, benjaminiHochberg } from "../riset-stats";
 import { hitungEligible } from "../seleksi";
 import { hitungRisiko } from "../risiko";
 import { dariURL, keURL, terapkanFilter, tautanWA } from "../pemantauan-filter";
+import { bangunBaris, type SiswaSumber } from "../pemantauan-data";
+import { bangunLaporanRiset, buatPaketEksporRiset } from "../riset-engine";
 import { tebakKodeProdi } from "../prodi-riasec";
 
 const isi = (f: (tipe: string, i: number) => number) => Object.fromEntries(BUTIR_RIASEC.map((b, i) => [b.id, f(b.tipe, i)]));
@@ -120,5 +122,123 @@ describe("pemetaan prodi", () => {
     expect(tebakKodeProdi("Teknik Informatika")).toBe("IRC");
     expect(tebakKodeProdi("Akuntansi")).toBe("CEI");
     expect(ringkasProfil({ R: 1, I: 2, A: 3, S: 4, E: 5, C: 6 }).kode).toBe("CES");
+  });
+});
+
+describe("statistik lanjutan & riset terpadu", () => {
+  it("simpangan baku, kuartil, pearson, dan benjamini-hochberg", () => {
+    expect(simpanganBaku([2, 4, 4, 4, 5, 5, 7, 9])).toBeCloseTo(2.138, 2);
+    const q = kuartil([10, 20, 30, 40, 50]);
+    expect(q.median).toBe(30);
+    expect(q.q1).toBe(20);
+    expect(q.q3).toBe(40);
+    expect(q.iqr).toBe(20);
+    const pr = pearsonUji([1, 2, 3, 4, 5], [2, 4, 6, 8, 10]);
+    expect(pr.r).toBeCloseTo(1);
+    expect(pr.p).toBeLessThan(0.001);
+    const bh = benjaminiHochberg([0.005, 0.02, 0.5, Number.NaN]);
+    expect(bh[0]).toBeCloseTo(0.015, 3);
+    expect(bh[1]).toBeCloseTo(0.03, 3);
+    expect(bh[2]).toBeCloseTo(0.5, 3);
+    expect(Number.isNaN(bh[3])).toBe(true);
+  });
+
+  it("bangunBaris sinkron proyeksi v1 + target PTN + TKA + filter walas bebas persetujuan", () => {
+    const contoh: SiswaSumber[] = [
+      {
+        siswaId: "s1",
+        nama: "RAHASIA_SISWA_1",
+        nisn: "99990001",
+        jenisKelamin: "P",
+        angkatan: "2027",
+        tingkat: "XII",
+        rombel: "XII IPA 1",
+        jurusan: "IPA",
+        waliKelas: "Walas 1",
+        statusSP: "Tidak Ada",
+        rataRapor: 90,
+        perSemester: { 1: 88, 2: 89, 3: 90, 4: 91, 5: 92 },
+        trendRapor: 4,
+        trendLabel: "Naik",
+        konsistensiRapor: 95,
+        peringkatParalel: 1,
+        skorTO: [],
+        dataLengkap: true,
+        semesterTerisi: 5,
+        usulanSubKelompok: "A",
+        rataTKA: 87.5,
+        jumlahPrestasi: 2,
+        poinPrestasi: 5,
+        nilaiMapel: { Matematika: 92, Biologi: 91 },
+        pilihan1: {
+          ptnId: "upi",
+          ptnNama: "UPI",
+          ptnSingkatan: "UPI",
+          provinsi: "Jawa Barat",
+          prodiId: "p1",
+          prodiNama: "Pendidikan Dokter",
+          rumpun: "Saintek",
+          kodeRiasec: "ISR",
+          peluang: 62,
+          kategori: "Tinggi",
+          rasioKeketatan: 12,
+          jumlahAlumniSnbp: 3,
+          totalAlumni: 5,
+          lintasJurusan: "Linear",
+          kluster: "Kesehatan & Kedokteran",
+        },
+        regulasiWilayahValid: true,
+      },
+      {
+        siswaId: "s2",
+        nama: "RAHASIA_SISWA_2",
+        nisn: "99990002",
+        jenisKelamin: "L",
+        angkatan: "2027",
+        tingkat: "XII",
+        rombel: "XII IPA 3",
+        jurusan: "IPA",
+        waliKelas: "Walas 3",
+        statusSP: "Tidak Ada",
+        rataRapor: 81,
+        peringkatParalel: 12,
+        skorTO: [],
+        usulanSubKelompok: "B1",
+      },
+    ];
+    const rows = bangunBaris(contoh, [], new Map(), []);
+    expect(rows[0].subKelompok).toBe("A");
+    expect(rows[0].sumberStatus).toBe("proyeksi");
+    expect(rows[0].rataTKA).toBe(87.5);
+    expect(rows[0].pilihan1Label).toBe("UPI · Pendidikan Dokter");
+    expect(rows[1].subKelompok).toBe("B1");
+
+    const walasView = terapkanFilter(
+      rows,
+      { persetujuan: ["Disetujui"], tka: ["Sudah"] },
+      { peran: "wali_kelas", rombelBinaan: ["XII IPA 1"] },
+    );
+    expect(walasView.map((x) => x.siswaId)).toEqual(["s1"]);
+
+    const riset = bangunLaporanRiset({
+      baris: rows,
+      siswa: contoh,
+      hasil: [],
+      persetujuan: new Map(),
+      filter: {
+        angkatan: ["2027"],
+        jurusan: [],
+        hanyaSetuju: false,
+        modeKelompok: "eligible",
+        sertakanProyeksiEligible: true,
+      },
+    });
+    expect(riset.audit.adaTKA).toBe(1);
+    expect(riset.audit.adaTargetPTN).toBe(1);
+    const paket = buatPaketEksporRiset(riset);
+    const jsonText = JSON.stringify(paket.dataAnonim);
+    expect(jsonText).not.toContain("RAHASIA_SISWA_1");
+    expect(jsonText).not.toContain("99990001");
+    expect(paket.dataAnonim[0].kode_anonim).toBe("S001");
   });
 });

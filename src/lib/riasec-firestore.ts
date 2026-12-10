@@ -1,9 +1,10 @@
-// Lapisan data Firestore untuk modul v2.0 (PRD bagian 10) dengan cache lokal fallback.
+// Lapisan data Firestore untuk modul v2.0 (PRD bagian 10) dengan cache lokal fallback + sinkronisasi real-time.
 import { getFirebaseClient } from "@/lib/firebase";
 import {
   addDoc,
   arrayUnion,
   collection,
+  deleteDoc,
   doc,
   getDoc,
   onSnapshot,
@@ -126,84 +127,123 @@ function dbOrNull(): Firestore | null {
   return getFirebaseClient().db;
 }
 
-function toMillisSafe(t: Timestamp | { seconds?: number; toMillis?: () => number } | undefined | null): number {
+export function toMillisSafe(
+  t: Timestamp | { seconds?: number; toMillis?: () => number } | number | undefined | null,
+): number {
   if (!t) return 0;
+  if (typeof t === "number") return t;
   if (typeof (t as Timestamp).toMillis === "function") return (t as Timestamp).toMillis();
-  if (typeof (t as { seconds?: number }).seconds === "number") return ((t as { seconds: number }).seconds ?? 0) * 1000;
+  if (typeof (t as { seconds?: number }).seconds === "number") {
+    return ((t as { seconds: number }).seconds ?? 0) * 1000;
+  }
   return 0;
 }
 
-// Local fallback store agar perubahan langsung terasa & tetap bekerja saat offline
+function reviverTimestamp(val: unknown): unknown {
+  if (Array.isArray(val)) return val.map(reviverTimestamp);
+  if (val && typeof val === "object") {
+    const o = val as Record<string, unknown>;
+    if (typeof o.__tsMs === "number") return Timestamp.fromMillis(o.__tsMs);
+    return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, reviverTimestamp(v)]));
+  }
+  return val;
+}
+
+function replacerTimestamp(val: unknown): unknown {
+  if (val instanceof Timestamp) return { __tsMs: val.toMillis() };
+  if (Array.isArray(val)) return val.map(replacerTimestamp);
+  if (val && typeof val === "object") {
+    const o = val as Record<string, unknown>;
+    if (typeof o.toMillis === "function") {
+      return { __tsMs: (o as unknown as Timestamp).toMillis() };
+    }
+    return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, replacerTimestamp(v)]));
+  }
+  return val;
+}
+
+function readLocalJson<T>(key: string, fallback: T): T {
+  if (typeof window === "undefined") return fallback;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return fallback;
+    return reviverTimestamp(JSON.parse(raw)) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeLocalJson(key: string, val: unknown) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(key, JSON.stringify(replacerTimestamp(val)));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+// Local fallback stores agar perubahan selalu cepat, konsisten antar halaman, dan aman offline
 const LOCAL_HASIL_KEY = "smartsnbp.v2.riasec_hasil.v1";
 const LOCAL_PRODI_KEY = "smartsnbp.v2.prodi_riasec.v1";
-const localListeners = new Set<() => void>();
-function notifyLocal() {
-  localListeners.forEach((fn) => fn());
+const LOCAL_SESI_KEY = "smartsnbp.v2.riasec_sesi.v1";
+const LOCAL_SELEKSI_KEY = "smartsnbp.v2.seleksi.v1";
+const LOCAL_KONSELING_KEY = "smartsnbp.v2.konseling.v1";
+const LOCAL_RUANG_KEY = "smartsnbp.v2.ruang.v1";
+const LOCAL_PERSETUJUAN_KEY = "smartsnbp.v2.persetujuan.v1";
+const LOCAL_PSIKOTES_KEY = "smartsnbp.v2.psikotes.v1";
+
+const channelListeners = new Map<string, Set<() => void>>();
+function addChannelListener(channel: string, fn: () => void): () => void {
+  const set = channelListeners.get(channel) ?? new Set<() => void>();
+  set.add(fn);
+  channelListeners.set(channel, set);
+  return () => {
+    set.delete(fn);
+  };
+}
+function notifyChannel(channel: string) {
+  channelListeners.get(channel)?.forEach((fn) => fn());
 }
 
 function readLocalHasil(): RiasecHasilDoc[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(LOCAL_HASIL_KEY);
-    if (!raw) return [];
-    const arr = JSON.parse(raw) as (Omit<RiasecHasilDoc, "tanggal"> & { tanggalMs?: number })[];
-    return arr.map((x) => ({
-      ...x,
-      tanggal: Timestamp.fromMillis(x.tanggalMs ?? Date.now()),
-    }));
-  } catch {
-    return [];
-  }
+  const arr = readLocalJson<(RiasecHasilDoc & { tanggalMs?: number })[]>(LOCAL_HASIL_KEY, []);
+  return arr.map((x) => ({
+    ...x,
+    tanggal: x.tanggal instanceof Timestamp ? x.tanggal : Timestamp.fromMillis(x.tanggalMs ?? Date.now()),
+  }));
 }
 
 function writeLocalHasil(items: RiasecHasilDoc[]) {
-  if (typeof window === "undefined") return;
-  try {
-    const serializable = items.map(({ tanggal, ...rest }) => ({
-      ...rest,
-      tanggalMs: toMillisSafe(tanggal),
-    }));
-    window.localStorage.setItem(LOCAL_HASIL_KEY, JSON.stringify(serializable));
-    notifyLocal();
-  } catch {
-    // ignore storage errors
-  }
+  writeLocalJson(LOCAL_HASIL_KEY, items);
+  notifyChannel("hasil");
+}
+
+function readLocalRecord<T>(key: string): Record<string, T> {
+  return readLocalJson<Record<string, T>>(key, {});
+}
+
+function writeLocalRecord<T>(key: string, channel: string, rec: Record<string, T>) {
+  writeLocalJson(key, rec);
+  notifyChannel(channel);
 }
 
 export function getCachedProdiOverrides(): Map<string, KodeProdiOverride> {
-  if (typeof window === "undefined") return new Map();
-  try {
-    const raw = window.localStorage.getItem(LOCAL_PRODI_KEY);
-    if (!raw) return new Map();
-    const obj = JSON.parse(raw) as Record<string, KodeProdiOverride>;
-    return new Map(Object.entries(obj));
-  } catch {
-    return new Map();
-  }
+  return new Map(Object.entries(readLocalRecord<KodeProdiOverride>(LOCAL_PRODI_KEY)));
 }
 
 function saveCachedProdiOverrides(m: Map<string, KodeProdiOverride>) {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(LOCAL_PRODI_KEY, JSON.stringify(Object.fromEntries(m)));
-  } catch {
-    // ignore
-  }
+  writeLocalJson(LOCAL_PRODI_KEY, Object.fromEntries(m));
 }
 
 // ---------- RIASEC ----------
 export async function simpanHasilRiasec(h: Omit<RiasecHasilDoc, "id" | "tanggal">) {
-  const localItem: RiasecHasilDoc = {
-    ...h,
-    id: `local-${Date.now()}`,
-    tanggal: Timestamp.now(),
-  };
+  const now = Timestamp.now();
+  const localItem: RiasecHasilDoc = { ...h, id: `local-${Date.now()}`, tanggal: now };
   writeLocalHasil([...readLocalHasil(), localItem]);
 
   const db = dbOrNull();
   if (!db) return localItem;
-  const ref = await addDoc(collection(db, KOLEKSI.hasil), { ...h, tanggal: Timestamp.now() });
-  return ref;
+  return addDoc(collection(db, KOLEKSI.hasil), { ...h, tanggal: now });
 }
 
 export function dengarHasilSiswa(siswaId: string, cb: (h: RiasecHasilDoc[]) => void): Unsubscribe {
@@ -215,94 +255,141 @@ export function dengarHasilSiswa(siswaId: string, cb: (h: RiasecHasilDoc[]) => v
   };
 
   const db = dbOrNull();
+  const unsubLocal = addChannelListener("hasil", emitLocal);
   if (!db) {
     emitLocal();
-    localListeners.add(emitLocal);
-    return () => {
-      localListeners.delete(emitLocal);
-    };
+    return unsubLocal;
   }
 
-  // Query tanpa orderBy komposit agar tidak membutuhkan composite index Firestore; urutkan di klien
   const q = query(collection(db, KOLEKSI.hasil), where("siswaId", "==", siswaId));
-  return onSnapshot(
+  const unsubSnap = onSnapshot(
     q,
     (s) => {
       const docs = s.docs
         .map((d) => ({ id: d.id, ...(d.data() as RiasecHasilDoc) }))
         .sort((a, b) => toMillisSafe(a.tanggal) - toMillisSafe(b.tanggal));
-      if (docs.length > 0) {
-        cb(docs);
-      } else {
-        emitLocal();
-      }
+      if (docs.length > 0) cb(docs);
+      else emitLocal();
     },
     (err) => {
       console.warn("[dengarHasilSiswa]", err);
       emitLocal();
     },
   );
+  return () => {
+    unsubLocal();
+    unsubSnap();
+  };
 }
 
 /** Khusus admin_bk / wali_kelas (dibatasi rules & UI). */
 export function dengarSemuaHasil(cb: (h: RiasecHasilDoc[]) => void): Unsubscribe {
+  const emitLocal = () =>
+    cb(readLocalHasil().sort((a, b) => toMillisSafe(a.tanggal) - toMillisSafe(b.tanggal)));
+  const unsubLocal = addChannelListener("hasil", emitLocal);
   const db = dbOrNull();
   if (!db) {
-    cb(readLocalHasil().sort((a, b) => toMillisSafe(a.tanggal) - toMillisSafe(b.tanggal)));
-    return () => {};
+    emitLocal();
+    return unsubLocal;
   }
-  return onSnapshot(
+  const unsubSnap = onSnapshot(
     collection(db, KOLEKSI.hasil),
     (s) => {
       const docs = s.docs
         .map((d) => ({ id: d.id, ...(d.data() as RiasecHasilDoc) }))
         .sort((a, b) => toMillisSafe(a.tanggal) - toMillisSafe(b.tanggal));
-      cb(docs.length ? docs : readLocalHasil());
+      if (docs.length > 0) {
+        writeLocalJson(LOCAL_HASIL_KEY, docs);
+        cb(docs);
+      } else {
+        emitLocal();
+      }
     },
     (err) => {
       console.warn("[dengarSemuaHasil]", err);
-      cb(readLocalHasil());
+      emitLocal();
     },
   );
+  return () => {
+    unsubLocal();
+    unsubSnap();
+  };
 }
 
 export async function buatSesi(s: Omit<RiasecSesi, "id">) {
+  const localItem: RiasecSesi = { ...s, id: `local-sesi-${Date.now()}` };
+  const cur = readLocalJson<RiasecSesi[]>(LOCAL_SESI_KEY, []);
+  writeLocalJson(LOCAL_SESI_KEY, [localItem, ...cur]);
+  notifyChannel("sesi");
+
   const db = dbOrNull();
-  if (!db) return null;
+  if (!db) return localItem;
   return addDoc(collection(db, KOLEKSI.sesi), s);
 }
 
 export async function tutupSesi(id: string) {
+  const cur = readLocalJson<RiasecSesi[]>(LOCAL_SESI_KEY, []);
+  writeLocalJson(
+    LOCAL_SESI_KEY,
+    cur.map((s) => (s.id === id ? { ...s, aktif: false, ditutup: Timestamp.now() } : s)),
+  );
+  notifyChannel("sesi");
+
   const db = dbOrNull();
-  if (!db) return;
+  if (!db || id.startsWith("local-")) return;
   return updateDoc(doc(db, KOLEKSI.sesi, id), { aktif: false, ditutup: Timestamp.now() });
 }
 
 export function dengarSesi(cb: (s: RiasecSesi[]) => void): Unsubscribe {
+  const emitLocal = () =>
+    cb(
+      readLocalJson<RiasecSesi[]>(LOCAL_SESI_KEY, []).sort(
+        (a, b) => toMillisSafe(b.dibuka) - toMillisSafe(a.dibuka),
+      ),
+    );
+  const unsubLocal = addChannelListener("sesi", emitLocal);
   const db = dbOrNull();
   if (!db) {
-    cb([]);
-    return () => {};
+    emitLocal();
+    return unsubLocal;
   }
-  return onSnapshot(
+  const unsubSnap = onSnapshot(
     collection(db, KOLEKSI.sesi),
     (s) => {
       const list = s.docs
         .map((d) => ({ id: d.id, ...(d.data() as RiasecSesi) }))
         .sort((a, b) => toMillisSafe(b.dibuka) - toMillisSafe(a.dibuka));
-      cb(list);
+      if (list.length > 0) {
+        writeLocalJson(LOCAL_SESI_KEY, list);
+        cb(list);
+      } else {
+        emitLocal();
+      }
     },
     (err) => {
       console.warn("[dengarSesi]", err);
-      cb([]);
+      emitLocal();
     },
   );
+  return () => {
+    unsubLocal();
+    unsubSnap();
+  };
 }
 
 /** Impor hasil psikotes/RIASEC lembaga secara batch (maks. 450 tulis per batch). */
 export async function imporBatch(
   items: { psikotes?: [string, PsikotesDoc]; hasil?: Omit<RiasecHasilDoc, "id"> }[],
 ) {
+  const psikoRec = readLocalRecord<PsikotesDoc>(LOCAL_PSIKOTES_KEY);
+  const hasilCur = readLocalHasil();
+  for (const it of items) {
+    if (it.psikotes) psikoRec[it.psikotes[0]] = it.psikotes[1];
+    if (it.hasil) hasilCur.push({ ...it.hasil, id: `local-imp-${Date.now()}-${Math.random()}` });
+  }
+  writeLocalRecord(LOCAL_PSIKOTES_KEY, "psikotes", psikoRec);
+  writeLocalHasil(hasilCur);
+
   const db = dbOrNull();
   if (!db) return;
   for (let i = 0; i < items.length; i += 225) {
@@ -315,21 +402,95 @@ export async function imporBatch(
   }
 }
 
-// ---------- Seleksi ----------
-export function dengarSeleksi(cb: (m: Map<string, SeleksiStatusDoc>) => void): Unsubscribe {
+export function dengarPsikotes(cb: (m: Map<string, PsikotesDoc>) => void): Unsubscribe {
+  const emitLocal = () => cb(new Map(Object.entries(readLocalRecord<PsikotesDoc>(LOCAL_PSIKOTES_KEY))));
+  const unsubLocal = addChannelListener("psikotes", emitLocal);
   const db = dbOrNull();
   if (!db) {
-    cb(new Map());
-    return () => {};
+    emitLocal();
+    return unsubLocal;
   }
-  return onSnapshot(
-    collection(db, KOLEKSI.seleksi),
-    (s) => cb(new Map(s.docs.map((d) => [d.id, d.data() as SeleksiStatusDoc]))),
-    (err) => console.warn("[dengarSeleksi]", err),
+  const unsubSnap = onSnapshot(
+    collection(db, KOLEKSI.psikotes),
+    (s) => {
+      const merged = readLocalRecord<PsikotesDoc>(LOCAL_PSIKOTES_KEY);
+      s.docs.forEach((d) => {
+        merged[d.id] = d.data() as PsikotesDoc;
+      });
+      writeLocalJson(LOCAL_PSIKOTES_KEY, merged);
+      cb(new Map(Object.entries(merged)));
+    },
+    (err) => {
+      console.warn("[dengarPsikotes]", err);
+      emitLocal();
+    },
   );
+  return () => {
+    unsubLocal();
+    unsubSnap();
+  };
+}
+
+// ---------- Seleksi ----------
+export function dengarSeleksi(cb: (m: Map<string, SeleksiStatusDoc>) => void): Unsubscribe {
+  const emitLocal = () =>
+    cb(new Map(Object.entries(readLocalRecord<SeleksiStatusDoc>(LOCAL_SELEKSI_KEY))));
+  const unsubLocal = addChannelListener("seleksi", emitLocal);
+  const db = dbOrNull();
+  if (!db) {
+    emitLocal();
+    return unsubLocal;
+  }
+  const unsubSnap = onSnapshot(
+    collection(db, KOLEKSI.seleksi),
+    (s) => {
+      const merged = readLocalRecord<SeleksiStatusDoc>(LOCAL_SELEKSI_KEY);
+      s.docs.forEach((d) => {
+        merged[d.id] = d.data() as SeleksiStatusDoc;
+      });
+      writeLocalJson(LOCAL_SELEKSI_KEY, merged);
+      cb(new Map(Object.entries(merged)));
+    },
+    (err) => {
+      console.warn("[dengarSeleksi]", err);
+      emitLocal();
+    },
+  );
+  return () => {
+    unsubLocal();
+    unsubSnap();
+  };
+}
+
+function updateSeleksiLocal(
+  siswaId: string,
+  updater: (lama?: SeleksiStatusDoc) => SeleksiStatusDoc,
+): SeleksiStatusDoc {
+  const rec = readLocalRecord<SeleksiStatusDoc>(LOCAL_SELEKSI_KEY);
+  const next = updater(rec[siswaId]);
+  rec[siswaId] = next;
+  writeLocalRecord(LOCAL_SELEKSI_KEY, "seleksi", rec);
+  return next;
 }
 
 export async function ubahTahap(siswaId: string, ke: TahapSeleksi, oleh: string, catatan?: string) {
+  const now = Timestamp.now();
+  const nextLocal = updateSeleksiLocal(siswaId, (lama) => ({
+    siswaId,
+    statusEligible: lama?.statusEligible ?? "Belum Ditentukan",
+    subKelompok: lama?.subKelompok ?? "C",
+    tahapSeleksi: ke,
+    jalurRencana: lama?.jalurRencana ?? [],
+    hasilAkhir: lama?.hasilAkhir ?? null,
+    prodiDiterima: lama?.prodiDiterima ?? null,
+    tanggalPengumuman: lama?.tanggalPengumuman ?? null,
+    dikoreksiManual: lama?.dikoreksiManual,
+    riwayat: [
+      ...(lama?.riwayat ?? []),
+      { waktu: now, oleh, dari: lama?.tahapSeleksi ?? "-", ke, ...(catatan ? { catatan } : {}) },
+    ],
+  }));
+
   const db = dbOrNull();
   if (!db) return;
   const ref = doc(db, KOLEKSI.seleksi, siswaId);
@@ -337,10 +498,9 @@ export async function ubahTahap(siswaId: string, ke: TahapSeleksi, oleh: string,
   await setDoc(
     ref,
     {
-      siswaId,
-      tahapSeleksi: ke,
+      ...nextLocal,
       riwayat: arrayUnion({
-        waktu: Timestamp.now(),
+        waktu: now,
         oleh,
         dari: lama?.tahapSeleksi ?? "-",
         ke,
@@ -352,9 +512,125 @@ export async function ubahTahap(siswaId: string, ke: TahapSeleksi, oleh: string,
 }
 
 export async function ubahJalur(siswaId: string, jalurRencana: Jalur[]) {
+  updateSeleksiLocal(siswaId, (lama) => ({
+    siswaId,
+    statusEligible: lama?.statusEligible ?? "Belum Ditentukan",
+    subKelompok: lama?.subKelompok ?? "C",
+    tahapSeleksi: lama?.tahapSeleksi ?? "Belum Ditentukan",
+    jalurRencana,
+    hasilAkhir: lama?.hasilAkhir ?? null,
+    prodiDiterima: lama?.prodiDiterima ?? null,
+    tanggalPengumuman: lama?.tanggalPengumuman ?? null,
+    dikoreksiManual: lama?.dikoreksiManual,
+    riwayat: lama?.riwayat ?? [],
+  }));
+
   const db = dbOrNull();
   if (!db) return;
   return setDoc(doc(db, KOLEKSI.seleksi, siswaId), { siswaId, jalurRencana }, { merge: true });
+}
+
+export async function koreksiEligibleManual(
+  siswaId: string,
+  statusEligible: StatusEligible,
+  subKelompok: SubKelompok,
+  oleh: string,
+  catatan = "Koreksi manual Guru BK",
+) {
+  const now = Timestamp.now();
+  const tahapDefault: TahapSeleksi =
+    statusEligible === "Eligible"
+      ? "Eligible"
+      : statusEligible === "Tidak Eligible"
+        ? "Tidak Eligible"
+        : "Belum Ditentukan";
+  const nextLocal = updateSeleksiLocal(siswaId, (lama) => ({
+    siswaId,
+    statusEligible,
+    subKelompok,
+    tahapSeleksi:
+      lama && !["Belum Ditentukan", "Eligible", "Tidak Eligible"].includes(lama.tahapSeleksi)
+        ? lama.tahapSeleksi
+        : tahapDefault,
+    jalurRencana: lama?.jalurRencana ?? [],
+    hasilAkhir: lama?.hasilAkhir ?? null,
+    prodiDiterima: lama?.prodiDiterima ?? null,
+    tanggalPengumuman: lama?.tanggalPengumuman ?? now,
+    dikoreksiManual: true,
+    riwayat: [
+      ...(lama?.riwayat ?? []),
+      { waktu: now, oleh, dari: lama?.subKelompok ?? "-", ke: subKelompok, catatan },
+    ],
+  }));
+
+  const db = dbOrNull();
+  if (!db) return;
+  const ref = doc(db, KOLEKSI.seleksi, siswaId);
+  const lama = (await getDoc(ref)).data() as SeleksiStatusDoc | undefined;
+  await setDoc(
+    ref,
+    {
+      ...nextLocal,
+      riwayat: arrayUnion({
+        waktu: now,
+        oleh,
+        dari: lama?.subKelompok ?? "-",
+        ke: subKelompok,
+        catatan,
+      }),
+    },
+    { merge: true },
+  );
+}
+
+export async function setHasilAkhirSeleksi(
+  siswaId: string,
+  tahapSeleksi: TahapSeleksi,
+  hasilAkhir: string | null,
+  prodiDiterima: string | null,
+  oleh: string,
+) {
+  const now = Timestamp.now();
+  const nextLocal = updateSeleksiLocal(siswaId, (lama) => ({
+    siswaId,
+    statusEligible: lama?.statusEligible ?? "Belum Ditentukan",
+    subKelompok: lama?.subKelompok ?? "C",
+    tahapSeleksi,
+    jalurRencana: lama?.jalurRencana ?? [],
+    hasilAkhir,
+    prodiDiterima,
+    tanggalPengumuman: lama?.tanggalPengumuman ?? now,
+    dikoreksiManual: lama?.dikoreksiManual,
+    riwayat: [
+      ...(lama?.riwayat ?? []),
+      {
+        waktu: now,
+        oleh,
+        dari: lama?.tahapSeleksi ?? "-",
+        ke: tahapSeleksi,
+        catatan: hasilAkhir ? `Hasil: ${hasilAkhir}${prodiDiterima ? ` (${prodiDiterima})` : ""}` : undefined,
+      },
+    ],
+  }));
+
+  const db = dbOrNull();
+  if (!db) return;
+  const ref = doc(db, KOLEKSI.seleksi, siswaId);
+  const lama = (await getDoc(ref)).data() as SeleksiStatusDoc | undefined;
+  await setDoc(
+    ref,
+    {
+      ...nextLocal,
+      riwayat: arrayUnion({
+        waktu: now,
+        oleh,
+        dari: lama?.tahapSeleksi ?? "-",
+        ke: tahapSeleksi,
+        ...(hasilAkhir ? { catatan: `Hasil: ${hasilAkhir}${prodiDiterima ? ` (${prodiDiterima})` : ""}` } : {}),
+      }),
+    },
+    { merge: true },
+  );
 }
 
 /** Menyimpan hasil hitungEligible() untuk seluruh angkatan dalam batch aman; koreksi manual tidak ditimpa. */
@@ -363,6 +639,35 @@ export async function simpanEligibleMassal(
   oleh: string,
   existing: Map<string, SeleksiStatusDoc>,
 ) {
+  const now = Timestamp.now();
+  const rec = readLocalRecord<SeleksiStatusDoc>(LOCAL_SELEKSI_KEY);
+
+  for (const d of data) {
+    const lama = existing.get(d.siswaId) ?? rec[d.siswaId];
+    if (lama?.dikoreksiManual) continue;
+    const tahap: TahapSeleksi =
+      d.status === "Eligible"
+        ? "Eligible"
+        : d.status === "Tidak Eligible"
+          ? "Tidak Eligible"
+          : "Belum Ditentukan";
+    rec[d.siswaId] = {
+      siswaId: d.siswaId,
+      statusEligible: d.status,
+      subKelompok: d.subKelompok,
+      tahapSeleksi: lama && lama.tahapSeleksi !== "Belum Ditentukan" ? lama.tahapSeleksi : tahap,
+      jalurRencana: lama?.jalurRencana ?? [],
+      hasilAkhir: lama?.hasilAkhir ?? null,
+      prodiDiterima: lama?.prodiDiterima ?? null,
+      tanggalPengumuman: lama?.tanggalPengumuman ?? now,
+      riwayat: [
+        ...(lama?.riwayat ?? []),
+        { waktu: now, oleh, dari: lama?.subKelompok ?? "-", ke: d.subKelompok, catatan: "Hitung otomatis kuota" },
+      ],
+    };
+  }
+  writeLocalRecord(LOCAL_SELEKSI_KEY, "seleksi", rec);
+
   const db = dbOrNull();
   if (!db) return;
   for (let i = 0; i < data.length; i += 400) {
@@ -384,9 +689,9 @@ export async function simpanEligibleMassal(
           subKelompok: d.subKelompok,
           tahapSeleksi: lama && lama.tahapSeleksi !== "Belum Ditentukan" ? lama.tahapSeleksi : tahap,
           jalurRencana: lama?.jalurRencana ?? [],
-          tanggalPengumuman: lama?.tanggalPengumuman ?? null,
+          tanggalPengumuman: lama?.tanggalPengumuman ?? now,
           riwayat: arrayUnion({
-            waktu: Timestamp.now(),
+            waktu: now,
             oleh,
             dari: lama?.subKelompok ?? "-",
             ke: d.subKelompok,
@@ -402,56 +707,120 @@ export async function simpanEligibleMassal(
 
 // ---------- Konseling & ruang tersimpan ----------
 export async function tambahKonseling(k: Omit<KonselingDoc, "id">) {
+  const localItem: KonselingDoc = { ...k, id: `local-kons-${Date.now()}-${Math.random().toString(36).slice(2, 6)}` };
+  const cur = readLocalJson<KonselingDoc[]>(LOCAL_KONSELING_KEY, []);
+  writeLocalJson(LOCAL_KONSELING_KEY, [localItem, ...cur]);
+  notifyChannel("konseling");
+
   const db = dbOrNull();
-  if (!db) return null;
+  if (!db) return localItem;
   return addDoc(collection(db, KOLEKSI.konseling), k);
 }
 
+export async function ubahStatusKonseling(id: string, status: StatusKonseling, tindakLanjut?: string) {
+  const cur = readLocalJson<KonselingDoc[]>(LOCAL_KONSELING_KEY, []);
+  writeLocalJson(
+    LOCAL_KONSELING_KEY,
+    cur.map((x) => (x.id === id ? { ...x, status, ...(tindakLanjut !== undefined ? { tindakLanjut } : {}) } : x)),
+  );
+  notifyChannel("konseling");
+
+  const db = dbOrNull();
+  if (!db || id.startsWith("local-")) return;
+  return updateDoc(doc(db, KOLEKSI.konseling, id), {
+    status,
+    ...(tindakLanjut !== undefined ? { tindakLanjut } : {}),
+  });
+}
+
 export function dengarKonseling(cb: (k: KonselingDoc[]) => void, hanyaUmum = false): Unsubscribe {
+  const filterSort = (list: KonselingDoc[]) =>
+    list
+      .filter((k) => !hanyaUmum || k.kerahasiaan === "umum")
+      .sort((a, b) => toMillisSafe(b.tanggal) - toMillisSafe(a.tanggal));
+
+  const emitLocal = () => cb(filterSort(readLocalJson<KonselingDoc[]>(LOCAL_KONSELING_KEY, [])));
+  const unsubLocal = addChannelListener("konseling", emitLocal);
   const db = dbOrNull();
   if (!db) {
-    cb([]);
-    return () => {};
+    emitLocal();
+    return unsubLocal;
   }
   const base = collection(db, KOLEKSI.konseling);
   const q = hanyaUmum ? query(base, where("kerahasiaan", "==", "umum")) : base;
-  return onSnapshot(
+  const unsubSnap = onSnapshot(
     q,
     (s) => {
-      const list = s.docs
-        .map((d) => ({ id: d.id, ...(d.data() as KonselingDoc) }))
-        .sort((a, b) => toMillisSafe(b.tanggal) - toMillisSafe(a.tanggal));
-      cb(list);
+      const list = s.docs.map((d) => ({ id: d.id, ...(d.data() as KonselingDoc) }));
+      if (list.length > 0 && !hanyaUmum) {
+        writeLocalJson(LOCAL_KONSELING_KEY, list);
+      }
+      cb(list.length > 0 ? filterSort(list) : filterSort(readLocalJson<KonselingDoc[]>(LOCAL_KONSELING_KEY, [])));
     },
     (err) => {
       console.warn("[dengarKonseling]", err);
-      cb([]);
+      emitLocal();
     },
   );
+  return () => {
+    unsubLocal();
+    unsubSnap();
+  };
 }
 
 export async function simpanRuang(r: Omit<RuangTersimpanDoc, "id">) {
+  const localItem: RuangTersimpanDoc = { ...r, id: `local-ruang-${Date.now()}` };
+  const cur = readLocalJson<RuangTersimpanDoc[]>(LOCAL_RUANG_KEY, []);
+  writeLocalJson(LOCAL_RUANG_KEY, [...cur, localItem]);
+  notifyChannel("ruang");
+
   const db = dbOrNull();
-  if (!db) return null;
+  if (!db) return localItem;
   return addDoc(collection(db, KOLEKSI.ruang), r);
 }
 
+export async function hapusRuang(id: string) {
+  const cur = readLocalJson<RuangTersimpanDoc[]>(LOCAL_RUANG_KEY, []);
+  writeLocalJson(
+    LOCAL_RUANG_KEY,
+    cur.filter((r) => r.id !== id),
+  );
+  notifyChannel("ruang");
+
+  const db = dbOrNull();
+  if (!db || id.startsWith("local-")) return;
+  return deleteDoc(doc(db, KOLEKSI.ruang, id));
+}
+
 export function dengarRuang(uid: string, cb: (r: RuangTersimpanDoc[]) => void): Unsubscribe[] {
+  const emitLocal = () => {
+    const all = readLocalJson<RuangTersimpanDoc[]>(LOCAL_RUANG_KEY, []);
+    cb(all.filter((r) => r.pemilik === uid || r.dibagikanKe.includes(uid)));
+  };
+  const unsubLocal = addChannelListener("ruang", emitLocal);
   const db = dbOrNull();
   if (!db) {
-    cb([]);
-    return [];
+    emitLocal();
+    return [unsubLocal];
   }
   const ambil = (q: ReturnType<typeof query>, simpan: (r: RuangTersimpanDoc[]) => void) =>
     onSnapshot(
       q,
       (s) => simpan(s.docs.map((d) => ({ id: d.id, ...(d.data() as RuangTersimpanDoc) }))),
-      (err) => console.warn("[dengarRuang]", err),
+      (err) => {
+        console.warn("[dengarRuang]", err);
+        emitLocal();
+      },
     );
   let milik: RuangTersimpanDoc[] = [];
   let dibagi: RuangTersimpanDoc[] = [];
-  const emit = () => cb([...milik, ...dibagi.filter((d) => !milik.some((m) => m.id === d.id))]);
+  const emit = () => {
+    const merged = [...milik, ...dibagi.filter((d) => !milik.some((m) => m.id === d.id))];
+    if (merged.length > 0) cb(merged);
+    else emitLocal();
+  };
   return [
+    unsubLocal,
     ambil(query(collection(db, KOLEKSI.ruang), where("pemilik", "==", uid)), (r) => {
       milik = r;
       emit();
@@ -464,28 +833,71 @@ export function dengarRuang(uid: string, cb: (r: RuangTersimpanDoc[]) => void): 
 }
 
 export async function simpanPersetujuan(siswaId: string, p: Omit<PersetujuanDoc, "tanggal">) {
+  const item: PersetujuanDoc = { ...p, tanggal: Timestamp.now() };
+  const rec = readLocalRecord<PersetujuanDoc>(LOCAL_PERSETUJUAN_KEY);
+  rec[siswaId] = item;
+  writeLocalRecord(LOCAL_PERSETUJUAN_KEY, "persetujuan", rec);
+
   const db = dbOrNull();
   if (!db) return;
-  return setDoc(doc(db, KOLEKSI.persetujuan, siswaId), { ...p, tanggal: Timestamp.now() });
+  return setDoc(doc(db, KOLEKSI.persetujuan, siswaId), item);
+}
+
+export async function simpanPersetujuanMassal(
+  siswaIds: string[],
+  p: Omit<PersetujuanDoc, "tanggal">,
+) {
+  const now = Timestamp.now();
+  const item: PersetujuanDoc = { ...p, tanggal: now };
+  const rec = readLocalRecord<PersetujuanDoc>(LOCAL_PERSETUJUAN_KEY);
+  for (const id of siswaIds) rec[id] = item;
+  writeLocalRecord(LOCAL_PERSETUJUAN_KEY, "persetujuan", rec);
+
+  const db = dbOrNull();
+  if (!db) return;
+  for (let i = 0; i < siswaIds.length; i += 400) {
+    const batch = writeBatch(db);
+    for (const id of siswaIds.slice(i, i + 400)) {
+      batch.set(doc(db, KOLEKSI.persetujuan, id), item);
+    }
+    await batch.commit();
+  }
 }
 
 export async function ambilPersetujuan(siswaId: string) {
   const db = dbOrNull();
-  if (!db) return undefined;
+  if (!db) return readLocalRecord<PersetujuanDoc>(LOCAL_PERSETUJUAN_KEY)[siswaId];
   return (await getDoc(doc(db, KOLEKSI.persetujuan, siswaId))).data() as PersetujuanDoc | undefined;
 }
 
 export function dengarPersetujuan(cb: (m: Map<string, PersetujuanDoc>) => void): Unsubscribe {
+  const emitLocal = () =>
+    cb(new Map(Object.entries(readLocalRecord<PersetujuanDoc>(LOCAL_PERSETUJUAN_KEY))));
+  const unsubLocal = addChannelListener("persetujuan", emitLocal);
   const db = dbOrNull();
   if (!db) {
-    cb(new Map());
-    return () => {};
+    emitLocal();
+    return unsubLocal;
   }
-  return onSnapshot(
+  const unsubSnap = onSnapshot(
     collection(db, KOLEKSI.persetujuan),
-    (s) => cb(new Map(s.docs.map((d) => [d.id, d.data() as PersetujuanDoc]))),
-    (err) => console.warn("[dengarPersetujuan]", err),
+    (s) => {
+      const merged = readLocalRecord<PersetujuanDoc>(LOCAL_PERSETUJUAN_KEY);
+      s.docs.forEach((d) => {
+        merged[d.id] = d.data() as PersetujuanDoc;
+      });
+      writeLocalJson(LOCAL_PERSETUJUAN_KEY, merged);
+      cb(new Map(Object.entries(merged)));
+    },
+    (err) => {
+      console.warn("[dengarPersetujuan]", err);
+      emitLocal();
+    },
   );
+  return () => {
+    unsubLocal();
+    unsubSnap();
+  };
 }
 
 export async function setKodeProdi(
@@ -496,7 +908,7 @@ export async function setKodeProdi(
   const map = getCachedProdiOverrides();
   map.set(prodiId, { kodeRiasec, kodeRiasecSumber: sumber });
   saveCachedProdiOverrides(map);
-  notifyLocal();
+  notifyChannel("prodi");
 
   const db = dbOrNull();
   if (!db) return;
@@ -511,7 +923,7 @@ export async function setKodeProdiBatch(
     map.set(e.prodiId, { kodeRiasec: e.kodeRiasec, kodeRiasecSumber: e.sumber });
   }
   saveCachedProdiOverrides(map);
-  notifyLocal();
+  notifyChannel("prodi");
 
   const db = dbOrNull();
   if (!db) return;
@@ -530,16 +942,13 @@ export async function setKodeProdiBatch(
 
 export function dengarKodeProdi(cb: (m: Map<string, KodeProdiOverride>) => void): Unsubscribe {
   const emitLocal = () => cb(getCachedProdiOverrides());
+  const unsubLocal = addChannelListener("prodi", emitLocal);
   const db = dbOrNull();
   if (!db) {
     emitLocal();
-    localListeners.add(emitLocal);
-    return () => {
-      localListeners.delete(emitLocal);
-    };
+    return unsubLocal;
   }
-  localListeners.add(emitLocal);
-  const unsub = onSnapshot(
+  const unsubSnap = onSnapshot(
     collection(db, KOLEKSI.prodi),
     (s) => {
       const merged = getCachedProdiOverrides();
@@ -561,7 +970,7 @@ export function dengarKodeProdi(cb: (m: Map<string, KodeProdiOverride>) => void)
     },
   );
   return () => {
-    localListeners.delete(emitLocal);
-    unsub();
+    unsubLocal();
+    unsubSnap();
   };
 }

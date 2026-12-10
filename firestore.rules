@@ -46,7 +46,8 @@ service cloud.firestore {
           'tka',
           'pemetaan',
           'student_passwords',
-          'jadwal_custom'
+          'jadwal_custom',
+          'pilihan_target'
         ]
         && request.resource.data is map;
     }

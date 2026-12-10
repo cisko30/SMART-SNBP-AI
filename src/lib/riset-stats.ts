@@ -1,11 +1,37 @@
-// Statistik nonparametrik untuk Riset RIASEC (PRD v2.0 bagian 8.5).
+// Statistik parametrik & nonparametrik untuk Riset RIASEC & SNBP (PRD v2.0 bagian 8.5 + perluasan).
 // Murni TypeScript, tanpa dependensi, aman dijalankan di browser/edge.
 
-export function rata(x: number[]) { return x.length ? x.reduce((a, b) => a + b, 0) / x.length : NaN; }
+export function rata(x: number[]) {
+  return x.length ? x.reduce((a, b) => a + b, 0) / x.length : NaN;
+}
+
+export function simpanganBaku(x: number[]) {
+  if (x.length < 2) return x.length === 1 ? 0 : NaN;
+  const m = rata(x);
+  const ss = x.reduce((s, v) => s + (v - m) ** 2, 0);
+  return Math.sqrt(ss / (x.length - 1));
+}
+
 export function median(x: number[]) {
   if (!x.length) return NaN;
   const s = [...x].sort((a, b) => a - b), m = Math.floor(s.length / 2);
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+
+function kuantil(sorted: number[], p: number): number {
+  if (!sorted.length) return NaN;
+  if (sorted.length === 1) return sorted[0];
+  const idx = p * (sorted.length - 1);
+  const lo = Math.floor(idx), hi = Math.ceil(idx);
+  const w = idx - lo;
+  return sorted[lo] * (1 - w) + sorted[hi] * w;
+}
+
+export function kuartil(x: number[]) {
+  if (!x.length) return { min: NaN, q1: NaN, median: NaN, q3: NaN, max: NaN, iqr: NaN };
+  const s = [...x].sort((a, b) => a - b);
+  const q1 = kuantil(s, 0.25), med = kuantil(s, 0.5), q3 = kuantil(s, 0.75);
+  return { min: s[0], q1, median: med, q3, max: s[s.length - 1], iqr: q3 - q1 };
 }
 
 /** Peringkat dengan penanganan ties (rata-rata peringkat). */
@@ -22,13 +48,21 @@ export function peringkat(x: number[]): number[] {
   return r;
 }
 
-function pearson(x: number[], y: number[]) {
+export function pearson(x: number[], y: number[]) {
+  if (x.length !== y.length || x.length < 2) return NaN;
   const mx = rata(x), my = rata(y);
   let sxy = 0, sxx = 0, syy = 0;
   for (let i = 0; i < x.length; i++) {
     sxy += (x[i] - mx) * (y[i] - my); sxx += (x[i] - mx) ** 2; syy += (y[i] - my) ** 2;
   }
   return sxx === 0 || syy === 0 ? NaN : sxy / Math.sqrt(sxx * syy);
+}
+
+export function pearsonUji(x: number[], y: number[]) {
+  const r = pearson(x, y), n = x.length;
+  if (!Number.isFinite(r) || n < 4) return { r, p: NaN, n };
+  const t = r * Math.sqrt((n - 2) / Math.max(1e-12, 1 - r * r));
+  return { r, p: 2 * (1 - tCdf(Math.abs(t), n - 2)), n };
 }
 
 export function spearman(x: number[], y: number[]): number {
@@ -42,6 +76,26 @@ export function spearmanUji(x: number[], y: number[]) {
   if (!Number.isFinite(rho) || n < 4) return { rho, p: NaN, n };
   const t = rho * Math.sqrt((n - 2) / Math.max(1e-12, 1 - rho * rho));
   return { rho, p: 2 * (1 - tCdf(Math.abs(t), n - 2)), n };
+}
+
+/** Koreksi False Discovery Rate Benjamini-Hochberg untuk uji korelasi berganda (q-value). */
+export function benjaminiHochberg(pValues: number[]): number[] {
+  const valid = pValues
+    .map((p, i) => ({ p, i }))
+    .filter((item) => Number.isFinite(item.p) && item.p >= 0 && item.p <= 1)
+    .sort((a, b) => a.p - b.p);
+  const out = pValues.map(() => NaN);
+  const m = valid.length;
+  if (m === 0) return out;
+  const qTemp = new Array<number>(m);
+  let prev = 1;
+  for (let k = m - 1; k >= 0; k--) {
+    const raw = (valid[k].p * m) / (k + 1);
+    prev = Math.min(prev, raw, 1);
+    qTemp[k] = prev;
+  }
+  for (let k = 0; k < m; k++) out[valid[k].i] = qTemp[k];
+  return out;
 }
 
 // ---------- fungsi distribusi ----------
