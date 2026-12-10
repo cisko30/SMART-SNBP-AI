@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   CheckCircle2,
   Key,
@@ -14,10 +14,10 @@ import { PageHeader, Panel, Pill } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getRekap, prediksi, rekomendasiAlternatif } from "@/lib/analysis";
-import { PRODI_LIST, PTN_LIST, ptnById } from "@/lib/data";
-import { SEMESTER_TERAKHIR } from "@/lib/data";
+import { PRODI_LIST, PTN_LIST, ptnById, SEMESTER_TERAKHIR } from "@/lib/data";
 import { tanyaGeminiAsistenBK } from "@/lib/gemini";
-import { dengarSemuaHasil, type RiasecHasilDoc } from "@/lib/riasec-firestore";
+import { useDataV2 } from "@/lib/use-data-v2";
+import type { BarisPemantauan } from "@/lib/pemantauan-filter";
 
 export const Route = createFileRoute("/asisten")({
   head: () => ({
@@ -58,7 +58,7 @@ interface Pesan {
   waktu?: string;
 }
 
-function jawab(q: string): Pesan {
+function jawab(q: string, barisMap?: Map<string, BarisPemantauan>): Pesan {
   const t = q.toLowerCase();
   const rekap = getRekap();
   const jur = t.includes("ips") ? "IPS" : t.includes("ipa") ? "IPA" : null;
@@ -72,10 +72,21 @@ function jawab(q: string): Pesan {
   });
   if (matchSiswa) {
     const s = matchSiswa.siswa;
-    const topRek = rekomendasiAlternatif(matchSiswa, PRODI_LIST[0], 4);
+    const b = barisMap?.get(s.id);
+    const v3Notes = [
+      b?.kodeRiasec ? `RIASEC: ${b.kodeRiasec}` : null,
+      b?.gayaBelajar ? `Gaya Belajar: ${b.gayaBelajar}` : null,
+      b?.pilihan1Label ? `Target P1: ${b.pilihan1Label} (${b.pilihan1Peluang ?? "-"}%)` : null,
+      b?.rataTO != null ? `TO Terakhir: ${b.rataTO}` : null,
+      b?.expectationGap ? `Keselarasan Ortu: ${b.expectationGap}` : null,
+      b?.jalurUtamaV3 ? `Jalur v3: ${b.jalurUtamaV3}` : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    const topRek = rekomendasiAlternatif(matchSiswa, PRODI_LIST[0], 4, b?.kodeRiasec ?? undefined);
     return {
       role: "ai",
-      teks: `Profil & Analisis AI untuk ${s.nama} (${s.kelas} · ${s.jurusan} · Wali: ${s.waliKelas}): Ranking Sekolah #${matchSiswa.rankSekolah} (${matchSiswa.eligible}), Skor: ${matchSiswa.skor}, Tren Nilai: ${matchSiswa.trendLabel} (${matchSiswa.trend > 0 ? "+" : ""}${matchSiswa.trend}), Mapel Terkuat: ${matchSiswa.terkuat.mapel} (${matchSiswa.terkuat.nilai}), Terlemah: ${matchSiswa.terlemah.mapel} (${matchSiswa.terlemah.nilai}). Rekomendasi PTN & Prodi strategis:`,
+      teks: `Profil & Analisis AI untuk ${s.nama} (${s.kelas} · ${s.jurusan} · Wali: ${s.waliKelas}): Ranking Sekolah #${matchSiswa.rankSekolah} (${matchSiswa.eligible}), Skor: ${matchSiswa.skor}, Tren Nilai: ${matchSiswa.trendLabel} (${matchSiswa.trend > 0 ? "+" : ""}${matchSiswa.trend}), Mapel Terkuat: ${matchSiswa.terkuat.mapel} (${matchSiswa.terkuat.nilai}), Terlemah: ${matchSiswa.terlemah.mapel} (${matchSiswa.terlemah.nilai}).${v3Notes ? ` [${v3Notes}]` : ""} Rekomendasi PTN & Prodi strategis:`,
       rows: topRek.map(({ prodi: p, ptn, hasil: h, tag }) => ({
         nama: `${p.nama} — ${ptn.singkatan}`,
         detail: `${ptn.provinsi} · ${tag} · Keketatan ${(p.peminat / p.diterima).toFixed(1)}:1`,
@@ -213,8 +224,7 @@ function jawab(q: string): Pesan {
 function Asisten() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const [riasecSemua, setRiasecSemua] = useState<RiasecHasilDoc[]>([]);
-  useEffect(() => dengarSemuaHasil(setRiasecSemua), []);
+  const { user, baris } = useDataV2();
   const [pesan, setPesan] = useState<Pesan[]>([
     {
       role: "ai",
@@ -239,26 +249,30 @@ function Asisten() {
     setInput("");
     setLoading(true);
 
+    const barisMap = new Map(baris.map((b) => [b.siswaId, b]));
     try {
-      const fallbackLocal = jawab(q);
+      const fallbackLocal = jawab(q, barisMap);
 
-      const latestBySiswa = new Map<string, string>();
-      for (const h of riasecSemua) {
-        if (!h.flagTesUlang) latestBySiswa.set(h.siswaId, h.kode);
-      }
-      const riasecSummary =
-        latestBySiswa.size > 0
-          ? getRekap()
-              .filter((r) => latestBySiswa.has(r.siswa.id))
-              .slice(0, 12)
-              .map((r) => `${r.siswa.nama}: ${latestBySiswa.get(r.siswa.id)}`)
-              .join(", ")
-          : undefined;
+      const isBK = user?.peran === "admin_bk";
+      const riasecSummary = baris
+        .filter((b) => b.kodeRiasec || b.pilihan1Label || b.gayaBelajar)
+        .slice(0, 12)
+        .map((b) => {
+          const parts = [
+            b.kodeRiasec ? `RIASEC=${b.kodeRiasec}` : "",
+            b.gayaBelajar ? `VAK=${b.gayaBelajar}` : "",
+            b.pilihan1Label ? `Target=${b.pilihan1Label}` : "",
+            b.expectationGap ? `OrtuGap=${b.expectationGap}` : "",
+            isBK && b.careFlags?.length ? `Care=${b.careFlags.join("/")}` : "",
+          ].filter(Boolean);
+          return `${b.nama} (${parts.join(", ")})`;
+        })
+        .join("; ");
 
       const geminiText = await tanyaGeminiAsistenBK({
         pertanyaan: q,
         riwayat: riwayatTerkini,
-        konteksTambahan: riasecSummary,
+        konteksTambahan: riasecSummary || undefined,
       });
 
       if (geminiText) {
@@ -285,7 +299,7 @@ function Asisten() {
         ]);
       }
     } catch {
-      const fallbackLocal = jawab(q);
+      const fallbackLocal = jawab(q, barisMap);
       setPesan((prev) => [
         ...prev,
         {

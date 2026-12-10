@@ -38,7 +38,7 @@ import {
 } from "@/lib/data";
 import { useAuth } from "@/lib/auth";
 import { getNilaiVersion, subscribeNilai } from "@/lib/import-nilai";
-import { JADWAL_PTN_PTS, evaluateStatusJadwal } from "@/lib/jadwal";
+import { getActiveJadwal, evaluateStatusJadwal, loadCustomJadwal, subscribeJadwal } from "@/lib/jadwal";
 import { getRekap, prediksi } from "@/lib/analysis";
 import { KartuRingkasV2 } from "@/components/riasec/KartuRingkasV2";
 
@@ -71,18 +71,30 @@ function Dashboard() {
   const showEligible = Boolean(profil.tampilkanEligible);
   const [persen, setPersen] = useState(profil.kuotaSnbpPersen || 40);
   const [dataVer, setDataVer] = useState(() => getSiswaVersion() + getNilaiVersion());
+  const [jadwalVer, setJadwalVer] = useState(0);
 
   useEffect(() => {
+    setPersen(profil.kuotaSnbpPersen || 40);
+  }, [profil.kuotaSnbpPersen]);
+
+  useEffect(() => {
+    loadCustomJadwal();
     const bump = () => setDataVer(getSiswaVersion() + getNilaiVersion());
     const unsubSiswa = subscribeSiswa(bump);
     const unsubNilai = subscribeNilai(bump);
+    const unsubJadwal = subscribeJadwal(() => setJadwalVer((v) => v + 1));
     return () => {
       unsubSiswa();
       unsubNilai();
+      unsubJadwal();
     };
   }, []);
 
   const rekap = useMemo(() => (dataVer >= 0 ? getRekap(persen) : []), [persen, dataVer]);
+  const jadwalAktifDashboard = useMemo(() => {
+    void jadwalVer;
+    return getActiveJadwal().items.slice(0, 4);
+  }, [jadwalVer]);
 
   const ipa = rekap.filter((r) => r.siswa.jurusan === "IPA");
   const ips = rekap.filter((r) => r.siswa.jurusan === "IPS");
@@ -99,13 +111,14 @@ function Dashboard() {
 
   // Peluang & sebaran: prodi rekomendasi terbaik tiap siswa eligible (pool prodi prioritas regional & mitra alumni)
   const kandidatPool = useMemo(() => {
+    void dataVer;
     const ptnPrioritas = new Set([
       "polindra", "unpad", "itb", "ipb", "upi", "uinsgd", "uinsiber", "polban", "unsil",
       "unsoed", "undip", "uns", "ugm", "ui", "ub", "unair"
     ]);
     const pool = PRODI_LIST.filter((p) => ptnPrioritas.has(p.ptnId.toLowerCase()));
     return pool.length >= 40 ? pool : PRODI_LIST.slice(0, 100);
-  }, []);
+  }, [dataVer]);
 
   const rekomendasi = useMemo(() => {
     return eligible.slice(0, 30).map((r) => {
@@ -523,9 +536,7 @@ function Dashboard() {
         }
       >
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          {JADWAL_PTN_PTS.filter((j) =>
-            ["snbp-daftar", "snbt-daftar", "kipk-akun", "pts-gel-1"].includes(j.id),
-          ).map((j) => {
+          {jadwalAktifDashboard.map((j) => {
             const st = evaluateStatusJadwal(j);
             return (
               <Link

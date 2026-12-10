@@ -1,17 +1,18 @@
 // /parent-align — Parent Alignment Hub tanpa login (untuk dibagikan ke WhatsApp orang tua) + 1-Page Parent PDF (v3.0).
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { SISWA, getProfilSekolah } from "@/lib/data";
-import { getPilihanTargetSiswa } from "@/lib/adapter-v1";
+import { PRODI_LIST, SISWA, getProfilSekolah, getSiswaVersion, ptnById, subscribeSiswa } from "@/lib/data";
+import { getPilihanTargetSiswa, subscribeTargetPilihan } from "@/lib/adapter-v1";
 import { printReport } from "@/lib/export";
 import { defaultFinanceOfProdi, formatRupiah } from "@/lib/ptn-finance";
-import { ptnById, PRODI_LIST } from "@/lib/data";
 import {
+  dengarSemuaAlternativePathways,
   dengarSemuaParentAlignment,
+  dengarSemuaProdiFinance,
   hitungExpectationGap,
   simpanParentAlignment,
 } from "@/lib/v3-store";
-import type { ParentAlignment } from "@/types/v3";
+import type { AlternativePathway, ParentAlignment, PtnProdiFinance } from "@/types/v3";
 
 export const Route = createFileRoute("/parent-align")({
   validateSearch: (s: Record<string, unknown>) => ({
@@ -22,6 +23,18 @@ export const Route = createFileRoute("/parent-align")({
 
 function HalamanParentAlign() {
   const { siswa: siswaIdParam } = Route.useSearch();
+  const [syncVer, setSyncVer] = useState(() => getSiswaVersion());
+  useEffect(() => {
+    const bump = () => setSyncVer((v) => v + 1);
+    const u1 = subscribeSiswa(bump);
+    const u2 = subscribeTargetPilihan(bump);
+    return () => {
+      u1();
+      u2();
+    };
+  }, []);
+
+  void syncVer;
   const profil = getProfilSekolah();
   const siswaTarget = SISWA.find((s) => s.id === siswaIdParam) ?? SISWA[0];
   const siswaId = siswaTarget?.id ?? "";
@@ -31,7 +44,11 @@ function HalamanParentAlign() {
     : "Peserta Didik";
 
   const [existingMap, setExistingMap] = useState<Map<string, ParentAlignment>>(new Map());
+  const [financeMap, setFinanceMap] = useState<Map<string, PtnProdiFinance>>(new Map());
+  const [altMap, setAltMap] = useState<Map<string, AlternativePathway>>(new Map());
   useEffect(() => dengarSemuaParentAlignment(setExistingMap), []);
+  useEffect(() => dengarSemuaProdiFinance(setFinanceMap), []);
+  useEffect(() => dengarSemuaAlternativePathways(setAltMap), []);
 
   const [parentName, setParentName] = useState("");
   const [expectedPath, setExpectedPath] = useState("SNBP / SNBT PTN");
@@ -59,13 +76,14 @@ function HalamanParentAlign() {
   const savedTarget = getPilihanTargetSiswa(siswaId);
   const p1Prodi = savedTarget?.p1ProdiId ? PRODI_LIST.find((p) => p.id === savedTarget.p1ProdiId) : undefined;
   const p1Ptn = p1Prodi ? ptnById(p1Prodi.ptnId) : undefined;
-  const finP1 = p1Prodi ? defaultFinanceOfProdi(p1Prodi, p1Ptn) : undefined;
+  const finP1 = p1Prodi ? (financeMap.get(p1Prodi.id) ?? defaultFinanceOfProdi(p1Prodi, p1Ptn)) : undefined;
+  const altRec = altMap.get(siswaId);
 
   async function submitForm(e: React.FormEvent) {
     e.preventDefault();
     const gap = hitungExpectationGap({
       parentExpectedPath: expectedPath,
-      studentPrimaryPath: p1Prodi ? "SNBP" : undefined,
+      studentPrimaryPath: altRec?.primaryPath ?? (p1Prodi ? "SNBP" : undefined),
       allowedRadius,
       targetProvinsiP1: p1Ptn?.provinsi,
       maxAffordableUkt: maxUkt,

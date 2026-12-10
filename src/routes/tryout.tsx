@@ -62,6 +62,26 @@ import {
   subscribeTO,
   tambahTO,
 } from "@/lib/tryout";
+import {
+  defaultFinanceOfProdi,
+  formatRupiahJuta,
+} from "@/lib/ptn-finance";
+import {
+  getPilihanTargetSiswa,
+  savePilihanTargetSiswa,
+  subscribeTargetPilihan,
+} from "@/lib/adapter-v1";
+import {
+  dengarHasilSiswa,
+  dengarKodeProdi,
+  getCachedProdiOverrides,
+  type KodeProdiOverride,
+  type RiasecHasilDoc,
+} from "@/lib/riasec-firestore";
+import { kategoriKongruensi, skorKongruensi } from "@/lib/riasec";
+import { tebakKodeProdi } from "@/lib/prodi-riasec";
+import { dengarSemuaProdiFinance } from "@/lib/v3-store";
+import type { PtnProdiFinance } from "@/types/v3";
 import { printReport } from "@/lib/export";
 import { mintaAnalisisTryOutAI, type AnalisisTryOutResult } from "@/lib/gemini";
 
@@ -141,6 +161,10 @@ function HalamanTryOut() {
   const [ver, setVer] = useState(() => getTOVersion() + getSiswaVersion());
   const [siap, setSiap] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
+  const [riasecDocs, setRiasecDocs] = useState<RiasecHasilDoc[]>([]);
+  const [kodeOverrides, setKodeOverrides] = useState<Map<string, KodeProdiOverride>>(() => getCachedProdiOverrides());
+  const [financeMap, setFinanceMap] = useState<Map<string, PtnProdiFinance>>(new Map());
+  const [syncTargetMsg, setSyncTargetMsg] = useState("");
 
   useEffect(() => {
     if (session?.role === "siswa" && session.siswaId) {
@@ -153,6 +177,7 @@ function HalamanTryOut() {
   const [filterProvinsi, setFilterProvinsi] = useState("Semua");
 
   const ptnFiltered = useMemo(() => {
+    void ver;
     return PTN_LIST.filter((p) => {
       if (filterJenis !== "Semua" && p.jenis !== filterJenis) return false;
       if (filterProvinsi !== "Semua") {
@@ -165,7 +190,7 @@ function HalamanTryOut() {
       }
       return true;
     });
-  }, [filterJenis, filterProvinsi]);
+  }, [filterJenis, filterProvinsi, ver]);
 
   const [ptnId, setPtnId] = useState(PTN_LIST[0]?.id ?? "undip");
   const ptn = useMemo(() => {
@@ -174,15 +199,29 @@ function HalamanTryOut() {
   }, [ptnId, ptnFiltered]);
 
   const prodiOptions = useMemo(() => {
+    void ver;
     const list = PRODI_LIST.filter((p) => p.ptnId === ptn.id);
     return list.length ? list : PRODI_LIST.slice(0, 1);
-  }, [ptn.id]);
+  }, [ptn.id, ver]);
 
   const [prodiId, setProdiId] = useState("");
   const prodi = useMemo(() => {
     const found = prodiOptions.find((p) => p.id === prodiId);
     return found ?? prodiOptions[0] ?? PRODI_LIST[0];
   }, [prodiOptions, prodiId]);
+
+  // Sinkronkan target PTN/Prodi dengan Pilihan 1 tersimpan di AI Prediksi & Pemantauan
+  useEffect(() => {
+    const syncFromPrediksi = () => {
+      const saved = getPilihanTargetSiswa(siswaId);
+      if (saved?.p1PtnId && PTN_LIST.some((p) => p.id === saved.p1PtnId)) {
+        setPtnId(saved.p1PtnId);
+        if (saved.p1ProdiId) setProdiId(saved.p1ProdiId);
+      }
+    };
+    syncFromPrediksi();
+    return subscribeTargetPilihan(syncFromPrediksi);
+  }, [siswaId]);
 
   // Validasi prodiId agar selalu mengikuti kampus yang aktif dipilih
   useEffect(() => {
@@ -197,13 +236,27 @@ function HalamanTryOut() {
     const bump = () => setVer(getTOVersion() + getSiswaVersion());
     const unsubTO = subscribeTO(bump);
     const unsubSiswa = subscribeSiswa(bump);
+    const unsubKode = dengarKodeProdi((m) => setKodeOverrides(new Map(m)));
+    const unsubFin = dengarSemuaProdiFinance(setFinanceMap);
     return () => {
       unsubTO();
       unsubSiswa();
+      unsubKode();
+      unsubFin();
     };
   }, []);
 
+  useEffect(() => {
+    if (!siswaId) return;
+    return dengarHasilSiswa(siswaId, setRiasecDocs);
+  }, [siswaId]);
+
   const siswa = SISWA.find((s) => s.id === siswaId) ?? SISWA[0];
+  const kodeRiasecSiswa = riasecDocs.filter((h) => !h.flagTesUlang).at(-1)?.kode ?? null;
+  const kodeProdiAktif = kodeOverrides.get(prodi.id)?.kodeRiasec ?? tebakKodeProdi(prodi.nama);
+  const kongProdi =
+    kodeRiasecSiswa && kodeProdiAktif ? kategoriKongruensi(skorKongruensi(kodeRiasecSiswa, kodeProdiAktif)) : null;
+  const finProdi = financeMap.get(prodi.id) ?? defaultFinanceOfProdi(prodi, ptn, kodeProdiAktif ?? "");
   const rekapSiswa = useMemo(() => {
     const all = ver >= 0 ? getRekap() : [];
     return all.find((r) => r.siswa.id === siswaId) ?? all[0];
@@ -331,6 +384,9 @@ function HalamanTryOut() {
               </Button>
               <Button asChild variant="outline" size="sm" className="h-8 text-xs font-medium">
                 <Link to="/prediksi" search={{ siswa: siswa.id }}>Prediksi SNBP Siswa Ini →</Link>
+              </Button>
+              <Button asChild variant="outline" size="sm" className="h-8 text-xs font-medium">
+                <Link to="/persiapan-snbt">Strategi 4 Pilihan SNBT →</Link>
               </Button>
             </div>
           }
@@ -477,12 +533,29 @@ function HalamanTryOut() {
                   : "Status Eligible: Belum Diumumkan"}
               </Pill>
             </div>
-            <div className="flex items-center gap-2">
-              <Pill tone="info">Akreditasi Kampus: {ptn.akreditasi}</Pill>
-              <Pill tone="muted">Jenis: {ptn.jenis}</Pill>
-              <Pill tone="muted">{ptn.provinsi}</Pill>
+            <div className="flex flex-wrap items-center gap-2">
+              <Pill tone="info">Akreditasi: {ptn.akreditasi}</Pill>
+              <Pill tone="muted">UKT ≤ {formatRupiahJuta(finProdi.uktMax)}</Pill>
+              {finProdi.acceptsKipk && <Pill tone="success">KIP-K</Pill>}
+              {kongProdi && <Pill tone={kongProdi === "Tinggi" ? "success" : "warning"}>Minat: {kongProdi}</Pill>}
+              <button
+                type="button"
+                onClick={() => {
+                  savePilihanTargetSiswa(siswa.id, { p1PtnId: ptn.id, p1ProdiId: prodi.id });
+                  setSyncTargetMsg(`Target ${ptn.singkatan} · ${prodi.nama} disinkronkan ke Prediksi & Pemantauan.`);
+                  setTimeout(() => setSyncTargetMsg(""), 3000);
+                }}
+                className="rounded-md border border-primary/40 bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/20"
+              >
+                Jadikan Pilihan 1 SNBP
+              </button>
             </div>
           </div>
+          {syncTargetMsg && (
+            <p className="mt-2 rounded-md bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+              {syncTargetMsg}
+            </p>
+          )}
 
           {/* Banner Khusus Kedinasan */}
           {ptn.jenis === "Kedinasan" && (

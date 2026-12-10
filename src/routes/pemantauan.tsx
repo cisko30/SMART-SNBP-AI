@@ -4,9 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
 import { Timestamp } from "firebase/firestore";
 import { AppShell } from "@/components/AppShell";
-import { PRODI_LIST, PTN_LIST, SEMESTERS, SISWA, ptnById, useProfilSekolah } from "@/lib/data";
+import { PRODI_LIST, PTN_LIST, SEMESTERS, SISWA, getSiswaVersion, ptnById, subscribeSiswa, useProfilSekolah } from "@/lib/data";
 import { setPeserta } from "@/lib/pemetaan";
-import { savePilihanTargetSiswa, getPilihanTargetSiswa } from "@/lib/adapter-v1";
+import { savePilihanTargetSiswa, getPilihanTargetSiswa, subscribeTargetPilihan } from "@/lib/adapter-v1";
 import { useDataV2 } from "@/lib/use-data-v2";
 import {
   terapkanFilter,
@@ -877,7 +877,12 @@ function PanelEligible({
   const [timpaManual, setTimpaManual] = useState(false);
   const [info, setInfo] = useState("");
   const kelasXII = siswa.filter((s) => s.tingkat === "XII");
-  const siswaObjMap = useMemo(() => new Map(SISWA.map((x) => [x.id, x])), []);
+  const [sVer, setSVer] = useState(() => getSiswaVersion());
+  useEffect(() => subscribeSiswa(() => setSVer(getSiswaVersion())), []);
+  const siswaObjMap = useMemo(() => {
+    void sVer;
+    return new Map(SISWA.map((x) => [x.id, x]));
+  }, [sVer]);
 
   const maxSemSekolah = useMemo(
     () =>
@@ -1023,10 +1028,23 @@ function ModalDetailSiswa({
   onClose: () => void;
 }) {
   const savedTarget = getPilihanTargetSiswa(baris.siswaId);
+  const [mVer, setMVer] = useState(() => getSiswaVersion());
+  useEffect(() => subscribeSiswa(() => setMVer(getSiswaVersion())), []);
+
   const [p1PtnId, setP1PtnId] = useState(savedTarget?.p1PtnId ?? PTN_LIST[0]?.id ?? "");
   const [p1ProdiId, setP1ProdiId] = useState(savedTarget?.p1ProdiId ?? "");
   const [p2PtnId, setP2PtnId] = useState(savedTarget?.p2PtnId ?? PTN_LIST[1]?.id ?? "");
   const [p2ProdiId, setP2ProdiId] = useState(savedTarget?.p2ProdiId ?? "");
+
+  useEffect(() => {
+    return subscribeTargetPilihan(() => {
+      const t = getPilihanTargetSiswa(baris.siswaId);
+      if (t?.p1PtnId) setP1PtnId(t.p1PtnId);
+      if (t?.p1ProdiId) setP1ProdiId(t.p1ProdiId);
+      if (t?.p2PtnId) setP2PtnId(t.p2PtnId);
+      if (t?.p2ProdiId) setP2ProdiId(t.p2ProdiId);
+    });
+  }, [baris.siswaId]);
 
   const [subK, setSubK] = useState<SubKelompok>(baris.subKelompok);
   const [tahap, setTahap] = useState<TahapSeleksi>(baris.tahap);
@@ -1040,8 +1058,14 @@ function ModalDetailSiswa({
   const [rahasia, setRahasia] = useState(false);
   const [infoModal, setInfoModal] = useState("");
 
-  const p1Prodis = useMemo(() => PRODI_LIST.filter((p) => p.ptnId === p1PtnId), [p1PtnId]);
-  const p2Prodis = useMemo(() => PRODI_LIST.filter((p) => p.ptnId === p2PtnId), [p2PtnId]);
+  const p1Prodis = useMemo(() => {
+    void mVer;
+    return PRODI_LIST.filter((p) => p.ptnId === p1PtnId);
+  }, [p1PtnId, mVer]);
+  const p2Prodis = useMemo(() => {
+    void mVer;
+    return PRODI_LIST.filter((p) => p.ptnId === p2PtnId);
+  }, [p2PtnId, mVer]);
 
   const statusEligibleFromSub = (sub: SubKelompok): StatusEligible =>
     sub === "A" ? "Eligible" : sub === "C" ? "Belum Ditentukan" : "Tidak Eligible";
@@ -1129,24 +1153,28 @@ function ModalDetailSiswa({
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                 <span className="text-muted-foreground">
-                  RIASEC: <b>{baris.kodeRiasec ?? "—"}</b> · Kongruensi P1: <b>{baris.kongruensi ?? "—"}</b> · {baris.lintasJurusan ?? "—"}
+                  RIASEC: <b>{baris.kodeRiasec ?? "—"}</b> · Kongruensi P1: <b>{baris.kongruensi ?? "—"}</b> · Jalur v3: <b>{baris.jalurUtamaV3 ?? "—"}</b>
                 </span>
-                <button
-                  onClick={() => {
-                    if (!p1ProdiId) return;
-                    const ptn1 = ptnById(p1PtnId);
-                    savePilihanTargetSiswa(baris.siswaId, {
-                      p1PtnId,
-                      p1ProdiId,
-                      p2PtnId,
-                      p2ProdiId,
-                    });
-                    setInfoModal(`Target PTN ${ptn1?.singkatan ?? ""} disimpan & disinkronkan.`);
-                  }}
-                  className="rounded bg-primary px-2.5 py-1 text-primary-foreground"
-                >
-                  Simpan Target PTN
-                </button>
+                <div className="flex gap-1.5">
+                  <Link to="/persiapan-snbt" className="rounded border px-2 py-1 hover:bg-muted">SNBT</Link>
+                  <Link to="/jalur-alternatif" className="rounded border px-2 py-1 hover:bg-muted">Alternatif</Link>
+                  <button
+                    onClick={() => {
+                      if (!p1ProdiId) return;
+                      const ptn1 = ptnById(p1PtnId);
+                      savePilihanTargetSiswa(baris.siswaId, {
+                        p1PtnId,
+                        p1ProdiId,
+                        p2PtnId,
+                        p2ProdiId,
+                      });
+                      setInfoModal(`Target PTN ${ptn1?.singkatan ?? ""} disimpan & disinkronkan.`);
+                    }}
+                    className="rounded bg-primary px-2.5 py-1 text-primary-foreground"
+                  >
+                    Simpan Target PTN
+                  </button>
+                </div>
               </div>
             </div>
           </div>

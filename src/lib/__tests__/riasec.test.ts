@@ -457,5 +457,28 @@ describe("SMART SNBP AI v3.0 & Riset Mendalam (RQ8-RQ10)", () => {
     expect(ekspor.psikometrikDanRegresiSheet.length).toBeGreaterThan(0);
     expect(ekspor.kamusVariabel.length).toBeGreaterThanOrEqual(8);
     expect(JSON.stringify(ekspor.dataAnonim)).not.toContain("RAHASIA_V3");
+
+    // Verifikasi sinkronisasi dinamis: jika v1 pindah ke luar Jawa & UKT melebihi budget ortu, expectationGap otomatis terhitung high_gap
+    const v1LuarJawa: SiswaSumber = {
+      ...siswa[0],
+      pilihan1: {
+        ptnId: "ugm", ptnNama: "UGM", ptnSingkatan: "UGM", provinsi: "DI Yogyakarta",
+        prodiId: "p_ugm_ked", prodiNama: "Kedokteran", rumpun: "Saintek",
+        kodeRiasec: "ISR", peluang: 42, kategori: "Sedang", rasioKeketatan: 25,
+        jumlahAlumniSnbp: 0, totalAlumni: 1, lintasJurusan: "Linear", kluster: "Kesehatan & Kedokteran",
+      },
+    };
+    const parentV1PasPasan = new Map<string, ParentAlignment>([
+      ["v1", { siswaId: "v1", parentExpectedPath: "PTKIN", allowedRadius: "jawa_barat", maxAffordableUkt: 3_000_000, isFirstGenCollege: false, hasKipkEligibility: false, expectationGapLevel: "aligned", submittedAt: "2026-12-01" }],
+    ]);
+    const finMap = new Map<string, PtnProdiFinance>([
+      ["p_ugm_ked", { prodiId: "p_ugm_ked", uktMin: 500_000, uktMax: 15_000_000, acceptsKipk: true, estimatedMonthlyLivingCost: 2_000_000, riasecProfile: "ISR", lastSyncedAt: "2026-12-01", dataSource: "SNPMB" }],
+    ]);
+    const dynamicRows = bangunBaris([v1LuarJawa], [], new Map(), [], undefined, undefined, undefined, {
+      parentAlignments: parentV1PasPasan,
+      prodiFinance: finMap,
+    });
+    expect(dynamicRows[0].expectationGap).toBe("high_gap");
+    expect(dynamicRows[0].careFlags).toContain("parent_gap");
   });
 });

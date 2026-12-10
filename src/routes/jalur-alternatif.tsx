@@ -5,7 +5,8 @@ import { AppShell } from "@/components/AppShell";
 import { PageHeader, Panel, Pill } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
-import { PRODI_LIST, PTN_LIST, SISWA, ptnById, useProfilSekolah } from "@/lib/data";
+import { PRODI_LIST, PTN_LIST, SISWA, getSiswaVersion, ptnById, subscribeSiswa, useProfilSekolah } from "@/lib/data";
+import { getNilaiVersion, subscribeNilai } from "@/lib/import-nilai";
 import { getRekap } from "@/lib/analysis";
 import { printReport } from "@/lib/export";
 import { NAMA_TIPE, type Tipe } from "@/lib/riasec";
@@ -14,9 +15,12 @@ import { defaultFinanceOfProdi, formatRupiahJuta } from "@/lib/ptn-finance";
 import {
   dengarPsikotesSiswa,
   dengarSemuaAlternativePathways,
+  dengarSemuaParentAlignment,
+  dengarSemuaProdiFinance,
+  dengarSemuaSnbtPlans,
   simpanAlternativePathway,
 } from "@/lib/v3-store";
-import type { AlternativePathway, AlternativePrimaryPath, PsikotesRecord } from "@/types/v3";
+import type { AlternativePathway, AlternativePrimaryPath, ParentAlignment, PsikotesRecord, PtnProdiFinance, SnbtStrategyPlan } from "@/types/v3";
 
 export const Route = createFileRoute("/jalur-alternatif")({ component: HalamanJalurAlternatif });
 
@@ -41,7 +45,21 @@ const PTS_MITRA = [
 function HalamanJalurAlternatif() {
   const { session } = useAuth();
   const profil = useProfilSekolah();
-  const rekapAll = useMemo(() => getRekap(), []);
+  const [syncVer, setSyncVer] = useState(() => getSiswaVersion() + getNilaiVersion());
+  useEffect(() => {
+    const bump = () => setSyncVer(getSiswaVersion() + getNilaiVersion());
+    const u1 = subscribeSiswa(bump);
+    const u2 = subscribeNilai(bump);
+    return () => {
+      u1();
+      u2();
+    };
+  }, []);
+
+  const rekapAll = useMemo(() => {
+    void syncVer;
+    return getRekap();
+  }, [syncVer]);
   const isSiswa = session?.role === "siswa";
 
   const [siswaId, setSiswaId] = useState(() =>
@@ -53,6 +71,9 @@ function HalamanJalurAlternatif() {
 
   const rekap = rekapAll.find((r) => r.siswa.id === siswaId) ?? rekapAll[0];
   const [altMap, setAltMap] = useState<Map<string, AlternativePathway>>(new Map());
+  const [financeMap, setFinanceMap] = useState<Map<string, PtnProdiFinance>>(new Map());
+  const [parentMap, setParentMap] = useState<Map<string, ParentAlignment>>(new Map());
+  const [snbtMap, setSnbtMap] = useState<Map<string, SnbtStrategyPlan>>(new Map());
   const [riasecDocs, setRiasecDocs] = useState<RiasecHasilDoc[]>([]);
   const [psiRec, setPsiRec] = useState<PsikotesRecord | undefined>();
   const [tab, setTab] = useState<"ptkin" | "mandiri" | "vokasi" | "pts" | "cv">("ptkin");
@@ -66,6 +87,9 @@ function HalamanJalurAlternatif() {
   const [msg, setMsg] = useState("");
 
   useEffect(() => dengarSemuaAlternativePathways(setAltMap), []);
+  useEffect(() => dengarSemuaProdiFinance(setFinanceMap), []);
+  useEffect(() => dengarSemuaParentAlignment(setParentMap), []);
+  useEffect(() => dengarSemuaSnbtPlans(setSnbtMap), []);
   useEffect(() => (rekap ? dengarHasilSiswa(rekap.siswa.id, setRiasecDocs) : undefined), [rekap?.siswa.id]);
   useEffect(() => (rekap ? dengarPsikotesSiswa(rekap.siswa.id, setPsiRec) : undefined), [rekap?.siswa.id]);
 
@@ -81,30 +105,38 @@ function HalamanJalurAlternatif() {
   const latestRiasec = riasecDocs.filter((h) => !h.flagTesUlang).at(-1);
 
   const ptkinProdis = useMemo(
-    () =>
-      PRODI_LIST.filter((p) => ptnById(p.ptnId)?.jenis === "PTKIN")
+    () => {
+      void syncVer;
+      return PRODI_LIST.filter((p) => ptnById(p.ptnId)?.jenis === "PTKIN")
         .slice(0, 12)
-        .map((p) => ({ p, ptn: ptnById(p.ptnId)! })),
-    [],
+        .map((p) => ({ p, ptn: ptnById(p.ptnId)! }));
+    },
+    [syncVer],
   );
 
   const mandiriRamah = useMemo(
-    () =>
-      PRODI_LIST.filter((p) => {
+    () => {
+      void syncVer;
+      return PRODI_LIST.filter((p) => {
         const ptn = ptnById(p.ptnId);
-        const fin = defaultFinanceOfProdi(p, ptn);
+        const fin = financeMap.get(p.id) ?? defaultFinanceOfProdi(p, ptn);
         return (fin.ipiMandiriMin ?? 0) <= 10_000_000 && fin.acceptsKipk;
       })
         .slice(0, 12)
-        .map((p) => ({ p, ptn: ptnById(p.ptnId)!, fin: defaultFinanceOfProdi(p, ptnById(p.ptnId)) })),
-    [],
+        .map((p) => ({ p, ptn: ptnById(p.ptnId)!, fin: financeMap.get(p.id) ?? defaultFinanceOfProdi(p, ptnById(p.ptnId)) }));
+    },
+    [syncVer, financeMap],
   );
 
   const vokasiKedinasan = useMemo(
-    () =>
-      PTN_LIST.filter((p) => p.jenis === "Politeknik" || p.jenis === "Kedinasan").slice(0, 14),
-    [],
+    () => {
+      void syncVer;
+      return PTN_LIST.filter((p) => p.jenis === "Politeknik" || p.jenis === "Kedinasan").slice(0, 14);
+    },
+    [syncVer],
   );
+  const parentAlign = parentMap.get(siswaId);
+  const snbtPlan = snbtMap.get(siswaId);
 
   async function simpanJalur() {
     await simpanAlternativePathway({
@@ -241,7 +273,14 @@ function HalamanJalurAlternatif() {
           </Panel>
         )}
 
-        <Panel title="Penetapan Jalur Utama & Progres Siswa">
+        <Panel
+          title="Penetapan Jalur Utama & Progres Siswa"
+          description={
+            parentAlign || snbtPlan
+              ? `Hub Ortu: ${parentAlign ? `${parentAlign.parentExpectedPath} · Maks UKT ${formatRupiahJuta(parentAlign.maxAffordableUkt)}${parentAlign.hasKipkEligibility ? " (KIP-K)" : ""}` : "Belum diisi"} · Strategi SNBT: ${snbtPlan ? `${snbtPlan.choices.length} pilihan` : "Belum disusun"}`
+              : undefined
+          }
+        >
           <div className="grid gap-3 md:grid-cols-3 text-xs">
             <label className="space-y-1">
               <span className="font-semibold text-muted-foreground">Jalur Alternatif Fokus</span>

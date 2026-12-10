@@ -99,9 +99,14 @@ import {
   savePilihanTargetSiswa,
   subscribeTargetPilihan,
 } from "@/lib/adapter-v1";
-import { defaultFinanceOfProdi, formatRupiahJuta } from "@/lib/ptn-finance";
-import { dengarSemuaProdiFinance } from "@/lib/v3-store";
-import type { PtnProdiFinance } from "@/types/v3";
+import { defaultFinanceOfProdi, formatRupiah, formatRupiahJuta } from "@/lib/ptn-finance";
+import {
+  dengarSemuaParentAlignment,
+  dengarSemuaProdiFinance,
+  dengarSemuaSnbtPlans,
+  hitungExpectationGap,
+} from "@/lib/v3-store";
+import type { ParentAlignment, PtnProdiFinance, SnbtStrategyPlan } from "@/types/v3";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/prediksi")({
@@ -1125,10 +1130,17 @@ function HalamanPrediksi() {
     () => getCachedProdiOverrides(),
   );
   const [financeMap, setFinanceMap] = useState<Map<string, PtnProdiFinance>>(new Map());
+  const [parentMap, setParentMap] = useState<Map<string, ParentAlignment>>(new Map());
+  const [snbtMap, setSnbtMap] = useState<Map<string, SnbtStrategyPlan>>(new Map());
   const [filterBiaya, setFilterBiaya] = useState<"semua" | "kipk" | "ukt5" | "ukt8">("semua");
   useEffect(() => dengarHasilSiswa(rekap.siswa.id, setRiasecDocs), [rekap.siswa.id]);
   useEffect(() => dengarKodeProdi((m) => setKodeProdiOverrides(new Map(m))), []);
   useEffect(() => dengarSemuaProdiFinance(setFinanceMap), []);
+  useEffect(() => dengarSemuaParentAlignment(setParentMap), []);
+  useEffect(() => dengarSemuaSnbtPlans(setSnbtMap), []);
+
+  const parentAlign = parentMap.get(rekap.siswa.id);
+  const snbtPlan = snbtMap.get(rekap.siswa.id);
 
   const profilRiasec = useMemo(() => {
     const valid = riasecDocs.filter((h) => !h.flagTesUlang);
@@ -1842,6 +1854,39 @@ function HalamanPrediksi() {
               </span>
             </div>
           ) : null}
+
+          {parentAlign && (() => {
+            const finAktif = financeMap.get(prodi.id) ?? defaultFinanceOfProdi(prodi, ptn);
+            const liveGap = hitungExpectationGap({
+              parentExpectedPath: parentAlign.parentExpectedPath,
+              studentPrimaryPath: "SNBP",
+              allowedRadius: parentAlign.allowedRadius,
+              targetProvinsiP1: ptn.provinsi,
+              maxAffordableUkt: parentAlign.maxAffordableUkt,
+              targetUktMax: finAktif.uktMax,
+              hasKipkEligibility: parentAlign.hasKipkEligibility,
+            });
+            return (
+              <div
+                className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border p-2.5 text-xs ${
+                  liveGap === "high_gap"
+                    ? "border-rose-500/40 bg-rose-500/10 text-rose-900 dark:text-rose-200"
+                    : liveGap === "moderate_gap"
+                      ? "border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200"
+                      : "border-emerald-500/35 bg-emerald-500/10 text-emerald-900 dark:text-emerald-200"
+                }`}
+              >
+                <span>
+                  <strong>Keselarasan Orang Tua ({liveGap === "aligned" ? "Selaras" : liveGap === "moderate_gap" ? "Perlu Diskusi" : "Gap Tinggi"}):</strong>{" "}
+                  Harapan Ortu <b>{parentAlign.parentExpectedPath}</b> · Kemampuan UKT <b>{formatRupiah(parentAlign.maxAffordableUkt)}</b>/sem (Estimasi prodi ini: {formatRupiahJuta(finAktif.uktMin)}–{formatRupiahJuta(finAktif.uktMax)}){parentAlign.hasKipkEligibility ? " · Prioritas KIP-K" : ""}.
+                  {snbtPlan ? ` · Rencana SNBT: ${snbtPlan.choices.length} pilihan tersimpan.` : ""}
+                </span>
+                <Link to="/parent-align" search={{ siswa: rekap.siswa.id }} className="underline font-semibold shrink-0">
+                  Buka Hub Orang Tua ↗
+                </Link>
+              </div>
+            );
+          })()}
 
           {/* Footer Bar: Identitas Siswa & Status */}
           <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2.5 border-t border-border/60 pt-3 text-xs text-muted-foreground">

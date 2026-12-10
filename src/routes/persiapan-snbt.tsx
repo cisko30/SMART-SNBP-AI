@@ -1,26 +1,29 @@
 // /persiapan-snbt — Smart 4-Choice SNPMB 2027 Builder, Rapid Transition, & Adaptive 7-Subtest Study Sprint (v3.0).
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { PageHeader, Panel, Pill, StatCard } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
-import { PRODI_LIST, SISWA, ptnById } from "@/lib/data";
+import { PRODI_LIST, SISWA, getSiswaVersion, ptnById, subscribeSiswa } from "@/lib/data";
+import { getNilaiVersion, subscribeNilai } from "@/lib/import-nilai";
+import { getPilihanTargetSiswa, subscribeTargetPilihan } from "@/lib/adapter-v1";
 import { getRekap } from "@/lib/analysis";
 import { skorKongruensi } from "@/lib/riasec";
 import { tebakKodeProdi } from "@/lib/prodi-riasec";
-import { dengarHasilSiswa, getCachedProdiOverrides, type RiasecHasilDoc } from "@/lib/riasec-firestore";
-import { getTO, SUBTES } from "@/lib/tryout";
+import { dengarHasilSiswa, dengarKodeProdi, getCachedProdiOverrides, type KodeProdiOverride, type RiasecHasilDoc } from "@/lib/riasec-firestore";
+import { getTO, getTOVersion, loadTO, subscribeTO, SUBTES } from "@/lib/tryout";
 import {
   defaultFinanceOfProdi,
   deteksiJenjangProdi,
+  formatRupiah,
   formatRupiahJuta,
   hitungPrioritasSubtesSnbt,
   targetIrtOfProdi,
   validasiKomposisiSnbt,
 } from "@/lib/ptn-finance";
-import { dengarSemuaSnbtPlans, simpanSnbtPlan } from "@/lib/v3-store";
-import type { SnbtStrategyChoice, SnbtStrategyPlan, SubtesSnbtKey } from "@/types/v3";
+import { dengarSemuaParentAlignment, dengarSemuaProdiFinance, dengarSemuaSnbtPlans, simpanSnbtPlan } from "@/lib/v3-store";
+import type { ParentAlignment, PtnProdiFinance, SnbtStrategyChoice, SnbtStrategyPlan, SubtesSnbtKey } from "@/types/v3";
 
 export const Route = createFileRoute("/persiapan-snbt")({ component: HalamanPersiapanSnbt });
 
@@ -36,7 +39,28 @@ const HABIT_LIBRARY: Record<SubtesSnbtKey, string[]> = {
 
 function HalamanPersiapanSnbt() {
   const { session } = useAuth();
-  const rekapAll = useMemo(() => getRekap(), []);
+  const [syncVer, setSyncVer] = useState(
+    () => getSiswaVersion() + getNilaiVersion() + getTOVersion(),
+  );
+  useEffect(() => {
+    loadTO();
+    const bump = () => setSyncVer(getSiswaVersion() + getNilaiVersion() + getTOVersion());
+    const u1 = subscribeSiswa(bump);
+    const u2 = subscribeNilai(bump);
+    const u3 = subscribeTO(bump);
+    const u4 = subscribeTargetPilihan(bump);
+    return () => {
+      u1();
+      u2();
+      u3();
+      u4();
+    };
+  }, []);
+
+  const rekapAll = useMemo(() => {
+    void syncVer;
+    return getRekap();
+  }, [syncVer]);
   const isSiswa = session?.role === "siswa";
 
   const [siswaId, setSiswaId] = useState(() =>
@@ -49,9 +73,15 @@ function HalamanPersiapanSnbt() {
   const rekap = rekapAll.find((r) => r.siswa.id === siswaId) ?? rekapAll[0];
   const [plans, setPlans] = useState<Map<string, SnbtStrategyPlan>>(new Map());
   const [riasecDocs, setRiasecDocs] = useState<RiasecHasilDoc[]>([]);
+  const [kodeOverrides, setKodeOverrides] = useState<Map<string, KodeProdiOverride>>(() => getCachedProdiOverrides());
+  const [financeMap, setFinanceMap] = useState<Map<string, PtnProdiFinance>>(new Map());
+  const [parentMap, setParentMap] = useState<Map<string, ParentAlignment>>(new Map());
   const [msg, setMsg] = useState("");
 
   useEffect(() => dengarSemuaSnbtPlans(setPlans), []);
+  useEffect(() => dengarKodeProdi((m) => setKodeOverrides(new Map(m))), []);
+  useEffect(() => dengarSemuaProdiFinance(setFinanceMap), []);
+  useEffect(() => dengarSemuaParentAlignment(setParentMap), []);
   useEffect(() => (rekap ? dengarHasilSiswa(rekap.siswa.id, setRiasecDocs) : undefined), [rekap?.siswa.id]);
 
   const existing = plans.get(siswaId);
@@ -83,8 +113,16 @@ function HalamanPersiapanSnbt() {
   }, [siswaId, plans, rekap?.eligible]);
 
   const kodeRiasec = riasecDocs.filter((h) => !h.flagTesUlang).at(-1)?.kode ?? null;
-  const toList = useMemo(() => getTO(siswaId), [siswaId]);
+  const toList = useMemo(() => {
+    void syncVer;
+    return getTO(siswaId);
+  }, [siswaId, syncVer]);
   const lastTo = toList.at(-1);
+  const parentAlign = parentMap.get(siswaId);
+  const savedTargetPrediksi = useMemo(() => {
+    void syncVer;
+    return getPilihanTargetSiswa(siswaId);
+  }, [siswaId, syncVer]);
   const rataTo = useMemo(() => {
     if (!lastTo) return null;
     const vals = SUBTES.map((s) => Number(lastTo.skor[s.key] ?? 0)).filter((v) => v > 0);
@@ -101,31 +139,52 @@ function HalamanPersiapanSnbt() {
     [lastTo, rekap?.siswa.jurusan],
   );
 
-  const overrides = getCachedProdiOverrides();
+  const overrides = kodeOverrides;
 
-  function tambahPilihan() {
-    if (choices.length >= 4) return;
-    const pr = PRODI_LIST.find((p) => p.id === pickerProdiId);
-    if (!pr || choices.some((c) => c.prodiId === pr.id)) return;
+  function buildChoiceFromProdiId(prodiId: string, order: 1 | 2 | 3 | 4): SnbtStrategyChoice | null {
+    const pr = PRODI_LIST.find((p) => p.id === prodiId);
+    if (!pr) return null;
     const ptn = ptnById(pr.ptnId);
     const kodeP = overrides.get(pr.id)?.kodeRiasec ?? tebakKodeProdi(pr.nama);
     const kong = kodeRiasec && kodeP ? Math.round((skorKongruensi(kodeRiasec, kodeP) / 3) * 100) : 0;
-    const fin = defaultFinanceOfProdi(pr, ptn, kodeP ?? "");
-    const nextOrder = (choices.length + 1) as 1 | 2 | 3 | 4;
-    setChoices([
-      ...choices,
-      {
-        order: nextOrder,
-        prodiId: pr.id,
-        prodiNama: pr.nama,
-        ptnSingkatan: ptn?.singkatan ?? pr.ptnId.toUpperCase(),
-        jenjang: deteksiJenjangProdi(pr),
-        riasecCongruence: kong,
-        targetIrtScore: targetIrtOfProdi(pr, ptn),
-        requiresPortfolio: Boolean(pr.portofolio),
-        acceptsKipk: fin.acceptsKipk,
-      },
-    ]);
+    const fin = financeMap.get(pr.id) ?? defaultFinanceOfProdi(pr, ptn, kodeP ?? "");
+    return {
+      order,
+      prodiId: pr.id,
+      prodiNama: pr.nama,
+      ptnSingkatan: ptn?.singkatan ?? pr.ptnId.toUpperCase(),
+      jenjang: deteksiJenjangProdi(pr),
+      riasecCongruence: kong,
+      targetIrtScore: targetIrtOfProdi(pr, ptn),
+      requiresPortfolio: Boolean(pr.portofolio),
+      acceptsKipk: fin.acceptsKipk,
+    };
+  }
+
+  function imporTargetDariPrediksi() {
+    const t = getPilihanTargetSiswa(siswaId);
+    if (!t?.p1ProdiId) {
+      setMsg("Siswa belum memilih target PTN di menu AI Prediksi.");
+      return;
+    }
+    const baru: SnbtStrategyChoice[] = [];
+    const c1 = buildChoiceFromProdiId(t.p1ProdiId, 1);
+    if (c1) baru.push(c1);
+    if (t.p2ProdiId && t.p2ProdiId !== t.p1ProdiId) {
+      const c2 = buildChoiceFromProdiId(t.p2ProdiId, 2);
+      if (c2) baru.push(c2);
+    }
+    if (baru.length) {
+      setChoices(baru);
+      setMsg("Target Pilihan 1 & 2 diimpor dari AI Prediksi SNBP.");
+    }
+  }
+
+  function tambahPilihan() {
+    if (choices.length >= 4 || choices.some((c) => c.prodiId === pickerProdiId)) return;
+    const c = buildChoiceFromProdiId(pickerProdiId, (choices.length + 1) as 1 | 2 | 3 | 4);
+    if (!c) return;
+    setChoices([...choices, c]);
   }
 
   function hapusPilihan(order: number) {
@@ -170,8 +229,16 @@ function HalamanPersiapanSnbt() {
           }
           actions={
             <div className="flex flex-wrap gap-2">
+              {savedTargetPrediksi?.p1ProdiId && (
+                <Button variant="outline" size="sm" onClick={imporTargetDariPrediksi}>
+                  Impor Target dari Prediksi
+                </Button>
+              )}
               <Button variant="outline" size="sm" onClick={aktifkanRapidTransition}>
                 1-Klik Rapid Transition Mode
+              </Button>
+              <Button asChild variant="outline" size="sm">
+                <Link to="/tryout">Input Try Out ↗</Link>
               </Button>
               <Button size="sm" onClick={simpanRencana}>
                 Simpan Strategi SNBT
@@ -234,6 +301,19 @@ function HalamanPersiapanSnbt() {
                 <ul className="mt-1 list-disc pl-4">
                   {validasi.alasan.map((a) => <li key={a}>{a}</li>)}
                 </ul>
+              </div>
+            )}
+
+            {parentAlign && !parentAlign.hasKipkEligibility && choices.some((c) => {
+              const pr = PRODI_LIST.find((p) => p.id === c.prodiId);
+              const fin = pr ? (financeMap.get(pr.id) ?? defaultFinanceOfProdi(pr, ptnById(pr.ptnId))) : null;
+              return fin && parentAlign.maxAffordableUkt > 0 && fin.uktMax > parentAlign.maxAffordableUkt * 1.5;
+            }) && (
+              <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-950 dark:text-amber-200">
+                <b>Selisih Anggaran Orang Tua:</b> Salah satu pilihan melebihi kesanggupan UKT orang tua ({formatRupiah(parentAlign.maxAffordableUkt)}/sem tanpa KIP-K).{" "}
+                <Link to="/parent-align" search={{ siswa: siswaId }} className="underline font-semibold">
+                  Diskusikan di Hub Orang Tua ↗
+                </Link>
               </div>
             )}
             {validasi.saranSlot.length > 0 && (

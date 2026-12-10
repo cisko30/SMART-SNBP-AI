@@ -59,6 +59,12 @@ function notifyTargetListeners() {
   targetListeners.forEach((fn) => fn());
 }
 
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (ev) => {
+    if (ev.key === TARGET_STORAGE_KEY) notifyTargetListeners();
+  });
+}
+
 export function subscribeTargetPilihan(fn: () => void): () => void {
   targetListeners.add(fn);
   return () => {

@@ -50,6 +50,43 @@ const LOCAL_KEYS = {
 } as const;
 
 const v3Listeners = new Map<string, Set<() => void>>();
+const KEY_TO_CHANNEL: Record<string, string> = {
+  [LOCAL_KEYS.psikotes]: "psikotes_v3",
+  [LOCAL_KEYS.rooms]: "rooms_v3",
+  [LOCAL_KEYS.counselingLogs]: "counseling_logs",
+  [LOCAL_KEYS.snbtPlans]: "snbt_plans",
+  [LOCAL_KEYS.alternativePathways]: "alt_pathways",
+  [LOCAL_KEYS.wellbeing]: "wellbeing",
+  [LOCAL_KEYS.parentAlignment]: "parent_alignment",
+  [LOCAL_KEYS.ptnFinance]: "ptn_finance",
+  [LOCAL_KEYS.liveSyncStaging]: "staging",
+};
+
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (ev) => {
+    if (!ev.key) return;
+    const ch = KEY_TO_CHANNEL[ev.key];
+    if (ch) notifyV3(ch);
+  });
+}
+
+export function exportV3LocalSnapshot(): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [name, lsKey] of Object.entries(LOCAL_KEYS)) {
+    out[name] = readLocal<unknown>(lsKey, null);
+  }
+  return out;
+}
+
+export function importV3LocalSnapshot(snap: Record<string, unknown>) {
+  for (const [name, lsKey] of Object.entries(LOCAL_KEYS)) {
+    const val = snap[name];
+    if (val != null) {
+      writeLocal(lsKey, KEY_TO_CHANNEL[lsKey], val);
+    }
+  }
+}
+
 function subChannel(ch: string, fn: () => void): () => void {
   const s = v3Listeners.get(ch) ?? new Set<() => void>();
   s.add(fn);

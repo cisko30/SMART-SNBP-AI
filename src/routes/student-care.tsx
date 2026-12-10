@@ -5,7 +5,7 @@ import { AppShell } from "@/components/AppShell";
 import { PageHeader, Panel, Pill, StatCard } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
-import { ALUMNI, SISWA } from "@/lib/data";
+import { ALUMNI, SISWA, getSiswaVersion, subscribeSiswa } from "@/lib/data";
 import { dengarHasilSiswa, type RiasecHasilDoc } from "@/lib/riasec-firestore";
 import { tebakKodeProdi } from "@/lib/prodi-riasec";
 import { skorKongruensi } from "@/lib/riasec";
@@ -43,6 +43,8 @@ function HalamanStudentCare() {
   const [wbList, setWbList] = useState<WellbeingCheckin[]>([]);
   const [parentMap, setParentMap] = useState<Map<string, ParentAlignment>>(new Map());
   const [riasecDocs, setRiasecDocs] = useState<RiasecHasilDoc[]>([]);
+  const [siswaVer, setSiswaVer] = useState(() => getSiswaVersion());
+  useEffect(() => subscribeSiswa(() => setSiswaVer(getSiswaVersion())), []);
 
   const [mood, setMood] = useState<1 | 2 | 3 | 4>(4);
   const [stressor, setStressor] = useState<NonNullable<WellbeingCheckin["primaryStressor"]>>("jurusan");
@@ -77,10 +79,14 @@ function HalamanStudentCare() {
     return undefined;
   }, [isBK, isSiswa, siswaId]);
 
-  const siswaNamaMap = useMemo(() => new Map(SISWA.map((s) => [s.id, s])), []);
+  const siswaNamaMap = useMemo(() => {
+    void siswaVer;
+    return new Map(SISWA.map((s) => [s.id, s]));
+  }, [siswaVer]);
   const kodeRiasec = riasecDocs.filter((h) => !h.flagTesUlang).at(-1)?.kode ?? null;
 
   const alumniInspirasi = useMemo(() => {
+    void siswaVer;
     return ALUMNI.filter((a) => {
       if (filterJalurAlumni === "Non-SNBP" && a.jalur === "SNBP") return false;
       if (
@@ -96,7 +102,7 @@ function HalamanStudentCare() {
       }
       return true;
     }).slice(0, 30);
-  }, [filterJalurAlumni, cocokRiasecAlumni, kodeRiasec]);
+  }, [filterJalurAlumni, cocokRiasecAlumni, kodeRiasec, siswaVer]);
 
   if (role === "wali_kelas") {
     return (

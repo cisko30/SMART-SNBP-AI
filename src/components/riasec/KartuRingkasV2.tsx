@@ -4,7 +4,7 @@ import { useDataV2 } from "@/lib/use-data-v2";
 import { ringkasan, keURL } from "@/lib/pemantauan-filter";
 
 export function KartuRingkasV2() {
-  const { user, baris, psikotesRecords } = useDataV2();
+  const { user, baris, psikotesRecords, snbtPlans, altPathways, parentAlignments } = useDataV2();
   const isBK = user?.peran === "admin_bk";
   const basis = isBK
     ? baris
@@ -22,6 +22,9 @@ export function KartuRingkasV2() {
     ? xii.filter((b) => b.careFlags?.includes("silent_struggle") || b.careFlags?.includes("high_stress")).length
     : 0;
   const psiCount = basis.filter((b) => psikotesRecords.has(b.siswaId)).length;
+  const snbtPlanCount = xii.filter((b) => snbtPlans.has(b.siswaId)).length;
+  const altCount = xii.filter((b) => altPathways.has(b.siswaId)).length;
+  const parentCount = xii.filter((b) => parentAlignments.has(b.siswaId)).length;
   const link = (f: Record<string, string[]>) => `/pemantauan?${keURL(f).toString()}`;
 
   return (
@@ -34,22 +37,28 @@ export function KartuRingkasV2() {
         </p>
         <div className="mt-1 flex flex-wrap gap-3 text-xs text-muted-foreground">
           <Link to={link({ tingkat: ["XII"], subKelompok: ["B1", "B2", "B3"] })} className="underline text-foreground">
-            Pantau non-eligible ({nonEligSnbt} target SNBT)
+            Pantau non-eligible ({nonEligSnbt} SNBT)
           </Link>
-          <span>Target PTN: {s.sudahTarget}/{s.total}</span>
+          <Link to="/persiapan-snbt" className="underline">
+            Strategi SNBT: {snbtPlanCount}
+          </Link>
+          <Link to="/jalur-alternatif" className="underline">
+            Alternatif: {altCount}
+          </Link>
         </div>
       </div>
 
       <div className="rounded-lg border p-4">
-        <p className="text-sm text-muted-foreground">Cakupan RIASEC &amp; Psikotes</p>
+        <p className="text-sm text-muted-foreground">Cakupan RIASEC, Psikotes &amp; Ortu</p>
         <p className="mt-1 text-lg">
           {["R", "I", "A", "S", "E", "C"].map((t) => `${t} ${s.huruf[t] ?? 0}`).join(" · ")}
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
-          {s.huruf["Belum ada"] ?? 0} belum RIASEC · Psikotes terisi:{" "}
+          {s.huruf["Belum ada"] ?? 0} belum RIASEC · Psikotes:{" "}
           <Link to="/psikotes" className="underline text-foreground font-medium">
             {psiCount}/{basis.length}
-          </Link>
+          </Link>{" "}
+          · Ortu: <b>{parentCount}</b>
         </p>
       </div>
 

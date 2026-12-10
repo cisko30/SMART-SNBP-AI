@@ -20,6 +20,9 @@ import { getTKASnapshot, loadTKA, type MapelTKA, type NilaiTKA } from "./tka";
 import { getTryOutSnapshot, loadTO, type DataTryOut } from "./tryout";
 import { getPemetaanSnapshot, loadPemetaan } from "./pemetaan";
 import { getCustomStudentPasswords } from "./auth";
+import { getPilihanTargetMap, type PilihanTargetSiswa } from "./adapter-v1";
+import { getCustomJadwal, type ItemJadwal } from "./jadwal";
+import { exportV3LocalSnapshot, importV3LocalSnapshot } from "./v3-store";
 import { getFirebaseProjectInfo } from "./firebase";
 import { restoreSnapshotToFirebase } from "./firebase-sync";
 import { downloadFile } from "./export";
@@ -45,6 +48,9 @@ export interface FullDatabaseBackupSnapshot {
   tryout: DataTryOut;
   pemetaan: ReturnType<typeof getPemetaanSnapshot>;
   student_passwords: Record<string, string>;
+  pilihan_target?: Record<string, PilihanTargetSiswa>;
+  jadwal_custom?: ItemJadwal[];
+  v3_snapshot?: Record<string, unknown>;
   alumni: AlumniItem[];
   ptn: PTN[];
   prodi: Array<{
@@ -99,6 +105,9 @@ export function buildFullDatabaseBackup(): FullDatabaseBackupSnapshot {
     tryout: getTryOutSnapshot(),
     pemetaan: getPemetaanSnapshot(),
     student_passwords: getCustomStudentPasswords(),
+    pilihan_target: getPilihanTargetMap(),
+    jadwal_custom: getCustomJadwal(),
+    v3_snapshot: exportV3LocalSnapshot(),
     alumni: ALUMNI,
     ptn: PTN_LIST,
     prodi: PRODI_LIST.map((p) => ({
@@ -316,6 +325,9 @@ export async function parseAndRestoreBackupJson(
       };
     }
 
+    if (parsed.v3_snapshot && typeof parsed.v3_snapshot === "object") {
+      importV3LocalSnapshot(parsed.v3_snapshot);
+    }
     const res = await restoreSnapshotToFirebase({
       profil_sekolah: parsed.profil_sekolah,
       siswa: parsed.siswa as FirebaseSiswaDoc[] | undefined,
@@ -325,6 +337,8 @@ export async function parseAndRestoreBackupJson(
       tryout: parsed.tryout,
       pemetaan: parsed.pemetaan,
       student_passwords: parsed.student_passwords,
+      pilihan_target: parsed.pilihan_target,
+      jadwal_custom: parsed.jadwal_custom,
       alumni: parsed.alumni,
       ptn: parsed.ptn,
       prodi_compact: parsed.prodi_compact,

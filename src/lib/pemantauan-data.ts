@@ -4,11 +4,12 @@ import { hitungRisiko, type BobotRisiko, BOBOT_DEFAULT } from "./risiko";
 import type { BarisPemantauan, KelengkapanTes, Pembiayaan, StatusKonseling } from "./pemantauan-filter";
 import { toMillisSafe, type RiasecHasilDoc, type SeleksiStatusDoc, type KonselingDoc, type PersetujuanDoc } from "./riasec-firestore";
 import type { StatusSP, SubKelompok, TahapSeleksi } from "./seleksi";
-import { hitungCareFlagsSiswa } from "./v3-store";
+import { hitungCareFlagsSiswa, hitungExpectationGap } from "./v3-store";
 import type {
   AlternativePathway,
   ParentAlignment,
   PsikotesRecord,
+  PtnProdiFinance,
   SnbtStrategyPlan,
   WellbeingCheckin,
 } from "@/types/v3";
@@ -18,6 +19,7 @@ export interface V3ContextMap {
   parentAlignments?: Map<string, ParentAlignment>;
   snbtPlans?: Map<string, SnbtStrategyPlan>;
   altPathways?: Map<string, AlternativePathway>;
+  prodiFinance?: Map<string, PtnProdiFinance>;
   wellbeingBk?: WellbeingCheckin[];
 }
 
@@ -190,9 +192,28 @@ export function bangunBaris(
 
     const pDoc = persetujuan?.get(s.siswaId);
     const psiRec = v3?.psikotesRecords?.get(s.siswaId);
-    const parRec = v3?.parentAlignments?.get(s.siswaId);
+    const parRaw = v3?.parentAlignments?.get(s.siswaId);
     const snbtPlan = v3?.snbtPlans?.get(s.siswaId);
     const altPath = v3?.altPathways?.get(s.siswaId);
+    const studentPath =
+      altPath?.primaryPath ?? (snbtPlan ? "SNBT" : s.pilihan1 ? "SNBP" : undefined);
+    const targetUktMax = s.pilihan1 ? v3?.prodiFinance?.get(s.pilihan1.prodiId)?.uktMax : undefined;
+    const parRec: ParentAlignment | undefined = parRaw
+      ? {
+          ...parRaw,
+          expectationGapLevel: s.pilihan1
+            ? hitungExpectationGap({
+                parentExpectedPath: parRaw.parentExpectedPath,
+                studentPrimaryPath: studentPath,
+                allowedRadius: parRaw.allowedRadius,
+                targetProvinsiP1: s.pilihan1.provinsi,
+                maxAffordableUkt: parRaw.maxAffordableUkt,
+                targetUktMax,
+                hasKipkEligibility: parRaw.hasKipkEligibility,
+              })
+            : parRaw.expectationGapLevel,
+        }
+      : undefined;
     const wbList = wbPer.get(s.siswaId) ?? [];
     const latestWb = wbList[0];
     const careFlags = v3

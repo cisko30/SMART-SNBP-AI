@@ -59,6 +59,8 @@ import {
   type StatusSP,
 } from "@/lib/data";
 import { getNilaiVersion, subscribeNilai } from "@/lib/import-nilai";
+import { getPilihanTargetSiswa, subscribeTargetPilihan } from "@/lib/adapter-v1";
+import { defaultFinanceOfProdi, formatRupiah, formatRupiahJuta } from "@/lib/ptn-finance";
 import { exportCSV, printReport } from "@/lib/export";
 import { ProfilIndividu } from "@/routes/riasec.index";
 import { NAMA_TIPE, ringkasProfil, type Skor, type Tipe } from "@/lib/riasec";
@@ -71,8 +73,22 @@ import {
   type RiasecHasilDoc,
   type SeleksiStatusDoc,
 } from "@/lib/riasec-firestore";
-import { dengarPsikotesSiswa } from "@/lib/v3-store";
-import type { PsikotesRecord } from "@/types/v3";
+import {
+  dengarPsikotesSiswa,
+  dengarSemuaAlternativePathways,
+  dengarSemuaParentAlignment,
+  dengarSemuaProdiFinance,
+  dengarSemuaSnbtPlans,
+  dengarWellbeingSiswa,
+} from "@/lib/v3-store";
+import type {
+  AlternativePathway,
+  ParentAlignment,
+  PsikotesRecord,
+  PtnProdiFinance,
+  SnbtStrategyPlan,
+  WellbeingCheckin,
+} from "@/types/v3";
 
 export const Route = createFileRoute("/siswa/$siswaId")({
   head: ({ params }) => {
@@ -133,17 +149,19 @@ function DetailSiswa() {
     );
   }
 
-  const [persen] = useState(40);
+  const persen = profil.kuotaSnbpPersen || 40;
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [syncVer, setSyncVer] = useState(() => getSiswaVersion() + getNilaiVersion());
 
   useEffect(() => {
-    const bump = () => setSyncVer(getSiswaVersion() + getNilaiVersion());
+    const bump = () => setSyncVer((v) => v + 1 + getSiswaVersion() + getNilaiVersion());
     const u1 = subscribeSiswa(bump);
     const u2 = subscribeNilai(bump);
+    const u3 = subscribeTargetPilihan(bump);
     return () => {
       u1();
       u2();
+      u3();
     };
   }, []);
 
@@ -210,14 +228,42 @@ function DetailSiswa() {
   const [psikotesRec, setPsikotesRec] = useState<PsikotesRecord | undefined>();
   const [seleksiMap, setSeleksiMap] = useState<Map<string, SeleksiStatusDoc>>(new Map());
   const [konselingList, setKonselingList] = useState<KonselingDoc[]>([]);
+  const [snbtMap, setSnbtMap] = useState<Map<string, SnbtStrategyPlan>>(new Map());
+  const [altMap, setAltMap] = useState<Map<string, AlternativePathway>>(new Map());
+  const [parentMap, setParentMap] = useState<Map<string, ParentAlignment>>(new Map());
+  const [financeMap, setFinanceMap] = useState<Map<string, PtnProdiFinance>>(new Map());
+  const [wellbeingOwn, setWellbeingOwn] = useState<WellbeingCheckin[]>([]);
 
   useEffect(() => dengarHasilSiswa(s.id, setRiasecHasil), [s.id]);
   useEffect(() => dengarPsikotesSiswa(s.id, setPsikotesRec), [s.id]);
   useEffect(() => dengarSeleksi(setSeleksiMap), []);
+  useEffect(() => dengarSemuaSnbtPlans(setSnbtMap), []);
+  useEffect(() => dengarSemuaAlternativePathways(setAltMap), []);
+  useEffect(() => dengarSemuaParentAlignment(setParentMap), []);
+  useEffect(() => dengarSemuaProdiFinance(setFinanceMap), []);
+  useEffect(
+    () => (isGuruBK || isSiswa ? dengarWellbeingSiswa(s.id, setWellbeingOwn) : undefined),
+    [s.id, isGuruBK, isSiswa],
+  );
   useEffect(
     () => dengarKonseling(setKonselingList, !isGuruBK),
     [isGuruBK],
   );
+
+  const snbtPlan = snbtMap.get(s.id);
+  const altPath = altMap.get(s.id);
+  const parentAlign = parentMap.get(s.id);
+  const targetTersimpan = useMemo(() => {
+    void syncVer;
+    return getPilihanTargetSiswa(s.id);
+  }, [s.id, syncVer]);
+  const p1ProdiTersimpan = targetTersimpan?.p1ProdiId
+    ? PRODI_LIST.find((p) => p.id === targetTersimpan.p1ProdiId)
+    : undefined;
+  const p1PtnTersimpan = p1ProdiTersimpan ? ptnById(p1ProdiTersimpan.ptnId) : undefined;
+  const p1Fin = p1ProdiTersimpan
+    ? (financeMap.get(p1ProdiTersimpan.id) ?? defaultFinanceOfProdi(p1ProdiTersimpan, p1PtnTersimpan))
+    : undefined;
 
   const seleksiSiswa = seleksiMap.get(s.id);
   const konselingSiswa = useMemo(
@@ -820,6 +866,103 @@ function DetailSiswa() {
                     </ul>
                   </div>
                 )}
+              </Panel>
+
+              <Panel
+                title="Ekosistem Karier, Target PTN, Strategi SNBT & Keselarasan Keluarga"
+                description="Tersinkron otomatis dengan AI Prediksi, Persiapan SNBT, Jalur Alternatif, Pembiayaan PTN, dan Hub Orang Tua"
+              >
+                <div className="grid gap-3 md:grid-cols-2 text-xs">
+                  <div className="rounded-xl border border-border/70 p-3 space-y-1">
+                    <p className="font-semibold text-foreground">Target PTN &amp; Estimasi Pembiayaan</p>
+                    {p1ProdiTersimpan && p1PtnTersimpan ? (
+                      <>
+                        <p className="font-medium text-primary">
+                          Pilihan 1: {p1PtnTersimpan.singkatan} · {p1ProdiTersimpan.nama}
+                        </p>
+                        {p1Fin && (
+                          <p className="text-muted-foreground">
+                            UKT: {formatRupiahJuta(p1Fin.uktMin)} – {formatRupiahJuta(p1Fin.uktMax)}/sem ·{" "}
+                            {p1Fin.acceptsKipk ? "Menerima KIP-K" : "Non-KIPK"}
+                          </p>
+                        )}
+                      </>
+                    ) : (
+                      <p className="text-muted-foreground">Belum memilih target Pilihan 1 di AI Prediksi.</p>
+                    )}
+                    <Link to="/prediksi" search={{ siswa: s.id }} className="inline-block underline text-primary font-medium pt-1">
+                      Atur di AI Prediksi ↗
+                    </Link>
+                  </div>
+
+                  <div className="rounded-xl border border-border/70 p-3 space-y-1">
+                    <p className="font-semibold text-foreground">Strategi SNBT &amp; Jalur Alternatif</p>
+                    <p className="text-muted-foreground">
+                      SNBT:{" "}
+                      <b className="text-foreground">
+                        {snbtPlan ? `${snbtPlan.choices.length} prodi (${snbtPlan.sprintMode})` : "Belum disusun"}
+                      </b>
+                    </p>
+                    <p className="text-muted-foreground">
+                      Jalur Cadangan:{" "}
+                      <b className="text-foreground">
+                        {altPath ? `${altPath.primaryPath} (${altPath.readinessStatus})` : "Belum ditetapkan"}
+                      </b>
+                    </p>
+                    <div className="flex gap-3 pt-1">
+                      <Link to="/persiapan-snbt" className="underline text-primary font-medium">
+                        Persiapan SNBT ↗
+                      </Link>
+                      <Link to="/jalur-alternatif" className="underline text-primary font-medium">
+                        Jalur Alternatif ↗
+                      </Link>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-border/70 p-3 space-y-1">
+                    <p className="font-semibold text-foreground">Keselarasan Orang Tua (Hub Ortu)</p>
+                    {parentAlign ? (
+                      <>
+                        <p className="text-muted-foreground">
+                          Harapan: <b className="text-foreground">{parentAlign.parentExpectedPath}</b> · Gap:{" "}
+                          <b className="text-foreground">{parentAlign.expectationGapLevel}</b>
+                        </p>
+                        <p className="text-muted-foreground">
+                          Kemampuan UKT: {formatRupiah(parentAlign.maxAffordableUkt)}/sem
+                          {parentAlign.hasKipkEligibility ? " · KIP-K" : ""}
+                          {parentAlign.isFirstGenCollege ? " · First-Gen" : ""}
+                        </p>
+                      </>
+                    ) : (
+                      <p className="text-muted-foreground">Orang tua belum mengisi formulir keselarasan.</p>
+                    )}
+                    <Link to="/parent-align" search={{ siswa: s.id }} className="inline-block underline text-primary font-medium pt-1">
+                      Buka / Kirim Tautan Hub Ortu ↗
+                    </Link>
+                  </div>
+
+                  {(isGuruBK || (isSiswa && session?.siswaId === s.id)) && (
+                    <div className="rounded-xl border border-border/70 p-3 space-y-1">
+                      <p className="font-semibold text-foreground">Well-Being Check-In (Privat BK)</p>
+                      {wellbeingOwn[0] ? (
+                        <>
+                          <p className="text-muted-foreground">
+                            Mood terakhir: <b className="text-foreground">{wellbeingOwn[0].moodLevel}/4</b> · Efikasi:{" "}
+                            <b className="text-foreground">{wellbeingOwn[0].selfEfficacyScore}/5</b>
+                          </p>
+                          <p className="text-muted-foreground">
+                            Stresor: {wellbeingOwn[0].primaryStressor ?? "-"} ({wellbeingOwn.length} check-in)
+                          </p>
+                        </>
+                      ) : (
+                        <p className="text-muted-foreground">Belum ada check-in kesejahteraan.</p>
+                      )}
+                      <Link to="/student-care" className="inline-block underline text-primary font-medium pt-1">
+                        Buka Student Care ↗
+                      </Link>
+                    </div>
+                  )}
+                </div>
               </Panel>
 
               <Panel

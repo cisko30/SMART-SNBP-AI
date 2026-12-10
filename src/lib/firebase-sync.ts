@@ -56,7 +56,7 @@ import {
   type TryOut,
 } from "./tryout";
 import { applyCloudStudentPasswords, getCustomStudentPasswords } from "./auth";
-import { applyCloudJadwalCustom, type ItemJadwal } from "./jadwal";
+import { applyCloudJadwalCustom, getCustomJadwal, type ItemJadwal } from "./jadwal";
 import {
   applyCloudPilihanTarget,
   getPilihanTargetMap,
@@ -291,6 +291,15 @@ async function writeKeyToFirestore(db: Firestore, key: string, data: unknown): P
         stripUndefined({ targets: data ?? {}, updatedAt: now }),
       );
       return;
+    case "jadwal_custom": {
+      const payload = data as { items?: ItemJadwal[] } | ItemJadwal[] | undefined;
+      const items = Array.isArray(payload) ? payload : payload?.items ?? [];
+      await setDoc(
+        doc(db, "app_state", "jadwal_custom"),
+        stripUndefined({ items, updatedAt: now }),
+      );
+      return;
+    }
     case "tryout": {
       const map = (data ?? {}) as DataTryOut;
       const ops = Object.entries(map).map(
@@ -467,6 +476,12 @@ export async function seedAllToFirebase(options?: {
       b.set(
         doc(db, "app_state", "pilihan_target"),
         stripUndefined({ targets: getPilihanTargetMap(), updatedAt: now }),
+      ),
+    );
+    ops.push((b) =>
+      b.set(
+        doc(db, "app_state", "jadwal_custom"),
+        stripUndefined({ items: getCustomJadwal(), updatedAt: now }),
       ),
     );
 
@@ -704,8 +719,8 @@ function attachRealtimeListeners(db: Firestore) {
       doc(db, "app_state", "jadwal_custom"),
       (snap) => {
         if (snap.exists()) {
-          const d = snap.data() as { items?: ItemJadwal[] };
-          applyCloudJadwalCustom(d.items ?? []);
+          const d = snap.data() as { items?: ItemJadwal[]; data?: { items?: ItemJadwal[] } };
+          applyCloudJadwalCustom(d.items ?? d.data?.items ?? []);
           markSynced();
         }
       },
@@ -973,6 +988,7 @@ export async function restoreSnapshotToFirebase(payload: {
   pemetaan?: Parameters<typeof applyCloudPemetaan>[0];
   student_passwords?: Record<string, string>;
   pilihan_target?: Record<string, PilihanTargetSiswa>;
+  jadwal_custom?: ItemJadwal[];
   alumni?: AlumniItem[];
   ptn?: PTN[];
   prodi_compact?: CompactProdiPayload;
@@ -1008,6 +1024,9 @@ export async function restoreSnapshotToFirebase(payload: {
   }
   if (payload.pilihan_target) {
     applyCloudPilihanTarget(payload.pilihan_target);
+  }
+  if (payload.jadwal_custom) {
+    applyCloudJadwalCustom(payload.jadwal_custom);
   }
   if (payload.alumni || payload.ptn || payload.prodi_compact) {
     applyCloudMasterData({

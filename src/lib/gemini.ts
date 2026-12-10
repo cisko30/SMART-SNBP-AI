@@ -423,7 +423,7 @@ Tugas Anda: Membantu Guru BK & siswa kelas XII dalam konsultasi pemilihan prodi,
 Konteks Sekolah:
 - Jumlah Siswa Kelas XII Aktif: ${rekap.length} siswa (Kelas XII IPA 1, XII IPA 3, XII IPS 2, XII IPS 4).
 - Kuota Siswa Eligible SNBP (Akreditasi A = 40%): ${eligibleCount} siswa teratas.
-- Top 10 Siswa: ${topSiswa}.${konteksTambahan ? `\n- Ringkasan Minat RIASEC: ${konteksTambahan}` : ""}
+- Top 10 Siswa: ${topSiswa}.${konteksTambahan ? `\n- Ringkasan Ekosistem Siswa (RIASEC, Target PTN, Psikotes & Care): ${konteksTambahan}` : ""}
 - Ketentuan Pilihan 2 PTN: Salah satu PTN WAJIB berlokasi di Jawa Barat (domisili sekolah asal).
 - Sanksi Lolos SNBP: Siswa yang lolos SNBP terkunci permanen, tidak bisa mendaftar UTBK-SNBT maupun Mandiri di PTN mana pun.
 

@@ -35,7 +35,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/routes/siswa/index";
 import { getRekap } from "@/lib/analysis";
-import { JADWAL_PTN_PTS, evaluateStatusJadwal } from "@/lib/jadwal";
+import { getActiveJadwal, evaluateStatusJadwal, loadCustomJadwal, subscribeJadwal } from "@/lib/jadwal";
 import { getNilaiVersion, setNilaiManual, subscribeNilai } from "@/lib/import-nilai";
 import {
   SISWA,
@@ -568,6 +568,15 @@ function TranskripNilaiSiswaMandiri({
   const profil = useProfilSekolah();
   const showEligible = Boolean(profil.tampilkanEligible);
   const [activeSem, setActiveSem] = useState<number | "Semua">("Semua");
+  const [jadwalVer, setJadwalVer] = useState(0);
+  useEffect(() => {
+    loadCustomJadwal();
+    return subscribeJadwal(() => setJadwalVer((v) => v + 1));
+  }, []);
+  const jadwalAktif = useMemo(() => {
+    void jadwalVer;
+    return getActiveJadwal().items.slice(0, 4);
+  }, [jadwalVer]);
   const [inputPrestasi, setInputPrestasi] = useState("");
   const [prestasiSavedMsg, setPrestasiSavedMsg] = useState<string | null>(null);
 
@@ -1018,9 +1027,7 @@ function TranskripNilaiSiswaMandiri({
         }
       >
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          {JADWAL_PTN_PTS.filter((j) =>
-            ["snbp-daftar", "snbt-daftar", "kipk-akun", "pts-gel-1"].includes(j.id),
-          ).map((j) => {
+          {jadwalAktif.map((j) => {
             const st = evaluateStatusJadwal(j);
             return (
               <Link

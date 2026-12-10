@@ -86,6 +86,7 @@ export function useDataV2() {
           parentAlignments,
           snbtPlans,
           altPathways,
+          prodiFinance,
           wellbeingBk: isBK ? wellbeingBk : undefined,
         },
       ),
@@ -100,6 +101,7 @@ export function useDataV2() {
       parentAlignments,
       snbtPlans,
       altPathways,
+      prodiFinance,
       wellbeingBk,
     ],
   );
