@@ -592,39 +592,39 @@ export function authenticate(
   }
 
   if (role === "siswa") {
-    // Siswa login menggunakan nama masing-masing (atau NIS/NISN sebagai cadangan)
-    const target =
-      SISWA.find((s) => s.id === additionalData?.siswaId) ||
-      SISWA.find(
-        (s) =>
-          s.nama.toLowerCase() === cleanId ||
-          s.nis.toLowerCase() === cleanId ||
-          s.nisn.toLowerCase() === cleanId ||
-          (cleanId.length >= 4 && s.nama.toLowerCase().includes(cleanId)),
-      );
+    const normInput = normalizeStudentIdentity(cleanId);
+    const candidates = findStudentCandidates(cleanId, normInput, additionalData?.siswaId);
 
-    if (!target) {
+    if (!candidates.length) {
       return { ok: false, error: "Data murid dengan nama tersebut tidak ditemukan." };
     }
 
-    const siswaLock = isAccountLocked(target.nis);
-    if (siswaLock.locked) {
-      return {
-        ok: false,
-        error: `Akun siswa (${target.nama}) terkunci selama ${siswaLock.remainingMinutes} menit karena 5x salah password.`,
-      };
-    }
-
-    // Password siswa mengikuti kata sandi kustom (jika sudah diatur) atau default 'Smanuk28'
     const customPasswords = getCustomStudentPasswords();
-    const customPass = customPasswords[target.nis.toLowerCase()];
-    const validPass = customPass ? cleanPass === customPass : cleanPass === "Smanuk28";
+    for (const target of candidates) {
+      const siswaLock = isAccountLocked(target.nis);
+      if (siswaLock.locked) {
+        if (candidates.length === 1) {
+          return {
+            ok: false,
+            error: `Akun siswa (${target.nama}) terkunci selama ${siswaLock.remainingMinutes} menit karena 5x salah password.`,
+          };
+        }
+        continue;
+      }
 
-    if (validPass) {
-      recordLoginSuccess(target.nis);
-      return { ok: true, session: loginAsSiswa(target) };
+      const customPass = customPasswords[target.nis.toLowerCase()];
+      const validPass = customPass
+        ? cleanPass === customPass
+        : cleanPass.toLowerCase() === "smanuk28";
+
+      if (validPass) {
+        recordLoginSuccess(target.nis);
+        return { ok: true, session: loginAsSiswa(target) };
+      }
     }
-    const fail = recordLoginFailure(target.nis);
+
+    const primary = candidates[0];
+    const fail = recordLoginFailure(primary.nis);
     if (fail.isNowLocked) {
       return { ok: false, error: "Akun siswa ini terkunci sementara selama 15 menit karena 5x salah password." };
     }
@@ -634,12 +634,45 @@ export function authenticate(
   return { ok: false, error: "Peran pengguna tidak valid." };
 }
 
+function normalizeStudentIdentity(val: string): string {
+  return val
+    .toLowerCase()
+    .replace(/['’`.,-]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function findStudentCandidates(cleanId: string, normInput: string, explicitId?: string): Siswa[] {
+  if (explicitId) {
+    const byId = SISWA.find((s) => s.id === explicitId);
+    if (byId) return [byId];
+  }
+  const exact = SISWA.filter(
+    (s) =>
+      s.nama.toLowerCase().trim() === cleanId ||
+      normalizeStudentIdentity(s.nama) === normInput ||
+      s.nis.toLowerCase() === cleanId ||
+      s.nisn.toLowerCase() === cleanId ||
+      s.id.toLowerCase() === cleanId,
+  );
+  if (exact.length > 0) return exact;
+  if (normInput.length >= 4) {
+    return SISWA.filter(
+      (s) =>
+        s.nama.toLowerCase().includes(cleanId) ||
+        normalizeStudentIdentity(s.nama).includes(normInput),
+    );
+  }
+  return [];
+}
+
 /** Otentikasi Terpadu (Unified Login) tanpa perlu memilih peran terlebih dahulu */
 export function authenticateUnified(
   identity: string,
   pass: string,
 ): { ok: boolean; session?: UserSession; error?: string } {
   const cleanId = identity.trim().toLowerCase();
+  const normInput = normalizeStudentIdentity(identity);
   const cleanPass = pass.trim();
 
   if (!cleanId) {
@@ -667,32 +700,25 @@ export function authenticateUnified(
   }
 
   // 3. Cek Kredensial Murid / Siswa (Berdasarkan Nama Siswa masing-masing, atau NIS/NISN/ID)
-  const matchedSiswa =
-    SISWA.find(
-      (s) =>
-        s.nama.toLowerCase() === cleanId ||
-        s.nis.toLowerCase() === cleanId ||
-        s.nisn.toLowerCase() === cleanId ||
-        s.id.toLowerCase() === cleanId,
-    ) ||
-    (cleanId.length >= 4
-      ? SISWA.find((s) => s.nama.toLowerCase().includes(cleanId))
-      : undefined);
+  const studentCandidates = findStudentCandidates(cleanId, normInput);
 
-  if (matchedSiswa) {
+  if (studentCandidates.length > 0) {
     if (!cleanPass) {
       return { ok: false, error: "Silakan masukkan kata sandi akun Anda." };
     }
 
     const customPasswords = getCustomStudentPasswords();
-    const customPass = customPasswords[matchedSiswa.nis.toLowerCase()];
+    for (const matchedSiswa of studentCandidates) {
+      const customPass = customPasswords[matchedSiswa.nis.toLowerCase()];
+      // Kata sandi default murid: Smanuk28 (mendukung case-insensitive untuk default awal)
+      const isSiswaPass = customPass
+        ? cleanPass === customPass
+        : cleanPass.toLowerCase() === "smanuk28";
 
-    // Kata sandi default murid: Smanuk28 (atau sandi kustom jika sudah diubah)
-    const isSiswaPass = customPass ? cleanPass === customPass : cleanPass === "Smanuk28";
-
-    if (isSiswaPass) {
-      recordLoginSuccess(cleanId);
-      return { ok: true, session: loginAsSiswa(matchedSiswa) };
+      if (isSiswaPass) {
+        recordLoginSuccess(cleanId);
+        return { ok: true, session: loginAsSiswa(matchedSiswa) };
+      }
     }
   }
 

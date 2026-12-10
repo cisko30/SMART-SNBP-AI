@@ -65,12 +65,13 @@ export function LoginScreen() {
     setLoading(true);
     setError(null);
 
-    if (!hasCloudPasswordsSynced()) {
-      await Promise.race([
-        syncStudentPasswordsFromCloud(),
-        new Promise((resolve) => setTimeout(resolve, 1500)),
-      ]);
-    }
+    await Promise.race([
+      Promise.all([
+        initFirebaseSync(),
+        !hasCloudPasswordsSynced() ? syncStudentPasswordsFromCloud() : Promise.resolve(true),
+      ]),
+      new Promise((resolve) => setTimeout(resolve, 1800)),
+    ]);
 
     const res = authenticateUnified(username, password);
     if (!res.ok) {
