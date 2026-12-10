@@ -633,36 +633,42 @@ export async function setHasilAkhirSeleksi(
   );
 }
 
-/** Menyimpan hasil hitungEligible() untuk seluruh angkatan dalam batch aman; koreksi manual tidak ditimpa. */
+/** Menyimpan hasil hitungEligible() untuk seluruh angkatan dalam batch aman. */
 export async function simpanEligibleMassal(
   data: { siswaId: string; subKelompok: SubKelompok; status: StatusEligible }[],
   oleh: string,
   existing: Map<string, SeleksiStatusDoc>,
+  timpaManual = false,
 ) {
   const now = Timestamp.now();
   const rec = readLocalRecord<SeleksiStatusDoc>(LOCAL_SELEKSI_KEY);
 
   for (const d of data) {
     const lama = existing.get(d.siswaId) ?? rec[d.siswaId];
-    if (lama?.dikoreksiManual) continue;
+    if (lama?.dikoreksiManual && !timpaManual) continue;
     const tahap: TahapSeleksi =
       d.status === "Eligible"
         ? "Eligible"
         : d.status === "Tidak Eligible"
           ? "Tidak Eligible"
           : "Belum Ditentukan";
+    const tahapBerikutnya =
+      !timpaManual && lama && lama.tahapSeleksi !== "Belum Ditentukan"
+        ? lama.tahapSeleksi
+        : tahap;
     rec[d.siswaId] = {
       siswaId: d.siswaId,
       statusEligible: d.status,
       subKelompok: d.subKelompok,
-      tahapSeleksi: lama && lama.tahapSeleksi !== "Belum Ditentukan" ? lama.tahapSeleksi : tahap,
+      tahapSeleksi: tahapBerikutnya,
+      dikoreksiManual: timpaManual ? false : lama?.dikoreksiManual,
       jalurRencana: lama?.jalurRencana ?? [],
       hasilAkhir: lama?.hasilAkhir ?? null,
       prodiDiterima: lama?.prodiDiterima ?? null,
       tanggalPengumuman: lama?.tanggalPengumuman ?? now,
       riwayat: [
         ...(lama?.riwayat ?? []),
-        { waktu: now, oleh, dari: lama?.subKelompok ?? "-", ke: d.subKelompok, catatan: "Hitung otomatis kuota" },
+        { waktu: now, oleh, dari: lama?.subKelompok ?? "-", ke: d.subKelompok, catatan: timpaManual ? "Hitung ulang kuota" : "Hitung otomatis kuota" },
       ],
     };
   }
@@ -674,20 +680,25 @@ export async function simpanEligibleMassal(
     const batch = writeBatch(db);
     for (const d of data.slice(i, i + 400)) {
       const lama = existing.get(d.siswaId);
-      if (lama?.dikoreksiManual) continue;
+      if (lama?.dikoreksiManual && !timpaManual) continue;
       const tahap: TahapSeleksi =
         d.status === "Eligible"
           ? "Eligible"
           : d.status === "Tidak Eligible"
             ? "Tidak Eligible"
             : "Belum Ditentukan";
+      const tahapBerikutnya =
+        !timpaManual && lama && lama.tahapSeleksi !== "Belum Ditentukan"
+          ? lama.tahapSeleksi
+          : tahap;
       batch.set(
         doc(db, KOLEKSI.seleksi, d.siswaId),
         {
           siswaId: d.siswaId,
           statusEligible: d.status,
           subKelompok: d.subKelompok,
-          tahapSeleksi: lama && lama.tahapSeleksi !== "Belum Ditentukan" ? lama.tahapSeleksi : tahap,
+          tahapSeleksi: tahapBerikutnya,
+          ...(timpaManual ? { dikoreksiManual: false } : {}),
           jalurRencana: lama?.jalurRencana ?? [],
           tanggalPengumuman: lama?.tanggalPengumuman ?? now,
           riwayat: arrayUnion({
@@ -695,7 +706,7 @@ export async function simpanEligibleMassal(
             oleh,
             dari: lama?.subKelompok ?? "-",
             ke: d.subKelompok,
-            catatan: "Hitung otomatis kuota",
+            catatan: timpaManual ? "Hitung ulang kuota" : "Hitung otomatis kuota",
           }),
         },
         { merge: true },

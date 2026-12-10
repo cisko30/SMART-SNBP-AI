@@ -264,13 +264,20 @@ export function useSiswaSumber(): {
     const kodeOfProdi = (prodiId: string, nama: string) =>
       prodiOverrides.get(prodiId)?.kodeRiasec ?? tebakKodeProdi(nama);
 
+    const maxSemSekolah = Math.max(
+      1,
+      ...rekapAll.map(
+        (x) => SEMESTERS.filter((sem) => Object.keys(x.siswa.nilai[sem] ?? {}).length > 0).length,
+      ),
+    );
+
     return rekapAll.map((r) => {
       const s = r.siswa;
       const semTerisiList = SEMESTERS.filter((sem) => Object.keys(s.nilai[sem] ?? {}).length > 0);
       const adaNilai = semTerisiList.length > 0;
       const rataRapor = adaNilai ? r.skor : null;
       const biodataOk = Boolean(s.nisn.trim() && s.nama.trim() && s.kelas.trim());
-      const dataLengkap = adaNilai && biodataOk && semTerisiList.length === SEMESTERS.length;
+      const dataLengkap = adaNilai && biodataOk && semTerisiList.length >= maxSemSekolah;
 
       const perSemester: Record<number, number> = {};
       for (const ps of r.perSemester) {

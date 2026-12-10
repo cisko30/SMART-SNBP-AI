@@ -1,6 +1,6 @@
 // /pemantauan — Ruang Pemantauan Terpadu & Sinkronisasi Semua Data (PRD 9).
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import { Timestamp } from "firebase/firestore";
 import { AppShell } from "@/components/AppShell";
@@ -362,158 +362,246 @@ function TabelSiswa({
     s.has(id) ? s.delete(id) : s.add(id);
     setPilih(s);
   };
+
+  const topScrollRef = useRef<HTMLDivElement>(null);
+  const bodyScrollRef = useRef<HTMLDivElement>(null);
+  const tableRef = useRef<HTMLTableElement>(null);
+  const syncingRef = useRef<"top" | "body" | null>(null);
+  const [tableWidth, setTableWidth] = useState(1100);
+
+  useEffect(() => {
+    const el = tableRef.current;
+    if (!el) return;
+    const syncSize = () => setTableWidth(el.scrollWidth);
+    syncSize();
+    if (typeof ResizeObserver !== "undefined") {
+      const ro = new ResizeObserver(syncSize);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+  }, [rows.length, isBK]);
+
+  const handleTopScroll = () => {
+    if (syncingRef.current === "body") return;
+    syncingRef.current = "top";
+    if (topScrollRef.current && bodyScrollRef.current) {
+      bodyScrollRef.current.scrollLeft = topScrollRef.current.scrollLeft;
+    }
+    requestAnimationFrame(() => {
+      syncingRef.current = null;
+    });
+  };
+
+  const handleBodyScroll = () => {
+    if (syncingRef.current === "top") return;
+    syncingRef.current = "body";
+    if (topScrollRef.current && bodyScrollRef.current) {
+      topScrollRef.current.scrollLeft = bodyScrollRef.current.scrollLeft;
+    }
+    requestAnimationFrame(() => {
+      syncingRef.current = null;
+    });
+  };
+
+  const geser = (delta: number) => {
+    bodyScrollRef.current?.scrollBy({ left: delta, behavior: "smooth" });
+  };
+
   return (
-    <div className="overflow-x-auto rounded-lg border">
-      <table className="w-full text-sm">
-        <thead className="bg-muted/50 text-left text-xs">
-          <tr>
-            <th className="p-2">
-              <input
-                type="checkbox"
-                aria-label="Pilih semua"
-                checked={semua}
-                onChange={() => setPilih(semua ? new Set() : new Set(rows.map((r) => r.siswaId)))}
-              />
-            </th>
-            <th className="p-2">Siswa &amp; Berkas</th>
-            <th className="p-2">Rombel</th>
-            <th className="p-2">Seleksi &amp; Jalur</th>
-            <th className="p-2">Target PTN &amp; Kongruensi</th>
-            <th className="p-2">RIASEC</th>
-            <th className="p-2">Rapor, Prestasi &amp; TKA</th>
-            <th className="p-2">Try Out</th>
-            <th className="p-2">Konseling &amp; Risiko</th>
-            {isBK && <th className="p-2">SP &amp; Izin</th>}
-            <th className="p-2">Aksi</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => {
-            const wa = tautanWA(r.waOrtu, TEMPLAT_WA.undanganKonseling(r.nama, "(isi tanggal)"));
-            return (
-              <tr key={r.siswaId} className="border-t align-top hover:bg-muted/20">
-                <td className="p-2">
-                  <input
-                    type="checkbox"
-                    aria-label={`Pilih ${r.nama}`}
-                    checked={pilih.has(r.siswaId)}
-                    onChange={() => toggle(r.siswaId)}
-                  />
-                </td>
-                <td className="p-2">
-                  <Link
-                    to="/siswa/$siswaId"
-                    params={{ siswaId: r.siswaId }}
-                    className="font-medium hover:underline"
-                  >
-                    {r.nama}
-                  </Link>
-                  <div className="text-[11px] text-muted-foreground">
-                    {r.nisn} · {r.semesterTerisi ?? 0}/5 sem
-                    {r.pemetaanSnbp && <span className="ml-1 rounded bg-emerald-100 px-1 text-emerald-900">SNBP</span>}
-                  </div>
-                </td>
-                <td className="p-2">
-                  <span>{r.rombel}</span>
-                  <span className="block text-[11px] text-muted-foreground">{r.jurusan}</span>
-                </td>
-                <td className="p-2">
-                  <span title={LABEL_SUBKELOMPOK[r.subKelompok]} className="font-semibold">
-                    {r.subKelompok}
-                  </span>
-                  <span className="ml-1 rounded bg-muted px-1 text-[10px] text-muted-foreground">
-                    {r.sumberStatus === "manual" ? "Manual" : r.sumberStatus === "tersimpan" ? "Simpan" : "Proyeksi"}
-                  </span>
-                  <div className="text-xs">{r.tahap}</div>
-                  {r.jalurRencana.length > 0 && (
-                    <div className="text-[11px] text-muted-foreground">{r.jalurRencana.join(", ")}</div>
-                  )}
-                </td>
-                <td className="p-2 max-w-[200px]">
-                  {r.pilihan1Label ? (
-                    <>
-                      <div className="truncate font-medium" title={r.pilihan1Label}>
-                        1: {r.pilihan1Label}
-                      </div>
-                      <div className="text-[11px] text-muted-foreground">
-                        {r.pilihan1Peluang != null ? `${r.pilihan1Peluang}%` : "—"} · Kong: {r.kongruensi ?? "—"}
-                        {r.regulasiWilayahValid === false && (
-                          <span className="ml-1 font-medium text-destructive">· Cek Jabar!</span>
-                        )}
-                      </div>
-                      {r.pilihan2Label && (
-                        <div className="truncate text-[11px] text-muted-foreground" title={r.pilihan2Label}>
-                          2: {r.pilihan2Label}
-                        </div>
-                      )}
-                    </>
-                  ) : (
-                    <span className="text-xs text-muted-foreground">Belum pilih PTN</span>
-                  )}
-                </td>
-                <td className="p-2">
-                  <span className="font-semibold">{r.kodeRiasec ?? "—"}</span>
-                  {r.profilDatar && <span className="block text-[10px] text-amber-700">Datar</span>}
-                  {r.hurufPertamaBerubah && <span className="block text-[10px] text-blue-700">Berubah</span>}
-                </td>
-                <td className="p-2">
-                  <div>
-                    <span className="font-medium">{r.rataRapor?.toFixed(1) ?? "—"}</span>
-                    {r.peringkatParalel != null && (
-                      <span className="ml-1 text-[11px] text-muted-foreground">#{r.peringkatParalel}</span>
-                    )}
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">
-                    {r.trendRapor != null ? `Tren ${r.trendRapor >= 0 ? "+" : ""}${r.trendRapor}` : "—"} · Pres: {r.jumlahPrestasi ?? 0}
-                  </div>
-                  {r.rataTKA != null && (
-                    <div className="text-[11px] text-muted-foreground">TKA: {r.rataTKA.toFixed(1)}</div>
-                  )}
-                </td>
-                <td className="p-2">
-                  {r.rataTO ?? "—"}
-                  {r.subtesTerlemah && (
-                    <span className="block text-[11px] text-muted-foreground">lemah: {r.subtesTerlemah}</span>
-                  )}
-                </td>
-                <td className="p-2">
-                  <div className="text-xs">
-                    {r.statusKonseling}
-                    {(r.jumlahKonseling ?? 0) > 0 && ` (${r.jumlahKonseling})`}
-                  </div>
-                  <span
-                    title={r.risiko.alasan.join("\n")}
-                    className={`mt-0.5 inline-block rounded px-1.5 py-0.5 text-xs ${WARNA_RISIKO[r.risiko.tingkat]}`}
-                  >
-                    {r.risiko.tingkat} ({r.risiko.skor})
-                  </span>
-                </td>
-                {isBK && (
-                  <td className="p-2 text-xs">
-                    <div>{r.statusSP}</div>
-                    <div className={r.persetujuanRiset ? "text-emerald-700" : "text-muted-foreground"}>
-                      Riset: {r.persetujuanRiset ? "Ya" : "Belum"}
+    <div className="space-y-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span>
+          Menampilkan <b>{rows.length}</b> siswa · Kolom <i>Siswa</i> &amp; <i>Aksi</i> tetap menempel saat digeser.
+        </span>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => geser(-320)}
+            className="rounded border bg-background px-2 py-1 text-foreground hover:bg-muted"
+            aria-label="Geser tabel ke kiri"
+          >
+            ← Geser Kiri
+          </button>
+          <button
+            type="button"
+            onClick={() => geser(320)}
+            className="rounded border bg-background px-2 py-1 text-foreground hover:bg-muted"
+            aria-label="Geser tabel ke kanan"
+          >
+            Geser Kanan →
+          </button>
+        </div>
+      </div>
+
+      <div
+        ref={topScrollRef}
+        onScroll={handleTopScroll}
+        className="overflow-x-auto rounded-md border bg-muted/20"
+        aria-label="Scrollbar horizontal atas tabel"
+      >
+        <div style={{ width: tableWidth, height: 12 }} />
+      </div>
+
+      <div
+        ref={bodyScrollRef}
+        onScroll={handleBodyScroll}
+        className="max-h-[70vh] overflow-auto rounded-lg border bg-background shadow-2xs"
+      >
+        <table ref={tableRef} className="w-full min-w-[980px] text-sm">
+          <thead className="sticky top-0 z-20 bg-muted text-left text-xs shadow-[0_1px_0_0_var(--border)]">
+            <tr>
+              <th className="w-[40px] min-w-[40px] max-w-[40px] p-2 md:sticky md:left-0 md:z-30 bg-muted">
+                <input
+                  type="checkbox"
+                  aria-label="Pilih semua"
+                  checked={semua}
+                  onChange={() => setPilih(semua ? new Set() : new Set(rows.map((r) => r.siswaId)))}
+                />
+              </th>
+              <th className="min-w-[185px] p-2 md:sticky md:left-[40px] md:z-30 bg-muted md:border-r">
+                Siswa &amp; Berkas
+              </th>
+              <th className="min-w-[95px] p-2">Rombel</th>
+              <th className="min-w-[120px] p-2">Seleksi &amp; Jalur</th>
+              <th className="min-w-[190px] p-2">Target PTN &amp; Kongruensi</th>
+              <th className="min-w-[75px] p-2">RIASEC</th>
+              <th className="min-w-[125px] p-2">Rapor, Prestasi &amp; TKA</th>
+              <th className="min-w-[70px] p-2">Try Out</th>
+              <th className="min-w-[125px] p-2">Konseling &amp; Risiko</th>
+              {isBK && <th className="min-w-[95px] p-2">SP &amp; Izin</th>}
+              <th className="min-w-[78px] p-2 md:sticky md:right-0 md:z-30 bg-muted md:border-l">
+                Aksi
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => {
+              const wa = tautanWA(r.waOrtu, TEMPLAT_WA.undanganKonseling(r.nama, "(isi tanggal)"));
+              return (
+                <tr key={r.siswaId} className="group border-t align-top hover:bg-muted/30">
+                  <td className="w-[40px] min-w-[40px] max-w-[40px] p-2 md:sticky md:left-0 md:z-10 bg-background group-hover:bg-muted">
+                    <input
+                      type="checkbox"
+                      aria-label={`Pilih ${r.nama}`}
+                      checked={pilih.has(r.siswaId)}
+                      onChange={() => toggle(r.siswaId)}
+                    />
+                  </td>
+                  <td className="min-w-[185px] p-2 md:sticky md:left-[40px] md:z-10 bg-background group-hover:bg-muted md:border-r">
+                    <Link
+                      to="/siswa/$siswaId"
+                      params={{ siswaId: r.siswaId }}
+                      className="font-medium hover:underline"
+                    >
+                      {r.nama}
+                    </Link>
+                    <div className="text-[11px] text-muted-foreground">
+                      {r.nisn} · {r.semesterTerisi ?? 0}/5 sem
+                      {r.pemetaanSnbp && <span className="ml-1 rounded bg-emerald-100 px-1 text-emerald-900">SNBP</span>}
                     </div>
                   </td>
-                )}
-                <td className="p-2 space-y-1 text-xs">
-                  <button
-                    onClick={() => onInspeksi(r.siswaId)}
-                    className="block rounded border px-2 py-0.5 font-medium hover:bg-muted"
-                  >
-                    Kelola
-                  </button>
-                  {wa && (
-                    <a href={wa} target="_blank" rel="noreferrer" className="block underline">
-                      WA Ortu
-                    </a>
+                  <td className="p-2">
+                    <span>{r.rombel}</span>
+                    <span className="block text-[11px] text-muted-foreground">{r.jurusan}</span>
+                  </td>
+                  <td className="p-2">
+                    <span title={LABEL_SUBKELOMPOK[r.subKelompok]} className="font-semibold">
+                      {r.subKelompok}
+                    </span>
+                    <span className="ml-1 rounded bg-muted px-1 text-[10px] text-muted-foreground">
+                      {r.sumberStatus === "manual" ? "Manual" : r.sumberStatus === "tersimpan" ? "Simpan" : "Proyeksi"}
+                    </span>
+                    <div className="text-xs">{r.tahap}</div>
+                    {r.jalurRencana.length > 0 && (
+                      <div className="text-[11px] text-muted-foreground">{r.jalurRencana.join(", ")}</div>
+                    )}
+                  </td>
+                  <td className="max-w-[200px] p-2">
+                    {r.pilihan1Label ? (
+                      <>
+                        <div className="truncate font-medium" title={r.pilihan1Label}>
+                          1: {r.pilihan1Label}
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">
+                          {r.pilihan1Peluang != null ? `${r.pilihan1Peluang}%` : "—"} · Kong: {r.kongruensi ?? "—"}
+                          {r.regulasiWilayahValid === false && (
+                            <span className="ml-1 font-medium text-destructive">· Cek Jabar!</span>
+                          )}
+                        </div>
+                        {r.pilihan2Label && (
+                          <div className="truncate text-[11px] text-muted-foreground" title={r.pilihan2Label}>
+                            2: {r.pilihan2Label}
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">Belum pilih PTN</span>
+                    )}
+                  </td>
+                  <td className="p-2">
+                    <span className="font-semibold">{r.kodeRiasec ?? "—"}</span>
+                    {r.profilDatar && <span className="block text-[10px] text-amber-700">Datar</span>}
+                    {r.hurufPertamaBerubah && <span className="block text-[10px] text-blue-700">Berubah</span>}
+                  </td>
+                  <td className="p-2 tabular-nums">
+                    <div>
+                      <span className="font-medium">{r.rataRapor?.toFixed(1) ?? "—"}</span>
+                      {r.peringkatParalel != null && (
+                        <span className="ml-1 text-[11px] text-muted-foreground">#{r.peringkatParalel}</span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-muted-foreground">
+                      {r.trendRapor != null ? `Tren ${r.trendRapor >= 0 ? "+" : ""}${r.trendRapor}` : "—"} · Pres: {r.jumlahPrestasi ?? 0}
+                    </div>
+                    {r.rataTKA != null && (
+                      <div className="text-[11px] text-muted-foreground">TKA: {r.rataTKA.toFixed(1)}</div>
+                    )}
+                  </td>
+                  <td className="p-2 tabular-nums">
+                    {r.rataTO ?? "—"}
+                    {r.subtesTerlemah && (
+                      <span className="block text-[11px] text-muted-foreground">lemah: {r.subtesTerlemah}</span>
+                    )}
+                  </td>
+                  <td className="p-2">
+                    <div className="text-xs">
+                      {r.statusKonseling}
+                      {(r.jumlahKonseling ?? 0) > 0 && ` (${r.jumlahKonseling})`}
+                    </div>
+                    <span
+                      title={r.risiko.alasan.join("\n")}
+                      className={`mt-0.5 inline-block rounded px-1.5 py-0.5 text-xs ${WARNA_RISIKO[r.risiko.tingkat]}`}
+                    >
+                      {r.risiko.tingkat} ({r.risiko.skor})
+                    </span>
+                  </td>
+                  {isBK && (
+                    <td className="p-2 text-xs">
+                      <div>{r.statusSP}</div>
+                      <div className={r.persetujuanRiset ? "text-emerald-700" : "text-muted-foreground"}>
+                        Riset: {r.persetujuanRiset ? "Ya" : "Belum"}
+                      </div>
+                    </td>
                   )}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+                  <td className="space-y-1 p-2 text-xs md:sticky md:right-0 md:z-10 bg-background group-hover:bg-muted md:border-l">
+                    <button
+                      onClick={() => onInspeksi(r.siswaId)}
+                      className="block w-full rounded border px-2 py-0.5 font-medium hover:bg-muted"
+                    >
+                      Kelola
+                    </button>
+                    {wa && (
+                      <a href={wa} target="_blank" rel="noreferrer" className="block text-center underline">
+                        WA Ortu
+                      </a>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -832,9 +920,22 @@ function PanelEligible({
   const [persen, setPersen] = useState(() => profil.kuotaSnbpPersen || 40);
   const [mode, setMode] = useState<"sekolah" | "perJurusan">("sekolah");
   const [sinkronPemetaan, setSinkronPemetaan] = useState(true);
+  const [timpaManual, setTimpaManual] = useState(false);
   const [info, setInfo] = useState("");
   const kelasXII = siswa.filter((s) => s.tingkat === "XII");
   const siswaObjMap = useMemo(() => new Map(SISWA.map((x) => [x.id, x])), []);
+
+  const maxSemSekolah = useMemo(
+    () =>
+      Math.max(
+        1,
+        ...kelasXII.map((s) => {
+          const obj = siswaObjMap.get(s.siswaId);
+          return obj ? SEMESTERS.filter((sem) => Object.keys(obj.nilai[sem] ?? {}).length > 0).length : 0;
+        }),
+      ),
+    [kelasXII, siswaObjMap],
+  );
 
   const usulan = useMemo(
     () =>
@@ -842,7 +943,10 @@ function PanelEligible({
         kelasXII.map((s) => {
           const obj = siswaObjMap.get(s.siswaId);
           const biodataOk = Boolean(obj && obj.nisn.trim() && obj.nama.trim() && obj.kelas.trim());
-          const semOk = Boolean(obj && SEMESTERS.every((sem) => Object.keys(obj.nilai[sem] ?? {}).length > 0));
+          const jmlSem = obj
+            ? SEMESTERS.filter((sem) => Object.keys(obj.nilai[sem] ?? {}).length > 0).length
+            : 0;
+          const semOk = jmlSem >= maxSemSekolah;
           return {
             siswaId: s.siswaId,
             jurusan: s.jurusan,
@@ -854,7 +958,7 @@ function PanelEligible({
         }),
         { persen, mode, ditetapkan: true },
       ),
-    [kelasXII, siswaObjMap, persen, mode],
+    [kelasXII, siswaObjMap, persen, mode, maxSemSekolah],
   );
 
   const hitung = (k: SubKelompok) => usulan.filter((u) => u.subKelompok === k).length;
@@ -903,18 +1007,26 @@ function PanelEligible({
           />
           Sinkronkan juga ke daftar peserta Pemetaan SNBP
         </label>
+        <label className="flex items-center gap-1.5 text-xs">
+          <input
+            type="checkbox"
+            checked={timpaManual}
+            onChange={(e) => setTimpaManual(e.target.checked)}
+          />
+          Reset &amp; hitung ulang koreksi manual lama
+        </label>
       </div>
       <p>
-        Usulan: A {hitung("A")} · B1 {hitung("B1")} · B2 {hitung("B2")} · B3 {hitung("B3")}. Siswa yang sudah dikoreksi manual tidak akan ditimpa.
+        Usulan ({maxSemSekolah} sem aktif): A {hitung("A")} · B1 {hitung("B1")} · B2 {hitung("B2")} · B3 {hitung("B3")}.
       </p>
       <div className="flex gap-2">
         <button
           onClick={async () => {
-            await simpanEligibleMassal(usulan, oleh, seleksi);
+            await simpanEligibleMassal(usulan, oleh, seleksi, timpaManual);
             if (sinkronPemetaan) {
               const eligibleIds = usulan
                 .filter((u) => {
-                  const manual = seleksi.get(u.siswaId);
+                  const manual = !timpaManual ? seleksi.get(u.siswaId) : undefined;
                   return manual?.dikoreksiManual ? manual.statusEligible === "Eligible" : u.status === "Eligible";
                 })
                 .map((u) => u.siswaId);
