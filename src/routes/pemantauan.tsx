@@ -1,6 +1,6 @@
 // /pemantauan — Ruang Pemantauan Terpadu & Sinkronisasi Semua Data (PRD 9).
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
 import { Timestamp } from "firebase/firestore";
 import { AppShell } from "@/components/AppShell";
@@ -387,91 +387,9 @@ function TabelSiswa({
     setPilih(s);
   };
 
-  const topScrollRef = useRef<HTMLDivElement>(null);
-  const bodyScrollRef = useRef<HTMLDivElement>(null);
-  const tableRef = useRef<HTMLTableElement>(null);
-  const syncingRef = useRef<"top" | "body" | null>(null);
-  const [tableWidth, setTableWidth] = useState(1100);
-
-  useEffect(() => {
-    const el = tableRef.current;
-    if (!el) return;
-    const syncSize = () => setTableWidth(el.scrollWidth);
-    syncSize();
-    if (typeof ResizeObserver !== "undefined") {
-      const ro = new ResizeObserver(syncSize);
-      ro.observe(el);
-      return () => ro.disconnect();
-    }
-  }, [rows.length, isBK]);
-
-  const handleTopScroll = () => {
-    if (syncingRef.current === "body") return;
-    syncingRef.current = "top";
-    if (topScrollRef.current && bodyScrollRef.current) {
-      bodyScrollRef.current.scrollLeft = topScrollRef.current.scrollLeft;
-    }
-    requestAnimationFrame(() => {
-      syncingRef.current = null;
-    });
-  };
-
-  const handleBodyScroll = () => {
-    if (syncingRef.current === "top") return;
-    syncingRef.current = "body";
-    if (topScrollRef.current && bodyScrollRef.current) {
-      topScrollRef.current.scrollLeft = bodyScrollRef.current.scrollLeft;
-    }
-    requestAnimationFrame(() => {
-      syncingRef.current = null;
-    });
-  };
-
-  const geser = (delta: number) => {
-    bodyScrollRef.current?.scrollBy({ left: delta, behavior: "smooth" });
-  };
-
   return (
-    <div className="space-y-1.5">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span>
-          Menampilkan <b>{rows.length}</b> siswa · Kolom <i>Siswa</i> &amp; <i>Aksi</i> tetap menempel saat digeser.
-        </span>
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => geser(-320)}
-            className="rounded border bg-background px-2 py-1 text-foreground hover:bg-muted"
-            aria-label="Geser tabel ke kiri"
-          >
-            ← Geser Kiri
-          </button>
-          <button
-            type="button"
-            onClick={() => geser(320)}
-            className="rounded border bg-background px-2 py-1 text-foreground hover:bg-muted"
-            aria-label="Geser tabel ke kanan"
-          >
-            Geser Kanan →
-          </button>
-        </div>
-      </div>
-
-      <div
-        ref={topScrollRef}
-        onScroll={handleTopScroll}
-        className="overflow-x-auto rounded-md border bg-muted/20"
-        aria-label="Scrollbar horizontal atas tabel"
-      >
-        <div style={{ width: tableWidth, height: 12 }} />
-      </div>
-
-      <div
-        ref={bodyScrollRef}
-        onScroll={handleBodyScroll}
-        className="max-h-[70vh] overflow-auto rounded-lg border bg-background shadow-2xs"
-      >
-        <table ref={tableRef} className="w-full min-w-[980px] text-sm">
+    <div className="max-h-[70vh] overflow-auto rounded-lg border bg-background shadow-2xs">
+      <table className="w-full min-w-[980px] text-sm">
           <thead className="sticky top-0 z-20 bg-muted text-left text-xs shadow-[0_1px_0_0_var(--border)]">
             <tr>
               <th className="w-[40px] min-w-[40px] max-w-[40px] p-2 md:sticky md:left-0 md:z-30 bg-muted">
@@ -636,8 +554,7 @@ function TabelSiswa({
           </tbody>
         </table>
       </div>
-    </div>
-  );
+    );
 }
 
 function Kanban({
