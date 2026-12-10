@@ -370,10 +370,12 @@ export async function tanyaGeminiAsistenBK({
   pertanyaan,
   riwayat = [],
   apiKey,
+  konteksTambahan,
 }: {
   pertanyaan: string;
   riwayat?: { role: "user" | "ai"; teks: string }[];
   apiKey?: string;
+  konteksTambahan?: string;
 }): Promise<string> {
   const keyToUse = (apiKey || getGeminiApiKey()).trim();
   if (!keyToUse) {
@@ -386,17 +388,17 @@ export async function tanyaGeminiAsistenBK({
     .slice(0, 10)
     .map(
       (r) =>
-        `#${r.rankSekolah} ${r.siswa.nama} (${r.siswa.kelas}, skor ${r.skor.toFixed(1)}, ${r.eligible}, tren ${r.trendLabel})`,
+        `#${r.rankSekolah} ${r.siswa.nama} (${r.siswa.kelas}, skor ${r.skor.toFixed(1)}, tren ${r.trendLabel})`,
     )
     .join("; ");
 
   const systemContext = `Anda adalah Asisten Cerdas Bimbingan Konseling (BK) SMART SNBP AI untuk SMA NU Kaplongan, Indramayu, Jawa Barat (Akreditasi A).
-Tugas Anda: Membantu Guru BK (Hj. Zulaikha, S.Pd., Kons.) & siswa kelas XII dalam konsultasi pemilihan prodi, peluang SNBP, regulasi SNPMB (Permendikbudristek No. 48/2022), dan persiapan UTBK-SNBT.
+Tugas Anda: Membantu Guru BK & siswa kelas XII dalam konsultasi pemilihan prodi, peluang SNBP, regulasi SNPMB (Permendikbudristek No. 48/2022), dan persiapan UTBK-SNBT.
 
 Konteks Sekolah:
-- Jumlah Siswa Kelas XII: 91 siswa (Kelas XII IPA 1, XII IPA 3, XII IPS 2, XII IPS 4).
+- Jumlah Siswa Kelas XII Aktif: ${rekap.length} siswa (Kelas XII IPA 1, XII IPA 3, XII IPS 2, XII IPS 4).
 - Kuota Siswa Eligible SNBP (Akreditasi A = 40%): ${eligibleCount} siswa teratas.
-- Top 10 Siswa: ${topSiswa}.
+- Top 10 Siswa: ${topSiswa}.${konteksTambahan ? `\n- Ringkasan Minat RIASEC: ${konteksTambahan}` : ""}
 - Ketentuan Pilihan 2 PTN: Salah satu PTN WAJIB berlokasi di Jawa Barat (domisili sekolah asal).
 - Sanksi Lolos SNBP: Siswa yang lolos SNBP terkunci permanen, tidak bisa mendaftar UTBK-SNBT maupun Mandiri di PTN mana pun.
 

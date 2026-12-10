@@ -14,6 +14,20 @@ import {
   type PTN,
 } from "./data";
 import { rataTKA } from "./tka";
+import { skorKongruensi } from "./riasec";
+import { tebakKodeProdi } from "./prodi-riasec";
+import { getCachedProdiOverrides } from "./riasec-firestore";
+
+function bonusKongruensiRiasec(
+  kodeRiasecSiswa: string | null | undefined,
+  prodi: JurusanPTN,
+): number {
+  if (!kodeRiasecSiswa) return 0;
+  const kodeProdi =
+    getCachedProdiOverrides().get(prodi.id)?.kodeRiasec ?? tebakKodeProdi(prodi.nama);
+  if (!kodeProdi) return 0;
+  return 0.1 * skorKongruensi(kodeRiasecSiswa, kodeProdi);
+}
 
 export type Kategori = "Sangat Tinggi" | "Tinggi" | "Sedang" | "Rendah" | "Sangat Rendah";
 export type StatusEligible = "Eligible" | "Cadangan" | "Belum Eligible" | "Diskualifikasi (Ada SP)";
@@ -876,6 +890,7 @@ export function rekomendasiAlternatif(
   rekap: RekapSiswa,
   prodi: JurusanPTN,
   limit = 5,
+  kodeRiasecSiswa?: string | null,
 ): RekomendasiAlternatif[] {
   const ptnAsal = ptnById(prodi.ptnId);
   const ptnAsalDiLuarJabar = ptnAsal && ptnAsal.provinsi !== "Jawa Barat";
@@ -945,7 +960,7 @@ export function rekomendasiAlternatif(
       alasan = `Kesesuaian mapel pendukung ${p.mapelPendukung.slice(0, 2).join(", ")} · Daya tampung SNBP ${p.kuotaSnbp} kursi`;
     }
 
-    // Skor seleksi alternatif: utamakan kluster serumpun + kekuatan mapel pribadi siswa + Jabar + alumni
+    // Skor seleksi alternatif: utamakan kluster serumpun + kekuatan mapel pribadi siswa + Jabar + alumni + bonus kongruensi RIASEC
     const skorAlternatif =
       hasil.peluang * 0.5 +
       (samaKluster ? 36 : 0) +
@@ -953,7 +968,8 @@ export function rekomendasiAlternatif(
       alumniInfo.raporCount * 4 +
       cocokMapelUtama * 16 +
       cocokMapel * 6 +
-      Math.max(-10, Math.min(15, hasil.selisihGrade * 2));
+      Math.max(-10, Math.min(15, hasil.selisihGrade * 2)) +
+      bonusKongruensiRiasec(kodeRiasecSiswa, p);
 
     return {
       prodi: p,
@@ -992,6 +1008,7 @@ export function rekomendasiTerdekat(
   rekap: RekapSiswa,
   prodi: JurusanPTN,
   limit = 6,
+  kodeRiasecSiswa?: string | null,
 ): RekomendasiTerdekat[] {
   const ptnAsal = ptnById(prodi.ptnId)!;
   const ptnAsalDiLuarJabar = ptnAsal.provinsi !== "Jawa Barat";
@@ -1106,8 +1123,10 @@ export function rekomendasiTerdekat(
     if (!available.length) return false;
 
     available.sort((a, b) => {
-      if (scoreFn) return scoreFn(b) - scoreFn(a);
-      return b.hasil.peluang - a.hasil.peluang;
+      const bRiasec = bonusKongruensiRiasec(kodeRiasecSiswa, b.prodi);
+      const aRiasec = bonusKongruensiRiasec(kodeRiasecSiswa, a.prodi);
+      if (scoreFn) return scoreFn(b) + bRiasec - (scoreFn(a) + aRiasec);
+      return b.hasil.peluang + bRiasec - (a.hasil.peluang + aRiasec);
     });
 
     const chosen = available[0];
@@ -1277,6 +1296,7 @@ export function rekomendasiKampusLain(
   rekap: RekapSiswa,
   prodi: JurusanPTN,
   limit = 18,
+  kodeRiasecSiswa?: string | null,
 ): RekomendasiKampusLain[] {
   const normAsal = normalizeNamaProdi(prodi.nama);
   const stopWords = new Set(["dan", "atau", "ilmu", "program", "studi", "pendidikan", "terapan", "sains"]);
@@ -1319,7 +1339,11 @@ export function rekomendasiKampusLain(
     .sort((a, b) => {
       if (a.samaPersis !== b.samaPersis) return a.samaPersis ? -1 : 1;
       if (a.isJabar !== b.isJabar) return a.isJabar ? -1 : 1;
-      return b.hasil.peluang - a.hasil.peluang;
+      return (
+        b.hasil.peluang +
+        bonusKongruensiRiasec(kodeRiasecSiswa, b.prodi) -
+        (a.hasil.peluang + bonusKongruensiRiasec(kodeRiasecSiswa, a.prodi))
+      );
     });
 
   // Maksimal 1 entri terbaik per PTN agar daftar kampus beragam

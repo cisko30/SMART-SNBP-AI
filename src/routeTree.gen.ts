@@ -15,6 +15,7 @@ import { Route as JadwalRouteImport } from './routes/jadwal'
 import { Route as LaporanRouteImport } from './routes/laporan'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as NilaiRouteImport } from './routes/nilai'
+import { Route as PemantauanRouteImport } from './routes/pemantauan'
 import { Route as PrediksiRouteImport } from './routes/prediksi'
 import { Route as PtnRouteImport } from './routes/ptn'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
@@ -22,6 +23,9 @@ import { Route as SnbpRouteImport } from './routes/snbp'
 import { Route as SpanRouteImport } from './routes/span'
 import { Route as TkaRouteImport } from './routes/tka'
 import { Route as TryoutRouteImport } from './routes/tryout'
+import { Route as RiasecIndexRouteImport } from './routes/riasec.index'
+import { Route as RiasecRisetRouteImport } from './routes/riasec.riset'
+import { Route as RiasecTesRouteImport } from './routes/riasec.tes'
 import { Route as SiswaIndexRouteImport } from './routes/siswa/index'
 import { Route as SiswaSiswaIdRouteImport } from './routes/siswa/$siswaId'
 
@@ -53,6 +57,11 @@ const LoginRoute = LoginRouteImport.update({
 const NilaiRoute = NilaiRouteImport.update({
   id: '/nilai',
   path: '/nilai',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PemantauanRoute = PemantauanRouteImport.update({
+  id: '/pemantauan',
+  path: '/pemantauan',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrediksiRoute = PrediksiRouteImport.update({
@@ -90,6 +99,21 @@ const TryoutRoute = TryoutRouteImport.update({
   path: '/tryout',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RiasecIndexRoute = RiasecIndexRouteImport.update({
+  id: '/riasec/',
+  path: '/riasec/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RiasecRisetRoute = RiasecRisetRouteImport.update({
+  id: '/riasec/riset',
+  path: '/riasec/riset',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RiasecTesRoute = RiasecTesRouteImport.update({
+  id: '/riasec/tes',
+  path: '/riasec/tes',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SiswaIndexRoute = SiswaIndexRouteImport.update({
   id: '/siswa/',
   path: '/siswa/',
@@ -108,6 +132,7 @@ export interface FileRoutesByFullPath {
   '/laporan': typeof LaporanRoute
   '/login': typeof LoginRoute
   '/nilai': typeof NilaiRoute
+  '/pemantauan': typeof PemantauanRoute
   '/prediksi': typeof PrediksiRoute
   '/ptn': typeof PtnRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -115,7 +140,10 @@ export interface FileRoutesByFullPath {
   '/span': typeof SpanRoute
   '/tka': typeof TkaRoute
   '/tryout': typeof TryoutRoute
+  '/riasec/riset': typeof RiasecRisetRoute
+  '/riasec/tes': typeof RiasecTesRoute
   '/siswa/$siswaId': typeof SiswaSiswaIdRoute
+  '/riasec/': typeof RiasecIndexRoute
   '/siswa/': typeof SiswaIndexRoute
 }
 export interface FileRoutesByTo {
@@ -125,6 +153,7 @@ export interface FileRoutesByTo {
   '/laporan': typeof LaporanRoute
   '/login': typeof LoginRoute
   '/nilai': typeof NilaiRoute
+  '/pemantauan': typeof PemantauanRoute
   '/prediksi': typeof PrediksiRoute
   '/ptn': typeof PtnRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -132,7 +161,10 @@ export interface FileRoutesByTo {
   '/span': typeof SpanRoute
   '/tka': typeof TkaRoute
   '/tryout': typeof TryoutRoute
+  '/riasec/riset': typeof RiasecRisetRoute
+  '/riasec/tes': typeof RiasecTesRoute
   '/siswa/$siswaId': typeof SiswaSiswaIdRoute
+  '/riasec': typeof RiasecIndexRoute
   '/siswa': typeof SiswaIndexRoute
 }
 export interface FileRoutesById {
@@ -143,6 +175,7 @@ export interface FileRoutesById {
   '/laporan': typeof LaporanRoute
   '/login': typeof LoginRoute
   '/nilai': typeof NilaiRoute
+  '/pemantauan': typeof PemantauanRoute
   '/prediksi': typeof PrediksiRoute
   '/ptn': typeof PtnRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -150,7 +183,10 @@ export interface FileRoutesById {
   '/span': typeof SpanRoute
   '/tka': typeof TkaRoute
   '/tryout': typeof TryoutRoute
+  '/riasec/riset': typeof RiasecRisetRoute
+  '/riasec/tes': typeof RiasecTesRoute
   '/siswa/$siswaId': typeof SiswaSiswaIdRoute
+  '/riasec/': typeof RiasecIndexRoute
   '/siswa/': typeof SiswaIndexRoute
 }
 export interface FileRouteTypes {
@@ -162,6 +198,7 @@ export interface FileRouteTypes {
     | '/laporan'
     | '/login'
     | '/nilai'
+    | '/pemantauan'
     | '/prediksi'
     | '/ptn'
     | '/sitemap.xml'
@@ -169,7 +206,10 @@ export interface FileRouteTypes {
     | '/span'
     | '/tka'
     | '/tryout'
+    | '/riasec/riset'
+    | '/riasec/tes'
     | '/siswa/$siswaId'
+    | '/riasec/'
     | '/siswa/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -179,6 +219,7 @@ export interface FileRouteTypes {
     | '/laporan'
     | '/login'
     | '/nilai'
+    | '/pemantauan'
     | '/prediksi'
     | '/ptn'
     | '/sitemap.xml'
@@ -186,7 +227,10 @@ export interface FileRouteTypes {
     | '/span'
     | '/tka'
     | '/tryout'
+    | '/riasec/riset'
+    | '/riasec/tes'
     | '/siswa/$siswaId'
+    | '/riasec'
     | '/siswa'
   id:
     | '__root__'
@@ -196,6 +240,7 @@ export interface FileRouteTypes {
     | '/laporan'
     | '/login'
     | '/nilai'
+    | '/pemantauan'
     | '/prediksi'
     | '/ptn'
     | '/sitemap.xml'
@@ -203,7 +248,10 @@ export interface FileRouteTypes {
     | '/span'
     | '/tka'
     | '/tryout'
+    | '/riasec/riset'
+    | '/riasec/tes'
     | '/siswa/$siswaId'
+    | '/riasec/'
     | '/siswa/'
   fileRoutesById: FileRoutesById
 }
@@ -214,6 +262,7 @@ export interface RootRouteChildren {
   LaporanRoute: typeof LaporanRoute
   LoginRoute: typeof LoginRoute
   NilaiRoute: typeof NilaiRoute
+  PemantauanRoute: typeof PemantauanRoute
   PrediksiRoute: typeof PrediksiRoute
   PtnRoute: typeof PtnRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
@@ -221,7 +270,10 @@ export interface RootRouteChildren {
   SpanRoute: typeof SpanRoute
   TkaRoute: typeof TkaRoute
   TryoutRoute: typeof TryoutRoute
+  RiasecRisetRoute: typeof RiasecRisetRoute
+  RiasecTesRoute: typeof RiasecTesRoute
   SiswaSiswaIdRoute: typeof SiswaSiswaIdRoute
+  RiasecIndexRoute: typeof RiasecIndexRoute
   SiswaIndexRoute: typeof SiswaIndexRoute
 }
 
@@ -267,6 +319,13 @@ declare module '@tanstack/react-router' {
       path: '/nilai'
       fullPath: '/nilai'
       preLoaderRoute: typeof NilaiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pemantauan': {
+      id: '/pemantauan'
+      path: '/pemantauan'
+      fullPath: '/pemantauan'
+      preLoaderRoute: typeof PemantauanRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/prediksi': {
@@ -318,6 +377,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TryoutRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/riasec/': {
+      id: '/riasec/'
+      path: '/riasec'
+      fullPath: '/riasec/'
+      preLoaderRoute: typeof RiasecIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/riasec/riset': {
+      id: '/riasec/riset'
+      path: '/riasec/riset'
+      fullPath: '/riasec/riset'
+      preLoaderRoute: typeof RiasecRisetRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/riasec/tes': {
+      id: '/riasec/tes'
+      path: '/riasec/tes'
+      fullPath: '/riasec/tes'
+      preLoaderRoute: typeof RiasecTesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/siswa/': {
       id: '/siswa/'
       path: '/siswa'
@@ -342,6 +422,7 @@ const rootRouteChildren: RootRouteChildren = {
   LaporanRoute: LaporanRoute,
   LoginRoute: LoginRoute,
   NilaiRoute: NilaiRoute,
+  PemantauanRoute: PemantauanRoute,
   PrediksiRoute: PrediksiRoute,
   PtnRoute: PtnRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
@@ -349,7 +430,10 @@ const rootRouteChildren: RootRouteChildren = {
   SpanRoute: SpanRoute,
   TkaRoute: TkaRoute,
   TryoutRoute: TryoutRoute,
+  RiasecRisetRoute: RiasecRisetRoute,
+  RiasecTesRoute: RiasecTesRoute,
   SiswaSiswaIdRoute: SiswaSiswaIdRoute,
+  RiasecIndexRoute: RiasecIndexRoute,
   SiswaIndexRoute: SiswaIndexRoute,
 }
 export const routeTree = rootRouteImport

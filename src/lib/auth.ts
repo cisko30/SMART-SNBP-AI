@@ -59,6 +59,10 @@ export const ROLE_CONFIG: Record<
       "/snbp",
       "/span",
       "/laporan",
+      "/riasec",
+      "/riasec/tes",
+      "/riasec/riset",
+      "/pemantauan",
     ],
   },
   wali_kelas: {
@@ -78,19 +82,23 @@ export const ROLE_CONFIG: Record<
       "/snbp",
       "/span",
       "/laporan",
+      "/riasec",
+      "/pemantauan",
     ],
   },
   siswa: {
     label: "Peserta Didik (Siswa Kelas XII)",
     badgeLabel: "Siswa",
     tone: "success",
-    deskripsi: "Akses khusus siswa untuk melihat Nilai Murni, Nilai TKA, Analisis Try Out, AI Prediksi PTN, dan Database PTN.",
+    deskripsi: "Akses khusus siswa untuk melihat Nilai Murni, Nilai TKA, Analisis Try Out, AI Prediksi PTN, Tes Minat, dan Database PTN.",
     menuDiizinkan: [
       "/nilai",
       "/tka",
       "/tryout",
       "/prediksi",
       "/ptn",
+      "/jadwal",
+      "/riasec/tes",
     ],
   },
 };
@@ -744,7 +752,11 @@ export function isRouteAllowed(
   session?: UserSession | null,
 ): boolean {
   if (!role) return false;
-  if (role === "admin_bk" || role === "wali_kelas") return true;
+  if (role === "admin_bk") return true;
+  if (role === "wali_kelas") {
+    if (pathname.startsWith("/riasec/riset")) return false;
+    return true;
+  }
 
   // Siswa hanya boleh mengakses:
   // 1. Nilai Murni (/nilai - data pribadi)
@@ -765,7 +777,7 @@ export function isRouteAllowed(
     return false;
   }
 
-  const allowed = ["/nilai", "/tka", "/tryout", "/prediksi", "/ptn", "/jadwal"];
+  const allowed = ["/nilai", "/tka", "/tryout", "/prediksi", "/ptn", "/jadwal", "/riasec/tes"];
   return allowed.some((p) => pathname === p || pathname.startsWith(p + "/"));
 }
 

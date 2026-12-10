@@ -84,6 +84,17 @@ import {
   mintaAnalisisGemini,
   type AnalisisGeminiResult,
 } from "@/lib/gemini";
+import { TabelFRiasec } from "@/components/riasec/TabelFRiasec";
+import { ringkasProfil, type HasilRiasec, type Skor } from "@/lib/riasec";
+import { tebakKodeProdi } from "@/lib/prodi-riasec";
+import {
+  dengarHasilSiswa,
+  dengarKodeProdi,
+  getCachedProdiOverrides,
+  type KodeProdiOverride,
+  type RiasecHasilDoc,
+} from "@/lib/riasec-firestore";
+import { savePilihanTargetSiswa } from "@/lib/adapter-v1";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/prediksi")({
@@ -392,6 +403,8 @@ function LembarCetakPrediksi({
   pilihanKe,
   geminiResult,
   terdekat,
+  profilRiasec,
+  pilihanRiasec,
   onClose,
 }: {
   siswa: Siswa;
@@ -402,6 +415,8 @@ function LembarCetakPrediksi({
   pilihanKe: "1" | "2";
   geminiResult: AnalisisGeminiResult | null;
   terdekat: RekomendasiTerdekat[];
+  profilRiasec?: HasilRiasec | null;
+  pilihanRiasec?: { label: string; prodi: string; kodeRiasec?: string | null }[];
   onClose?: () => void;
 }) {
   const profil = useProfilSekolah();
@@ -732,6 +747,13 @@ function LembarCetakPrediksi({
               : "Perkuat subtes Penalaran Umum, Literasi Bahasa Indonesia, dan Pemahaman Bacaan. Maksimalkan 4 opsi pilihan SNBT (kombinasi S1 dan Vokasi D4).")}
         </div>
       </div>
+
+      {/* 6B. TABEL F PROFIL MINAT RIASEC (TIDAK MUNCUL BILA SISWA BELUM TES) */}
+      {profilRiasec && (
+        <div className="mt-3 rounded border border-black/70 p-2.5 text-[9px] print-avoid-break">
+          <TabelFRiasec profil={profilRiasec} pilihan={pilihanRiasec ?? []} />
+        </div>
+      )}
 
       {/* 7. LEMBAR PENGESAHAN TIGA PIHAK */}
       <div className="mt-3 pt-1.5 text-[9.5px] print-avoid-break">
@@ -1091,6 +1113,19 @@ function HalamanPrediksi() {
 
   const rekap = rekapAll.find((r) => r.siswa.id === siswaId) ?? rekapAll[0];
 
+  const [riasecDocs, setRiasecDocs] = useState<RiasecHasilDoc[]>([]);
+  const [kodeProdiOverrides, setKodeProdiOverrides] = useState<Map<string, KodeProdiOverride>>(
+    () => getCachedProdiOverrides(),
+  );
+  useEffect(() => dengarHasilSiswa(rekap.siswa.id, setRiasecDocs), [rekap.siswa.id]);
+  useEffect(() => dengarKodeProdi((m) => setKodeProdiOverrides(new Map(m))), []);
+
+  const profilRiasec = useMemo(() => {
+    const valid = riasecDocs.filter((h) => !h.flagTesUlang);
+    const last = valid.at(-1);
+    return last ? ringkasProfil(last.skor as Skor, last.skorMentah as Skor) : null;
+  }, [riasecDocs]);
+
   const [filterJenis, setFilterJenis] = useState("Semua");
   const [filterProvinsi, setFilterProvinsi] = useState("Semua");
   const [pilihanKe, setPilihanKe] = useState<"1" | "2" | "komparasi">("1");
@@ -1219,18 +1254,39 @@ function HalamanPrediksi() {
     [rekap, p1Prodi, p2Prodi, simulasi],
   );
 
+  // Simpan target pilihan siswa agar sinkron dengan Ruang Pemantauan & Adapter v2
+  useEffect(() => {
+    if (rekap.siswa.id && p1Prodi?.id) {
+      savePilihanTargetSiswa(rekap.siswa.id, {
+        p1PtnId: p1Ptn.id,
+        p1ProdiId: p1Prodi.id,
+        p2PtnId: p2Ptn.id,
+        p2ProdiId: p2Prodi.id,
+      });
+    }
+  }, [rekap.siswa.id, p1Ptn.id, p1Prodi.id, p2Ptn.id, p2Prodi.id]);
+
+  const pilihanRiasec = useMemo(() => {
+    const kodeOf = (pr: JurusanPTN) =>
+      kodeProdiOverrides.get(pr.id)?.kodeRiasec ?? tebakKodeProdi(pr.nama);
+    return [
+      { label: "Pilihan 1", prodi: `${p1Prodi.nama} (${p1Ptn.singkatan})`, kodeRiasec: kodeOf(p1Prodi) },
+      { label: "Pilihan 2", prodi: `${p2Prodi.nama} (${p2Ptn.singkatan})`, kodeRiasec: kodeOf(p2Prodi) },
+    ];
+  }, [p1Prodi, p1Ptn.singkatan, p2Prodi, p2Ptn.singkatan, kodeProdiOverrides]);
+
   const alternatif = useMemo(() => {
     void syncVer;
-    return rekomendasiAlternatif(rekap, p1Prodi);
-  }, [rekap, p1Prodi, syncVer]);
+    return rekomendasiAlternatif(rekap, p1Prodi, 5, profilRiasec?.kode);
+  }, [rekap, p1Prodi, syncVer, profilRiasec?.kode]);
   const terdekat = useMemo(() => {
     void syncVer;
-    return rekomendasiTerdekat(rekap, p1Prodi);
-  }, [rekap, p1Prodi, syncVer]);
+    return rekomendasiTerdekat(rekap, p1Prodi, 6, profilRiasec?.kode);
+  }, [rekap, p1Prodi, syncVer, profilRiasec?.kode]);
   const kampusLain = useMemo(() => {
     void syncVer;
-    return rekomendasiKampusLain(rekap, prodi);
-  }, [rekap, prodi, syncVer]);
+    return rekomendasiKampusLain(rekap, prodi, 18, profilRiasec?.kode);
+  }, [rekap, prodi, syncVer, profilRiasec?.kode]);
   const [rekomTab, setRekomTab] = useState<"strategis" | "kampus_lain">("strategis");
   const rapor = useMemo(() => analisisRapor(rekap), [rekap]);
   const cocok = hasilAsli.peluang >= 60;
@@ -1365,6 +1421,8 @@ function HalamanPrediksi() {
           pilihanKe={activePilihanKe}
           geminiResult={geminiResult}
           terdekat={terdekat}
+          profilRiasec={profilRiasec}
+          pilihanRiasec={pilihanRiasec}
           onClose={() => setShowPreview(false)}
         />
       </div>

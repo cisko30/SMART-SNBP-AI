@@ -50,6 +50,16 @@ import {
   type JurusanPTN,
   type PTN,
 } from "@/lib/data";
+import { kategoriKongruensi, ringkasProfil, skorKongruensi, type Skor } from "@/lib/riasec";
+import { tebakKodeProdi } from "@/lib/prodi-riasec";
+import {
+  dengarHasilSiswa,
+  dengarKodeProdi,
+  getCachedProdiOverrides,
+  setKodeProdi,
+  type KodeProdiOverride,
+  type RiasecHasilDoc,
+} from "@/lib/riasec-firestore";
 import { exportCSV } from "@/lib/export";
 import { cn } from "@/lib/utils";
 
@@ -82,10 +92,40 @@ function HalamanPTN() {
   const canManage = session?.role === "admin_bk" || session?.role === "wali_kelas";
 
   const [masterVer, setMasterVer] = useState(getSiswaVersion());
+  const [kodeOverrides, setKodeOverrides] = useState<Map<string, KodeProdiOverride>>(
+    () => getCachedProdiOverrides(),
+  );
+  const [riasecDocs, setRiasecDocs] = useState<RiasecHasilDoc[]>([]);
+  const [hanyaCocokRiasec, setHanyaCocokRiasec] = useState(false);
+
   useEffect(() => {
     loadMasterDataLocal();
-    return subscribeSiswa(() => setMasterVer(getSiswaVersion()));
+    const u1 = subscribeSiswa(() => setMasterVer(getSiswaVersion()));
+    const u2 = dengarKodeProdi((m) => setKodeOverrides(new Map(m)));
+    return () => {
+      u1();
+      u2();
+    };
   }, []);
+
+  useEffect(() => {
+    if (session?.role === "siswa" && session.siswaId) {
+      return dengarHasilSiswa(session.siswaId, setRiasecDocs);
+    }
+    return undefined;
+  }, [session?.role, session?.siswaId]);
+
+  const siswaKodeRiasec = useMemo(() => {
+    const last = riasecDocs.filter((h) => !h.flagTesUlang).at(-1);
+    return last ? ringkasProfil(last.skor as Skor, last.skorMentah as Skor).kode : null;
+  }, [riasecDocs]);
+
+  const getKodeRiasec = (p: JurusanPTN) => {
+    const ov = kodeOverrides.get(p.id);
+    if (ov?.kodeRiasec) return { kode: ov.kodeRiasec, sumber: ov.kodeRiasecSumber };
+    const auto = tebakKodeProdi(p.nama);
+    return { kode: auto, sumber: auto ? ("otomatis" as const) : null };
+  };
 
   // State Modal PTN (Tambah / Edit)
   const [ptnModalOpen, setPtnModalOpen] = useState(false);
@@ -113,6 +153,7 @@ function HalamanPTN() {
   const [prodiGrade, setProdiGrade] = useState("86.5");
   const [prodiMapel, setProdiMapel] = useState("Matematika, Fisika");
   const [prodiPortofolio, setProdiPortofolio] = useState("");
+  const [prodiKodeRiasec, setProdiKodeRiasec] = useState("");
   const [prodiSaving, setProdiSaving] = useState(false);
   const [prodiMsg, setProdiMsg] = useState<string | null>(null);
 
@@ -156,6 +197,7 @@ function HalamanPTN() {
       setProdiGrade(String(existing.gradeSekarang));
       setProdiMapel(existing.mapelPendukung.join(", "));
       setProdiPortofolio(existing.portofolio || "");
+      setProdiKodeRiasec(getKodeRiasec(existing).kode ?? "");
     } else {
       setProdiEditId(undefined);
       setProdiPtnId(PTN_LIST[0]?.id ?? "upi");
@@ -168,6 +210,7 @@ function HalamanPTN() {
       setProdiGrade("86.5");
       setProdiMapel("Matematika, Fisika");
       setProdiPortofolio("");
+      setProdiKodeRiasec("");
     }
     setProdiModalOpen(true);
   };
@@ -233,6 +276,10 @@ function HalamanPTN() {
         .filter(Boolean),
       portofolio: prodiPortofolio.trim() || undefined,
     });
+    const cleanRiasec = prodiKodeRiasec.trim().toUpperCase().replace(/[^RIASEC]/g, "").slice(0, 3);
+    if (cleanRiasec.length >= 1) {
+      await setKodeProdi(res.prodiId, cleanRiasec, "manual");
+    }
     setProdiSaving(false);
     setProdiMsg(
       res.synced
@@ -261,7 +308,7 @@ function HalamanPTN() {
   // Reset ke halaman 1 saat filter berubah
   useEffect(() => {
     setHalaman(1);
-  }, [deferredQ, jenis, rumpun, provinsi, sortBy, perHalaman]);
+  }, [deferredQ, jenis, rumpun, provinsi, sortBy, perHalaman, hanyaCocokRiasec]);
 
   // Aggregated Stats
   const stats = useMemo(() => {
@@ -294,6 +341,10 @@ function HalamanPTN() {
       if (provinsi !== "Semua" && ptn.provinsi !== provinsi) return false;
       if (query && !`${p.nama} ${ptn.nama} ${ptn.singkatan}`.toLowerCase().includes(query))
         return false;
+      if (hanyaCocokRiasec && siswaKodeRiasec) {
+        const k = getKodeRiasec(p).kode;
+        if (!k || skorKongruensi(siswaKodeRiasec, k) < 1.5) return false;
+      }
       return true;
     })
       .map((p) => ({ prodi: p, ptn: ptnById(p.ptnId)! }))
@@ -538,6 +589,25 @@ function HalamanPTN() {
             <Select label="Rumpun" value={rumpun} onChange={setRumpun} options={["Semua", "Saintek", "Soshum"]} />
             <Select label="Provinsi" value={provinsi} onChange={setProvinsi} options={["Semua", ...provinsiList]} />
           </div>
+          {siswaKodeRiasec && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5 text-xs">
+              <span className="text-muted-foreground">
+                Kode RIASEC Anda: <strong className="text-foreground">{siswaKodeRiasec}</strong>
+              </span>
+              <button
+                type="button"
+                onClick={() => setHanyaCocokRiasec((v) => !v)}
+                className={cn(
+                  "rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors",
+                  hanyaCocokRiasec
+                    ? "border-emerald-600 bg-emerald-600 text-white"
+                    : "border-border bg-background text-foreground hover:bg-muted",
+                )}
+              >
+                {hanyaCocokRiasec ? "✓ Cocok dengan kode RIASEC saya" : "Cocok dengan kode RIASEC saya"}
+              </button>
+            </div>
+          )}
         </div>
       </Panel>
 
@@ -625,6 +695,7 @@ function HalamanPTN() {
                 )}
 
                 <th className="px-3 py-3">Mapel Pendukung SNBP</th>
+                <th className="px-3 py-3">Kode RIASEC</th>
                 {canManage && <th className="px-3 py-3 text-right">Aksi</th>}
               </tr>
             </thead>
@@ -818,6 +889,44 @@ function HalamanPTN() {
                         {prodi.mapelPendukung.join(", ")}
                       </span>
                     </td>
+                    {/* Kode RIASEC */}
+                    <td className="px-3 py-2.5 text-xs whitespace-nowrap">
+                      {(() => {
+                        const info = getKodeRiasec(prodi);
+                        const kong = siswaKodeRiasec && info.kode ? kategoriKongruensi(skorKongruensi(siswaKodeRiasec, info.kode)) : null;
+                        return (
+                          <div className="flex items-center gap-1.5">
+                            <span className="rounded-md border border-border bg-muted/60 px-1.5 py-0.5 font-mono font-bold text-foreground">
+                              {info.kode ?? "—"}
+                            </span>
+                            {kong && (
+                              <Pill tone={kong === "Tinggi" ? "success" : kong === "Sedang" ? "warning" : "muted"}>
+                                {kong}
+                              </Pill>
+                            )}
+                            {session?.role === "admin_bk" && (
+                              <button
+                                type="button"
+                                title="Edit kode RIASEC prodi (manual)"
+                                onClick={() => {
+                                  const next = window.prompt(
+                                    `Kode RIASEC 3 huruf (R/I/A/S/E/C) untuk ${prodi.nama}:`,
+                                    info.kode ?? "",
+                                  );
+                                  if (next != null) {
+                                    const clean = next.trim().toUpperCase().replace(/[^RIASEC]/g, "").slice(0, 3);
+                                    if (clean) void setKodeProdi(prodi.id, clean, "manual");
+                                  }
+                                }}
+                                className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-primary"
+                              >
+                                <Pencil className="size-3" />
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })()}
+                    </td>
                     {canManage && (
                       <td className="px-3 py-2.5 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1">
@@ -851,7 +960,7 @@ function HalamanPTN() {
               })}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={canManage ? 8 : 7} className="px-4 py-12 text-center text-xs text-muted-foreground">
+                  <td colSpan={canManage ? 9 : 8} className="px-4 py-12 text-center text-xs text-muted-foreground">
                     Tidak ada data program studi atau kampus yang sesuai kriteria pencarian.
                   </td>
                 </tr>
@@ -1186,6 +1295,17 @@ function HalamanPTN() {
                 onChange={(e) => setProdiPortofolio(e.target.value)}
               />
             </label>
+            {session?.role === "admin_bk" && (
+              <label className="block">
+                <span className="mb-1 block font-semibold text-muted-foreground">Kode RIASEC Prodi (3 Huruf R/I/A/S/E/C)</span>
+                <Input
+                  placeholder="Misal: RIC / ISR (kosongkan untuk otomatis)"
+                  value={prodiKodeRiasec}
+                  maxLength={3}
+                  onChange={(e) => setProdiKodeRiasec(e.target.value.toUpperCase())}
+                />
+              </label>
+            )}
             {prodiMsg && (
               <p className="rounded-lg bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">
                 {prodiMsg}

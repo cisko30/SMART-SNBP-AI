@@ -6,6 +6,7 @@ import {
   CalendarDays,
   CheckCircle2,
   ClipboardList,
+  Compass,
   FileCheck2,
   FileSpreadsheet,
   GraduationCap,
@@ -19,6 +20,7 @@ import {
   MessagesSquare,
   Pencil,
   Shield,
+  Sparkles,
   Table2,
   UserCheck,
   Users,
@@ -68,6 +70,7 @@ const NAV_CATEGORIES: NavCategory[] = [
     items: [
       { to: "/", label: "Dashboard BK", icon: LayoutDashboard },
       { to: "/siswa", label: "Data Siswa", icon: Users },
+      { to: "/pemantauan", label: "Ruang Pemantauan", icon: Shield, badge: "v2" },
     ],
   },
   {
@@ -79,9 +82,11 @@ const NAV_CATEGORIES: NavCategory[] = [
     ],
   },
   {
-    header: "AI & SELEKSI PTN",
+    header: "AI, MINAT & SELEKSI PTN",
     items: [
       { to: "/prediksi", label: "AI Prediksi PTN", icon: Brain, badge: "AI" },
+      { to: "/riasec", label: "Profil Minat", icon: Compass, badge: "v2" },
+      { to: "/riasec/tes", label: "Tes Minat", icon: Sparkles },
       { to: "/ptn", label: "Database PTN", icon: GraduationCap },
       { to: "/jadwal", label: "Jadwal PTN & PTS", icon: CalendarDays },
       { to: "/asisten", label: "AI Assistant", icon: MessagesSquare },
@@ -272,10 +277,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   const visibleCategories = useMemo((): NavCategory[] => {
     if (!session) return [];
     if (session.role === "admin_bk" || session.role === "wali_kelas") {
-      return NAV_CATEGORIES;
+      return NAV_CATEGORIES.map((c) => ({
+        ...c,
+        items: c.items.filter((item) => item.to !== "/riasec/tes"),
+      })).filter((c) => c.items.length > 0);
     }
     // Khusus Siswa: hanya menu yang diizinkan dalam 1 grup rapi
-    const allowed = ["/nilai", "/tka", "/tryout", "/prediksi", "/ptn", "/jadwal"];
+    const allowed = ["/nilai", "/tka", "/tryout", "/prediksi", "/riasec/tes", "/ptn", "/jadwal"];
     const siswaItems = ALL_NAV_FLAT.filter((item) => allowed.includes(item.to));
     return [
       {

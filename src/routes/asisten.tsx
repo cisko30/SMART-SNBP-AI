@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   CheckCircle2,
   Key,
@@ -17,6 +17,7 @@ import { getRekap, prediksi, rekomendasiAlternatif } from "@/lib/analysis";
 import { PRODI_LIST, PTN_LIST, ptnById } from "@/lib/data";
 import { SEMESTER_TERAKHIR } from "@/lib/data";
 import { tanyaGeminiAsistenBK } from "@/lib/gemini";
+import { dengarSemuaHasil, type RiasecHasilDoc } from "@/lib/riasec-firestore";
 
 export const Route = createFileRoute("/asisten")({
   head: () => ({
@@ -212,6 +213,8 @@ function jawab(q: string): Pesan {
 function Asisten() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [riasecSemua, setRiasecSemua] = useState<RiasecHasilDoc[]>([]);
+  useEffect(() => dengarSemuaHasil(setRiasecSemua), []);
   const [pesan, setPesan] = useState<Pesan[]>([
     {
       role: "ai",
@@ -239,9 +242,23 @@ function Asisten() {
     try {
       const fallbackLocal = jawab(q);
 
+      const latestBySiswa = new Map<string, string>();
+      for (const h of riasecSemua) {
+        if (!h.flagTesUlang) latestBySiswa.set(h.siswaId, h.kode);
+      }
+      const riasecSummary =
+        latestBySiswa.size > 0
+          ? getRekap()
+              .filter((r) => latestBySiswa.has(r.siswa.id))
+              .slice(0, 12)
+              .map((r) => `${r.siswa.nama}: ${latestBySiswa.get(r.siswa.id)}`)
+              .join(", ")
+          : undefined;
+
       const geminiText = await tanyaGeminiAsistenBK({
         pertanyaan: q,
         riwayat: riwayatTerkini,
+        konteksTambahan: riasecSummary,
       });
 
       if (geminiText) {

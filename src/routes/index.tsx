@@ -40,6 +40,7 @@ import { useAuth } from "@/lib/auth";
 import { getNilaiVersion, subscribeNilai } from "@/lib/import-nilai";
 import { JADWAL_PTN_PTS, evaluateStatusJadwal } from "@/lib/jadwal";
 import { getRekap, prediksi } from "@/lib/analysis";
+import { KartuRingkasV2 } from "@/components/riasec/KartuRingkasV2";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -267,6 +268,10 @@ function Dashboard() {
           icon={<AlertTriangle className="size-4.5" />}
           tone="warning"
         />
+      </div>
+
+      <div className="mt-5">
+        <KartuRingkasV2 />
       </div>
 
       <div className="mt-6 grid gap-5 xl:grid-cols-3">

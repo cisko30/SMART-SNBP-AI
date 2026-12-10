@@ -45,7 +45,8 @@ service cloud.firestore {
           'nilai_override',
           'tka',
           'pemetaan',
-          'student_passwords'
+          'student_passwords',
+          'jadwal_custom'
         ]
         && request.resource.data is map;
     }
@@ -69,6 +70,48 @@ service cloud.firestore {
     match /backup_logs/{logId} {
       allow read, write: if isAllowedAppClient()
         && request.resource.data is map;
+    }
+
+    // 7. Koleksi v2.0 — RIASEC, Seleksi, Konseling, Ruang Pemantauan, Persetujuan & Kode Prodi
+    match /riasecSesi/{id} {
+      allow read: if isAllowedAppClient();
+      allow write: if isAllowedAppClient() && request.resource.data is map;
+    }
+    match /riasecHasil/{id} {
+      allow read: if isAllowedAppClient();
+      allow write: if isAllowedAppClient()
+        && request.resource.data is map
+        && request.resource.data.siswaId is string;
+    }
+    match /psikotes/{siswaId} {
+      allow read: if isAllowedAppClient();
+      allow write: if isAllowedAppClient() && request.resource.data is map;
+    }
+    match /seleksiStatus/{siswaId} {
+      allow read: if isAllowedAppClient();
+      allow write: if isAllowedAppClient()
+        && request.resource.data is map
+        && request.resource.data.siswaId is string;
+    }
+    match /konseling/{id} {
+      allow read: if isAllowedAppClient();
+      allow write: if isAllowedAppClient()
+        && request.resource.data is map
+        && request.resource.data.siswaId is string;
+    }
+    match /ruangTersimpan/{id} {
+      allow read: if isAllowedAppClient();
+      allow write: if isAllowedAppClient()
+        && request.resource.data is map
+        && request.resource.data.pemilik is string;
+    }
+    match /persetujuan/{siswaId} {
+      allow read: if isAllowedAppClient();
+      allow write: if isAllowedAppClient() && request.resource.data is map;
+    }
+    match /prodi/{prodiId} {
+      allow read: if isAllowedAppClient();
+      allow write: if isAllowedAppClient() && request.resource.data is map;
     }
 
     // Tolak koleksi lain di luar skema resmi SMART-SNBP-AI

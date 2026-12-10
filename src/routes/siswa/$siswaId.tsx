@@ -60,6 +60,17 @@ import {
 } from "@/lib/data";
 import { getNilaiVersion, subscribeNilai } from "@/lib/import-nilai";
 import { exportCSV, printReport } from "@/lib/export";
+import { ProfilIndividu } from "@/routes/riasec.index";
+import { NAMA_TIPE, ringkasProfil, type Skor, type Tipe } from "@/lib/riasec";
+import { LABEL_SISWA, LABEL_SUBKELOMPOK } from "@/lib/seleksi";
+import {
+  dengarHasilSiswa,
+  dengarKonseling,
+  dengarSeleksi,
+  type KonselingDoc,
+  type RiasecHasilDoc,
+  type SeleksiStatusDoc,
+} from "@/lib/riasec-firestore";
 
 export const Route = createFileRoute("/siswa/$siswaId")({
   head: ({ params }) => {
@@ -191,6 +202,29 @@ function DetailSiswa() {
   const [editSukses, setEditSukses] = useState(false);
 
   const isGuruBK = session?.role === "admin_bk";
+
+  const [detailTab, setDetailTab] = useState<"akademik" | "minat" | "pemantauan">("akademik");
+  const [riasecHasil, setRiasecHasil] = useState<RiasecHasilDoc[]>([]);
+  const [seleksiMap, setSeleksiMap] = useState<Map<string, SeleksiStatusDoc>>(new Map());
+  const [konselingList, setKonselingList] = useState<KonselingDoc[]>([]);
+
+  useEffect(() => dengarHasilSiswa(s.id, setRiasecHasil), [s.id]);
+  useEffect(() => dengarSeleksi(setSeleksiMap), []);
+  useEffect(
+    () => dengarKonseling(setKonselingList, !isGuruBK),
+    [isGuruBK],
+  );
+
+  const seleksiSiswa = seleksiMap.get(s.id);
+  const konselingSiswa = useMemo(
+    () => konselingList.filter((k) => k.siswaId === s.id),
+    [konselingList, s.id],
+  );
+  const profilMinat = useMemo(() => {
+    const valid = riasecHasil.filter((h) => !h.flagTesUlang);
+    const last = valid.at(-1);
+    return last ? ringkasProfil(last.skor as Skor, last.skorMentah as Skor) : null;
+  }, [riasecHasil]);
 
   const handleSimpanEdit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -395,6 +429,32 @@ function DetailSiswa() {
         </Panel>
 
         <div className="space-y-5 xl:col-span-3">
+          {/* Tab Detail Profil Siswa */}
+          <div className="flex flex-wrap gap-2 border-b border-border/70 pb-3">
+            {(
+              [
+                { id: "akademik", label: "Akademik & Nilai" },
+                { id: "minat", label: `Profil Minat${profilMinat ? ` (${profilMinat.kode})` : ""}` },
+                { id: "pemantauan", label: "Pemantauan & Konseling" },
+              ] as const
+            ).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setDetailTab(t.id)}
+                className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
+                  detailTab === t.id
+                    ? "bg-primary text-primary-foreground shadow-xs"
+                    : "bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          {detailTab === "akademik" && (
+            <>
           {rekap.eligible === "Diskualifikasi (Ada SP)" && (
             <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-4 text-xs text-rose-900 dark:text-rose-200 shadow-sm animate-in fade-in">
               <div className="flex items-center gap-2 font-bold text-rose-700 dark:text-rose-300">
@@ -640,6 +700,132 @@ function DetailSiswa() {
               </div>
             </Panel>
           </div>
+            </>
+          )}
+
+          {detailTab === "minat" && (
+            <Panel
+              title="Profil Minat Karir (RIASEC)"
+              description="Riwayat hasil tes minat RIASEC dan skor per dimensi R-I-A-S-E-C"
+            >
+              {riasecHasil.length > 0 ? (
+                <div className="space-y-4">
+                  <ProfilIndividu hasil={riasecHasil} nama={s.nama} />
+                  {profilMinat && (
+                    <div className="rounded-xl border border-border/70 bg-muted/30 p-3 text-xs">
+                      <p className="font-semibold text-foreground">
+                        Kode Holland Terkini: {profilMinat.kode} (
+                        {profilMinat.kode
+                          .split("")
+                          .map((c) => NAMA_TIPE[c as Tipe].nama)
+                          .join(" – ")}
+                        )
+                      </p>
+                      <p className="mt-1 text-muted-foreground">
+                        Diferensiasi: {profilMinat.diferensiasi} (
+                        {profilMinat.profilDatar ? "Profil datar — perlu eksplorasi lanjutan" : "Terarah"}) ·
+                        Konsistensi: {profilMinat.konsistensi}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Siswa belum memiliki hasil tes minat RIASEC.
+                </p>
+              )}
+            </Panel>
+          )}
+
+          {detailTab === "pemantauan" && (
+            <div className="space-y-5">
+              <Panel
+                title="Status Pemantauan & Seleksi"
+                description="Tahap seleksi, jalur yang direncanakan, dan riwayat pembaruan"
+              >
+                <div className="grid gap-3 sm:grid-cols-3 text-xs">
+                  <div className="rounded-xl border border-border/70 p-3">
+                    <p className="text-muted-foreground">Status Kelompok</p>
+                    <p className="mt-1 font-bold text-foreground">
+                      {isSiswa
+                        ? showEligible
+                          ? LABEL_SISWA[seleksiSiswa?.subKelompok ?? "C"]
+                          : LABEL_SISWA.C
+                        : LABEL_SUBKELOMPOK[seleksiSiswa?.subKelompok ?? "C"]}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-border/70 p-3">
+                    <p className="text-muted-foreground">Tahap Seleksi</p>
+                    <p className="mt-1 font-bold text-foreground">
+                      {isSiswa && !showEligible && seleksiSiswa?.tahapSeleksi === "Tidak Eligible"
+                        ? "Menunggu Pengumuman"
+                        : (seleksiSiswa?.tahapSeleksi ?? "Belum Ditentukan")}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-border/70 p-3">
+                    <p className="text-muted-foreground">Jalur Rencana</p>
+                    <p className="mt-1 font-bold text-foreground">
+                      {seleksiSiswa?.jalurRencana?.length
+                        ? seleksiSiswa.jalurRencana.join(", ")
+                        : "Belum dipilih"}
+                    </p>
+                  </div>
+                </div>
+
+                {seleksiSiswa?.riwayat && seleksiSiswa.riwayat.length > 0 && (
+                  <div className="mt-4">
+                    <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      Riwayat Tahap Seleksi
+                    </h4>
+                    <ul className="space-y-1.5 text-xs">
+                      {seleksiSiswa.riwayat.slice().reverse().map((rw, idx) => (
+                        <li key={idx} className="rounded-lg border border-border/60 px-3 py-2">
+                          <span className="font-semibold">{rw.dari} → {rw.ke}</span>{" "}
+                          <span className="text-muted-foreground">
+                            oleh {rw.oleh}
+                            {rw.catatan ? ` · ${rw.catatan}` : ""}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </Panel>
+
+              <Panel
+                title="Catatan Konseling"
+                description={
+                  isGuruBK
+                    ? "Menampilkan seluruh catatan umum & rahasia BK"
+                    : "Menampilkan catatan konseling umum"
+                }
+              >
+                {konselingSiswa.length > 0 ? (
+                  <ul className="space-y-2 text-xs">
+                    {konselingSiswa.map((k) => (
+                      <li key={k.id} className="rounded-xl border border-border/70 p-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-bold text-foreground">{k.topik}</span>
+                          <div className="flex items-center gap-1.5">
+                            {k.kerahasiaan === "rahasia" && (
+                              <Pill tone="danger">Rahasia BK</Pill>
+                            )}
+                            <Pill tone={k.status === "Selesai" ? "success" : "warning"}>{k.status}</Pill>
+                          </div>
+                        </div>
+                        <p className="mt-1.5 text-muted-foreground leading-relaxed">{k.catatan}</p>
+                        <p className="mt-1 text-[11px] text-muted-foreground/80">
+                          Oleh {k.oleh} · Jenis: {k.jenis}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-muted-foreground">Belum ada catatan konseling tercatat.</p>
+                )}
+              </Panel>
+            </div>
+          )}
         </div>
       </div>
 

@@ -47,6 +47,7 @@ import {
   type StatusSP,
 } from "@/lib/data";
 import { exportCSV } from "@/lib/export";
+import { dengarPersetujuan, simpanPersetujuan, type PersetujuanDoc } from "@/lib/riasec-firestore";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -92,6 +93,11 @@ function DaftarSiswa() {
 
   // Reaktivitas terhadap perubahan/penghapusan siswa
   const [siswaVersion, setSiswaVersion] = useState(0);
+  const [persetujuanMap, setPersetujuanMap] = useState<Map<string, PersetujuanDoc>>(new Map());
+  useEffect(() => {
+    if (!isGuruBK) return;
+    return dengarPersetujuan(setPersetujuanMap);
+  }, [isGuruBK]);
   useEffect(() => {
     return subscribeSiswa(() => {
       setSiswaVersion((v) => v + 1);
@@ -490,6 +496,7 @@ function DaftarSiswa() {
                 <th className="px-3 py-2.5">Mapel Terkuat</th>
                 <th className="px-3 py-2.5">Kedisiplinan</th>
                 <th className="px-3 py-2.5">Status SNBP</th>
+                {isGuruBK && <th className="px-3 py-2.5">Persetujuan Ortu</th>}
                 <th className="px-3 py-2.5 text-center">Aksi</th>
               </tr>
             </thead>
@@ -582,6 +589,33 @@ function DaftarSiswa() {
                         <Pill tone="muted">Disembunyikan</Pill>
                       )}
                     </td>
+                    {isGuruBK && (
+                      <td className="px-3 py-2">
+                        {(() => {
+                          const p = persetujuanMap.get(r.siswa.id);
+                          const disetujui = Boolean(p?.ortuSetuju);
+                          return (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void simpanPersetujuan(r.siswa.id, {
+                                  ortuSetuju: !disetujui,
+                                  cakupan: ["konseling", "riset"],
+                                })
+                              }
+                              title="Klik untuk mencatat / mengubah status persetujuan orang tua (Konseling & Riset)"
+                              className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+                                disetujui
+                                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                                  : "border-border bg-muted/60 text-muted-foreground hover:bg-muted"
+                              }`}
+                            >
+                              {disetujui ? "✓ Setuju Ortu" : "Belum Setuju"}
+                            </button>
+                          );
+                        })()}
+                      </td>
+                    )}
                     <td className="px-3 py-2 text-center">
                       <div className="flex items-center justify-center gap-1">
                         <Button
@@ -622,7 +656,7 @@ function DaftarSiswa() {
               })}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={12} className="px-4 py-8 text-center text-xs text-muted-foreground">
+                  <td colSpan={isGuruBK ? 13 : 12} className="px-4 py-8 text-center text-xs text-muted-foreground">
                     Tidak ada siswa yang sesuai dengan filter pencarian.
                   </td>
                 </tr>
