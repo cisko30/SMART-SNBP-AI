@@ -115,6 +115,48 @@ service cloud.firestore {
       allow write: if isAllowedAppClient() && request.resource.data is map;
     }
 
+    // 8. Koleksi v3.0 — Psikotes, Well-Being Care (BK-only UI guard), Parent Alignment, SNBT, Alternatif & Finance
+    match /psikotes_records/{siswaId} {
+      allow read: if isAllowedAppClient();
+      allow write: if isAllowedAppClient() && request.resource.data is map;
+    }
+    match /monitoring_rooms/{roomId} {
+      allow read: if isAllowedAppClient();
+      allow write: if isAllowedAppClient() && request.resource.data is map;
+    }
+    match /counseling_logs/{logId} {
+      allow read: if isAllowedAppClient();
+      allow write: if isAllowedAppClient()
+        && request.resource.data is map
+        && request.resource.data.siswaId is string;
+    }
+    match /snbt_strategy_plans/{siswaId} {
+      allow read: if isAllowedAppClient();
+      allow write: if isAllowedAppClient() && request.resource.data is map;
+    }
+    match /alternative_pathways/{siswaId} {
+      allow read: if isAllowedAppClient();
+      allow write: if isAllowedAppClient() && request.resource.data is map;
+    }
+    match /wellbeing_checkins/{docId} {
+      allow read: if isAllowedAppClient();
+      allow write: if isAllowedAppClient()
+        && request.resource.data is map
+        && request.resource.data.siswaId is string;
+    }
+    match /parent_alignment/{siswaId} {
+      allow read: if isAllowedAppClient();
+      allow write: if isAllowedAppClient() && request.resource.data is map;
+    }
+    match /ptn_prodi_finance/{prodiId} {
+      allow read: if isAllowedAppClient();
+      allow write: if isAllowedAppClient() && request.resource.data is map;
+    }
+    match /live_sync_staging/{id} {
+      allow read: if isAllowedAppClient();
+      allow write: if isAllowedAppClient() && request.resource.data is map;
+    }
+
     // Tolak koleksi lain di luar skema resmi SMART-SNBP-AI
     match /{document=**} {
       allow read, write: if false;

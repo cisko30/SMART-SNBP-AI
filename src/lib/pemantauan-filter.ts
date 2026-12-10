@@ -3,6 +3,7 @@
 import type { SubKelompok, TahapSeleksi, Jalur, StatusSP } from "./seleksi";
 import type { Tipe, KategoriKongruensi, Konsistensi } from "./riasec";
 import type { TingkatRisiko } from "./risiko";
+import type { CareFlag, ExpectationGapLevel } from "@/types/v3";
 
 export type StatusKonseling = "Belum" | "Terjadwal" | "Selesai" | "Perlu tindak lanjut";
 export type KelengkapanTes = "Lengkap" | "Sebagian" | "Belum" | "Perlu tes ulang";
@@ -70,6 +71,19 @@ export interface BarisPemantauan {
   kodeXII?: string | null;
   diferensiasi?: number | null;
   konsistensiRiasec?: Konsistensi | null;
+  // ---- Field Ekosistem Care, Psikotes & Pasca-SNBP (v3.0) ----
+  careFlags?: CareFlag[];
+  dalamPendampinganBK?: boolean;
+  gayaBelajar?: "Visual" | "Auditori" | "Kinestetik" | "Campuran" | null;
+  iqCategory?: string | null;
+  iqScore?: number | null;
+  expectationGap?: ExpectationGapLevel | null;
+  firstGen?: boolean;
+  maxUktOrtu?: number | null;
+  jalurUtamaV3?: string | null;
+  wellbeingMoodTerakhir?: 1 | 2 | 3 | 4 | null;
+  selfEfficacyTerakhir?: number | null;
+  stresorUtama?: string | null;
 }
 
 export interface FilterPemantauan {
@@ -88,17 +102,21 @@ export interface FilterPemantauan {
   kelengkapanBerkas?: ("Lengkap 5 Sem" | "Belum Lengkap")[];
   regulasiWilayah?: ("Patuh Jabar" | "Perlu Perbaiki" | "Belum pilih")[];
   persetujuan?: ("Disetujui" | "Belum")[];
+  careFlags?: CareFlag[];
+  gayaBelajar?: ("Visual" | "Auditori" | "Kinestetik" | "Campuran")[];
+  parentGap?: ExpectationGapLevel[];
 }
 
 const ARRAY_KEYS = [
   "angkatan", "tingkat", "rombel", "jurusan", "waliKelas", "ruangTO", "subKelompok", "tahap", "jalur", "huruf",
   "kongruensi", "diferensiasi", "kelengkapanTes", "minatBerubah", "subtesTerlemah", "peluang", "sp", "konseling",
   "risiko", "pembiayaan", "jk", "lintasJurusan", "tka", "prestasi", "tren", "kelengkapanBerkas", "regulasiWilayah", "persetujuan",
+  "careFlags", "gayaBelajar", "parentGap",
 ] as const;
 const NUM_KEYS = ["raporMin", "raporMax", "peringkatMin", "peringkatMax", "toMin", "toMax"] as const;
 
-/** Filter yang hanya boleh dipakai Guru BK (PRD 9.6). */
-export const FILTER_KHUSUS_BK: (keyof FilterPemantauan)[] = ["sp", "persetujuan"];
+/** Filter yang hanya boleh dipakai Guru BK (PRD 9.6 & Privasi v3.0). */
+export const FILTER_KHUSUS_BK: (keyof FilterPemantauan)[] = ["sp", "persetujuan", "careFlags"];
 
 function inSet<T>(sel: T[] | undefined, v: T | null | undefined) { return !sel || sel.length === 0 || (v != null && sel.includes(v)); }
 function inRange(v: number | null, min?: number, max?: number) {
@@ -141,7 +159,10 @@ export function cocok(b: BarisPemantauan, f: FilterPemantauan): boolean {
     && inSet(f.pembiayaan, b.pembiayaan) && inSet(f.jk, b.jenisKelamin)
     && inSet(f.lintasJurusan, lintasVal) && inSet(f.tka, tkaVal) && inSet(f.prestasi, prestasiVal)
     && inSet(f.tren, b.trendLabel ?? null) && inSet(f.kelengkapanBerkas, berkasVal)
-    && inSet(f.regulasiWilayah, regVal) && inSet(f.persetujuan, setujuVal);
+    && inSet(f.regulasiWilayah, regVal) && inSet(f.persetujuan, setujuVal)
+    && (!f.careFlags?.length || f.careFlags.some((cf) => b.careFlags?.includes(cf)))
+    && inSet(f.gayaBelajar, b.gayaBelajar ?? null)
+    && inSet(f.parentGap, b.expectationGap ?? null);
 }
 
 export interface Pengguna { peran: "admin_bk" | "wali_kelas" | "siswa"; rombelBinaan?: string[] }
@@ -178,15 +199,20 @@ export function jumlahFilterAktif(f: FilterPemantauan) {
   return Object.entries(f).filter(([, v]) => (Array.isArray(v) ? v.length > 0 : v != null && v !== "")).length;
 }
 
-/** Ruang bawaan (PRD 9.3). */
+/** Ruang bawaan (9 Preset Smart Rooms PRD v3.0 Module D). */
 export const RUANG_BAWAAN: { id: string; nama: string; filter: FilterPemantauan }[] = [
+  { id: "validasi-eligible", nama: "Validasi Eligible SNBP", filter: { tingkat: ["XII"], subKelompok: ["A"], kongruensi: ["Rendah", "Belum ada"] } },
+  { id: "start-awal-snbt", nama: "Start Awal SNBT", filter: { tingkat: ["XII"], subKelompok: ["B1", "B2", "B3"], jalur: ["SNBT"] } },
+  { id: "transisi-cepat", nama: "Transisi Cepat Pasca-SNBP", filter: { tahap: ["Tidak Lolos SNBP"] } },
+  { id: "pejuang-ptkin", nama: "Pejuang SPAN & UM-PTKIN", filter: { jalur: ["SPAN-PTKIN", "UM-PTKIN"] } },
+  { id: "vokasi-kedinasan", nama: "Vokasi, Kedinasan & Mandiri", filter: { jalur: ["Mandiri", "Kedinasan"] } },
+  { id: "non-kuliah-gap", nama: "Karir Non-Kuliah & Gap Year", filter: { jalur: ["Kerja", "Wirausaha"] } },
+  { id: "mediasi-keluarga", nama: "Mediasi Keluarga (Gap Ortu)", filter: { parentGap: ["high_gap", "moderate_gap"] } },
+  { id: "care-priority", nama: "Care Priority / Silent Struggle", filter: { careFlags: ["high_stress", "silent_struggle"] } },
+  { id: "prioritas-kipk", nama: "Prioritas KIP-K & First-Gen", filter: { pembiayaan: ["KIP/PIP", "Minat KIP-K"] } },
   { id: "tidak-eligible", nama: "Semua Tidak Eligible", filter: { tingkat: ["XII"], subKelompok: ["B1", "B2", "B3"] } },
-  { id: "eligible-belum-final", nama: "Eligible belum finalisasi pilihan", filter: { tingkat: ["XII"], subKelompok: ["A"], tahap: ["Eligible"] } },
-  { id: "risiko-tinggi", nama: "Risiko tinggi", filter: { risiko: ["Tinggi"] } },
-  { id: "belum-tes", nama: "Belum tes RIASEC", filter: { kelengkapanTes: ["Belum", "Perlu tes ulang"] } },
-  { id: "lintas-kongruensi", nama: "Kongruensi rendah", filter: { kongruensi: ["Rendah"] } },
-  { id: "regulasi-jabar", nama: "Cek regulasi Jabar", filter: { regulasiWilayah: ["Perlu Perbaiki"] } },
-  { id: "transisi-snbt", nama: "Tidak lolos SNBP – transisi SNBT", filter: { tahap: ["Tidak Lolos SNBP"] } },
+  { id: "risiko-tinggi", nama: "Risiko Tinggi", filter: { risiko: ["Tinggi"] } },
+  { id: "belum-tes", nama: "Belum Tes RIASEC", filter: { kelengkapanTes: ["Belum", "Perlu tes ulang"] } },
 ];
 
 export function ringkasan(rows: BarisPemantauan[]) {

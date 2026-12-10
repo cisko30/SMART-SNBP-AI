@@ -97,7 +97,9 @@ export default {
       url.pathname.startsWith("/api") ||
       url.pathname.startsWith("/asisten") ||
       url.pathname.startsWith("/prediksi") ||
-      url.pathname.startsWith("/riasec/tes");
+      url.pathname.startsWith("/riasec/tes") ||
+      url.pathname.startsWith("/student-care") ||
+      url.pathname.startsWith("/parent-align");
 
     const rateLimit = checkRateLimit(clientIp, {
       limit: isSensitiveRoute ? 60 : 180, // 60 req/min untuk fitur sensitif, 180 untuk aset umum

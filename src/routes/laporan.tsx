@@ -1,5 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, useMemo, useEffect } from "react";
+import * as XLSX from "xlsx";
 import {
   Building2,
   CheckCircle2,
@@ -42,6 +43,8 @@ import {
   DEFAULT_PROFIL_SEKOLAH,
 } from "@/lib/data";
 import { DEFAULT_WALI_KELAS } from "@/lib/profil-sekolah";
+import { useDataV2 } from "@/lib/use-data-v2";
+import { bangunLaporanRiset, buatPaketEksporRiset } from "@/lib/riset-engine";
 
 export const Route = createFileRoute("/laporan")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -96,6 +99,7 @@ function Laporan() {
   const [showPreviewLaporan, setShowPreviewLaporan] = useState(false);
 
   const profil = useProfilSekolah();
+  const v2 = useDataV2();
   const [draftProfil, setDraftProfil] = useState<ProfilSekolah>(profil);
   const [pesanTersimpan, setPesanTersimpan] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -415,6 +419,58 @@ Siswa berisiko (Early Warning): ${risiko.length}`;
                 <p className="mt-3 text-xs text-muted-foreground">
                   Format cetak otomatis menggunakan Kop Surat resmi <strong>{profil.nama}</strong> dan kolom tanda tangan Guru BK & Kepala Sekolah.
                 </p>
+
+                <div className="mt-4 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3 text-xs space-y-2">
+                  <p className="font-semibold text-emerald-900 dark:text-emerald-200">
+                    Ekspor Riset RIASEC, Psikotes &amp; Ruang Pemantauan (v3.0)
+                  </p>
+                  <p className="text-muted-foreground">
+                    Tes RIASEC tercatat: <strong>{v2.baris.filter((b) => b.kodeRiasec).length}</strong>/{v2.baris.length} siswa · Psikotes: <strong>{v2.psikotesRecords.size}</strong> siswa · Parent Hub: <strong>{v2.parentAlignments.size}</strong> respon.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        const report = bangunLaporanRiset({
+                          baris: v2.baris,
+                          siswa: v2.siswa,
+                          hasil: v2.hasil,
+                          persetujuan: v2.persetujuan,
+                          psikotes: v2.psikotes,
+                          psikotesRecords: v2.psikotesRecords,
+                          parentAlignments: v2.parentAlignments,
+                          wellbeingBk: v2.wellbeingBk,
+                          snbtPlans: v2.snbtPlans,
+                          altPathways: v2.altPathways,
+                          prodiFinance: v2.prodiFinance,
+                          filter: {
+                            angkatan: [],
+                            jurusan: jurusan === "Semua" ? [] : [jurusan as "IPA" | "IPS"],
+                            hanyaSetuju: false,
+                            modeKelompok: "eligible",
+                            sertakanProyeksiEligible: true,
+                          },
+                        });
+                        const paket = buatPaketEksporRiset(report);
+                        const wb = XLSX.utils.book_new();
+                        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(paket.dataAnonim), "Data_Anonim");
+                        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(paket.komparasiSheet), "Komparasi");
+                        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(paket.korelasiSheet), "Korelasi");
+                        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(paket.psikometrikDanRegresiSheet), "Reliabilitas_Regresi");
+                        XLSX.writeFile(wb, `ekspor-riset-snbp-${new Date().toISOString().slice(0, 10)}.xlsx`);
+                      }}
+                    >
+                      <FileSpreadsheet className="mr-1 size-3.5" /> Ekspor Riset Anonim (.xlsx)
+                    </Button>
+                    <Link to="/riasec/riset" className="inline-flex items-center rounded-md border px-3 py-1.5 font-medium hover:bg-muted">
+                      Buka Pusat Riset →
+                    </Link>
+                    <Link to="/pemantauan" className="inline-flex items-center rounded-md border px-3 py-1.5 font-medium hover:bg-muted">
+                      Buka Ruang Pemantauan →
+                    </Link>
+                  </div>
+                </div>
               </Panel>
 
               <Panel title="Kirim via WhatsApp" description={`Pengirim: ${profil.guruBK}`}>

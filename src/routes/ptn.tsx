@@ -60,6 +60,15 @@ import {
   type KodeProdiOverride,
   type RiasecHasilDoc,
 } from "@/lib/riasec-firestore";
+import { defaultFinanceOfProdi, formatRupiah, formatRupiahJuta } from "@/lib/ptn-finance";
+import {
+  dengarSemuaProdiFinance,
+  dengarStagingLiveSync,
+  setStatusStaging,
+  simpanProdiFinance,
+  tambahStagingLiveSync,
+} from "@/lib/v3-store";
+import type { LiveSyncStagingItem, PtnProdiFinance } from "@/types/v3";
 import { exportCSV } from "@/lib/export";
 import { cn } from "@/lib/utils";
 
@@ -97,14 +106,24 @@ function HalamanPTN() {
   );
   const [riasecDocs, setRiasecDocs] = useState<RiasecHasilDoc[]>([]);
   const [hanyaCocokRiasec, setHanyaCocokRiasec] = useState(false);
+  const [tabPtn, setTabPtn] = useState<"katalog" | "pembiayaan" | "sync">("katalog");
+  const [wajibKipk, setWajibKipk] = useState(false);
+  const [maksUktJuta, setMaksUktJuta] = useState<string>("semua");
+  const [financeMap, setFinanceMap] = useState<Map<string, PtnProdiFinance>>(new Map());
+  const [stagingList, setStagingList] = useState<LiveSyncStagingItem[]>([]);
+  const [syncMsg, setSyncMsg] = useState("");
 
   useEffect(() => {
     loadMasterDataLocal();
     const u1 = subscribeSiswa(() => setMasterVer(getSiswaVersion()));
     const u2 = dengarKodeProdi((m) => setKodeOverrides(new Map(m)));
+    const u3 = dengarSemuaProdiFinance(setFinanceMap);
+    const u4 = dengarStagingLiveSync(setStagingList);
     return () => {
       u1();
       u2();
+      u3();
+      u4();
     };
   }, []);
 
@@ -308,7 +327,12 @@ function HalamanPTN() {
   // Reset ke halaman 1 saat filter berubah
   useEffect(() => {
     setHalaman(1);
-  }, [deferredQ, jenis, rumpun, provinsi, sortBy, perHalaman, hanyaCocokRiasec]);
+  }, [deferredQ, jenis, rumpun, provinsi, sortBy, perHalaman, hanyaCocokRiasec, wajibKipk, maksUktJuta]);
+
+  const getFinance = (p: JurusanPTN, ptn: PTN): PtnProdiFinance => {
+    const k = getKodeRiasec(p).kode ?? "";
+    return financeMap.get(p.id) ?? defaultFinanceOfProdi(p, ptn, k);
+  };
 
   // Aggregated Stats
   const stats = useMemo(() => {
@@ -344,6 +368,11 @@ function HalamanPTN() {
       if (hanyaCocokRiasec && siswaKodeRiasec) {
         const k = getKodeRiasec(p).kode;
         if (!k || skorKongruensi(siswaKodeRiasec, k) < 1.5) return false;
+      }
+      if (wajibKipk || maksUktJuta !== "semua") {
+        const fin = getFinance(p, ptn);
+        if (wajibKipk && !fin.acceptsKipk) return false;
+        if (maksUktJuta !== "semua" && fin.uktMax > Number(maksUktJuta) * 1_000_000) return false;
       }
       return true;
     })
@@ -449,6 +478,42 @@ function HalamanPTN() {
           </div>
         }
       />
+
+      {/* Tab Switcher Database PTN v3 (Katalog / Pembiayaan / Live Sync Staging) */}
+      <div className="mb-4 flex flex-wrap gap-2 border-b border-border/70 pb-2.5 text-xs">
+        <button
+          type="button"
+          onClick={() => setTabPtn("katalog")}
+          className={cn(
+            "rounded-lg px-3.5 py-2 font-semibold transition-colors",
+            tabPtn === "katalog" ? "bg-primary text-primary-foreground" : "bg-muted/60 text-muted-foreground hover:bg-muted",
+          )}
+        >
+          Katalog Daya Tampung &amp; RIASEC
+        </button>
+        <button
+          type="button"
+          onClick={() => setTabPtn("pembiayaan")}
+          className={cn(
+            "rounded-lg px-3.5 py-2 font-semibold transition-colors",
+            tabPtn === "pembiayaan" ? "bg-primary text-primary-foreground" : "bg-muted/60 text-muted-foreground hover:bg-muted",
+          )}
+        >
+          Pembiayaan Kampus (UKT, IPI &amp; KIP-K)
+        </button>
+        {session?.role === "admin_bk" && (
+          <button
+            type="button"
+            onClick={() => setTabPtn("sync")}
+            className={cn(
+              "rounded-lg px-3.5 py-2 font-semibold transition-colors",
+              tabPtn === "sync" ? "bg-primary text-primary-foreground" : "bg-muted/60 text-muted-foreground hover:bg-muted",
+            )}
+          >
+            Staging Live Sync ({stagingList.filter((x) => x.status === "pending").length} Pending)
+          </button>
+        )}
+      </div>
 
       {/* Ringkasan Patokan Statistik */}
       <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -589,6 +654,25 @@ function HalamanPTN() {
             <Select label="Rumpun" value={rumpun} onChange={setRumpun} options={["Semua", "Saintek", "Soshum"]} />
             <Select label="Provinsi" value={provinsi} onChange={setProvinsi} options={["Semua", ...provinsiList]} />
           </div>
+          <div className="flex flex-wrap items-center gap-3 border-t border-border/60 pt-2.5 text-xs">
+            <label className="flex items-center gap-1.5 font-medium">
+              <input type="checkbox" checked={wajibKipk} onChange={(e) => setWajibKipk(e.target.checked)} />
+              Hanya Prodi Terima KIP-K
+            </label>
+            <label className="flex items-center gap-1.5 font-medium">
+              <span className="text-muted-foreground">Batas UKT Maks:</span>
+              <select
+                value={maksUktJuta}
+                onChange={(e) => setMaksUktJuta(e.target.value)}
+                className="rounded-md border bg-background px-2 py-1 text-xs"
+              >
+                <option value="semua">Semua UKT</option>
+                <option value="5">≤ Rp 5 jt / semester</option>
+                <option value="8">≤ Rp 8 jt / semester</option>
+                <option value="12">≤ Rp 12 jt / semester</option>
+              </select>
+            </label>
+          </div>
           {siswaKodeRiasec && (
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5 text-xs">
               <span className="text-muted-foreground">
@@ -611,7 +695,200 @@ function HalamanPTN() {
         </div>
       </Panel>
 
-      {/* Tabel Utama Program Studi */}
+      {/* Tabel Pembiayaan Kampus atau Staging Live Sync */}
+      {tabPtn === "pembiayaan" ? (
+        <Panel
+          title="Estimasi Pembiayaan Kuliah (UKT, IPI Mandiri, Biaya Hidup & KIP-K)"
+          description={`${rows.length} prodi ditampilkan · Guru BK dapat menyesuaikan nominal sesuai edaran resmi kampus.`}
+        >
+          <div className="max-h-[70vh] overflow-auto rounded-xl border border-border">
+            <table className="w-full min-w-[920px] text-xs">
+              <thead className="sticky top-0 bg-muted z-10 text-left">
+                <tr>
+                  <th className="p-2.5">PTN &amp; Kota</th>
+                  <th className="p-2.5">Program Studi</th>
+                  <th className="p-2.5">UKT Min – Maks / Sem</th>
+                  <th className="p-2.5">IPI Mandiri</th>
+                  <th className="p-2.5">Biaya Hidup / Bln</th>
+                  <th className="p-2.5">KIP-K</th>
+                  <th className="p-2.5">Sumber</th>
+                  {session?.role === "admin_bk" && <th className="p-2.5 text-right">Edit</th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {paginatedRows.map(({ prodi, ptn }) => {
+                  const fin = getFinance(prodi, ptn);
+                  return (
+                    <tr key={prodi.id} className="hover:bg-muted/30">
+                      <td className="p-2.5">
+                        <b>{ptn.singkatan}</b>
+                        <span className="block text-muted-foreground">{ptn.provinsi}</span>
+                      </td>
+                      <td className="p-2.5 font-medium">{prodi.nama}</td>
+                      <td className="p-2.5 tabular-nums">
+                        {formatRupiahJuta(fin.uktMin)} – <b>{formatRupiahJuta(fin.uktMax)}</b>
+                      </td>
+                      <td className="p-2.5 tabular-nums">
+                        {formatRupiahJuta(fin.ipiMandiriMin)} – {formatRupiahJuta(fin.ipiMandiriMax)}
+                      </td>
+                      <td className="p-2.5 tabular-nums">{formatRupiah(fin.estimatedMonthlyLivingCost)}</td>
+                      <td className="p-2.5">
+                        <Pill tone={fin.acceptsKipk ? "success" : "muted"}>
+                          {fin.acceptsKipk ? "Terima KIP-K" : "Non-KIPK"}
+                        </Pill>
+                      </td>
+                      <td className="p-2.5 text-muted-foreground">{fin.dataSource}</td>
+                      {session?.role === "admin_bk" && (
+                        <td className="p-2.5 text-right">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nextUkt = window.prompt(`UKT Maksimal (Rupiah) untuk ${prodi.nama}:`, String(fin.uktMax));
+                              if (nextUkt != null && Number.isFinite(Number(nextUkt))) {
+                                void simpanProdiFinance({
+                                  ...fin,
+                                  uktMax: Number(nextUkt),
+                                  lastSyncedAt: new Date().toISOString(),
+                                  dataSource: "Pembaruan Manual BK",
+                                });
+                              }
+                            }}
+                            className="rounded border px-2 py-0.5 hover:bg-muted"
+                          >
+                            Edit UKT
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Panel>
+      ) : tabPtn === "sync" && session?.role === "admin_bk" ? (
+        <Panel
+          title="Staging Live Sync Queue (Verifikasi Admin BK Sebelum Publikasi)"
+          description="Menampung pembaruan kuota SNPMB, peminat, dan pembiayaan PTN agar tervalidasi BK sebelum menimpa katalog aktif."
+        >
+          <div className="space-y-4 text-sm">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                onClick={async () => {
+                  const sample = PRODI_LIST.slice(0, 5).map((p) => {
+                    const ptn = ptnById(p.ptnId);
+                    return {
+                      prodiId: p.id,
+                      ptnSingkatan: ptn?.singkatan ?? p.ptnId.toUpperCase(),
+                      prodiNama: p.nama,
+                      kuotaBaru: p.kuotaSnbp + 2,
+                      peminatBaru: Math.round(p.peminatSekarang * 1.04),
+                      uktMaxBaru: getFinance(p, ptn!).uktMax,
+                      acceptsKipkBaru: true,
+                      dataSource: "Sinkronisasi Uji Portal SNPMB 2027",
+                      stagedAt: new Date().toISOString(),
+                      status: "pending" as const,
+                    };
+                  });
+                  await tambahStagingLiveSync(sample);
+                  setSyncMsg("5 usulan pembaruan PTN ditambahkan ke antrean staging.");
+                }}
+              >
+                + Tarik Pembaruan ke Antrean Staging
+              </Button>
+              {syncMsg && <span className="text-xs text-emerald-700">{syncMsg}</span>}
+            </div>
+
+            {stagingList.length === 0 ? (
+              <p className="text-xs text-muted-foreground">Belum ada antrean staging pembaruan data PTN.</p>
+            ) : (
+              <div className="overflow-auto rounded-lg border">
+                <table className="w-full text-xs">
+                  <thead className="bg-muted text-left">
+                    <tr>
+                      <th className="p-2">PTN · Prodi</th>
+                      <th className="p-2">Kuota Baru</th>
+                      <th className="p-2">Peminat Baru</th>
+                      <th className="p-2">UKT Maks</th>
+                      <th className="p-2">Sumber &amp; Waktu</th>
+                      <th className="p-2">Status</th>
+                      <th className="p-2 text-right">Verifikasi BK</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {stagingList.map((st) => (
+                      <tr key={st.id}>
+                        <td className="p-2 font-medium">{st.ptnSingkatan} · {st.prodiNama}</td>
+                        <td className="p-2">{st.kuotaBaru ?? "—"}</td>
+                        <td className="p-2">{st.peminatBaru?.toLocaleString() ?? "—"}</td>
+                        <td className="p-2">{st.uktMaxBaru ? formatRupiahJuta(st.uktMaxBaru) : "—"}</td>
+                        <td className="p-2 text-muted-foreground">
+                          {st.dataSource} · {new Date(st.stagedAt).toLocaleDateString("id-ID")}
+                        </td>
+                        <td className="p-2">
+                          <Pill tone={st.status === "approved" ? "success" : st.status === "rejected" ? "danger" : "warning"}>
+                            {st.status}
+                          </Pill>
+                        </td>
+                        <td className="p-2 text-right space-x-1">
+                          {st.status === "pending" && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const orig = PRODI_LIST.find((p) => p.id === st.prodiId);
+                                  if (orig) {
+                                    await upsertProdi({
+                                      id: orig.id,
+                                      ptnId: orig.ptnId,
+                                      nama: orig.nama,
+                                      rumpun: orig.rumpun,
+                                      kuotaSnbp: st.kuotaBaru ?? orig.kuotaSnbp,
+                                      peminat: st.peminatBaru ?? orig.peminat,
+                                      gradeSekarang: orig.gradeSekarang,
+                                      mapelPendukung: orig.mapelPendukung,
+                                      portofolio: orig.portofolio,
+                                      akreditasi: st.akreditasiBaru ?? orig.akreditasi,
+                                      jenjang: orig.jenjang ?? "S1",
+                                    });
+                                    const ptn = ptnById(orig.ptnId);
+                                    const baseFin = getFinance(orig, ptn!);
+                                    await simpanProdiFinance({
+                                      ...baseFin,
+                                      uktMax: st.uktMaxBaru ?? baseFin.uktMax,
+                                      acceptsKipk: st.acceptsKipkBaru ?? baseFin.acceptsKipk,
+                                      lastSyncedAt: new Date().toISOString(),
+                                      dataSource: st.dataSource,
+                                    });
+                                  }
+                                  await setStatusStaging(st.id, "approved");
+                                  setSyncMsg(`${st.prodiNama} dipublikasikan ke katalog aktif.`);
+                                }}
+                                className="rounded bg-emerald-600 px-2 py-0.5 text-white hover:bg-emerald-700"
+                              >
+                                Publikasikan
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setStatusStaging(st.id, "rejected")}
+                                className="rounded border px-2 py-0.5 hover:bg-muted"
+                              >
+                                Tolak
+                              </button>
+                            </>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </Panel>
+      ) : (
+      /* Tabel Utama Program Studi */
       <Panel
         title="Daftar Program Studi & Patokan Kelolosan"
         description={`${rows.length} prodi ditampilkan • Mode: ${modeTahun === "komparasi"
@@ -745,10 +1022,17 @@ function HalamanPTN() {
                           </span>
                         )}
                       </div>
-                      <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-muted-foreground">
+                      <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-muted-foreground flex-wrap">
                         <span>SNBT: {prodi.kuotaSnbt}</span>
                         <span>•</span>
                         <span>Mandiri: {prodi.kuotaMandiri}</span>
+                        <span>•</span>
+                        <span>UKT s/d {formatRupiahJuta(getFinance(prodi, ptn).uktMax)}</span>
+                        {getFinance(prodi, ptn).acceptsKipk && (
+                          <span className="rounded bg-emerald-500/15 px-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                            KIP-K
+                          </span>
+                        )}
                       </div>
                     </td>
 
@@ -1056,6 +1340,7 @@ function HalamanPTN() {
           </div>
         )}
       </Panel>
+      )}
 
       {/* Jejak Alumni */}
       <Panel

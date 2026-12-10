@@ -1,0 +1,229 @@
+// /parent-align — Parent Alignment Hub tanpa login (untuk dibagikan ke WhatsApp orang tua) + 1-Page Parent PDF (v3.0).
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { SISWA, getProfilSekolah } from "@/lib/data";
+import { getPilihanTargetSiswa } from "@/lib/adapter-v1";
+import { printReport } from "@/lib/export";
+import { defaultFinanceOfProdi, formatRupiah } from "@/lib/ptn-finance";
+import { ptnById, PRODI_LIST } from "@/lib/data";
+import {
+  dengarSemuaParentAlignment,
+  hitungExpectationGap,
+  simpanParentAlignment,
+} from "@/lib/v3-store";
+import type { ParentAlignment } from "@/types/v3";
+
+export const Route = createFileRoute("/parent-align")({
+  validateSearch: (s: Record<string, unknown>) => ({
+    siswa: typeof s.siswa === "string" ? s.siswa : undefined,
+  }),
+  component: HalamanParentAlign,
+});
+
+function HalamanParentAlign() {
+  const { siswa: siswaIdParam } = Route.useSearch();
+  const profil = getProfilSekolah();
+  const siswaTarget = SISWA.find((s) => s.id === siswaIdParam) ?? SISWA[0];
+  const siswaId = siswaTarget?.id ?? "";
+  // Untuk keamanan tanpa login, hanya tampilkan nama depan + kelas
+  const namaSamaran = siswaTarget
+    ? `${siswaTarget.nama.split(" ").slice(0, 2).join(" ")} (${siswaTarget.kelas})`
+    : "Peserta Didik";
+
+  const [existingMap, setExistingMap] = useState<Map<string, ParentAlignment>>(new Map());
+  useEffect(() => dengarSemuaParentAlignment(setExistingMap), []);
+
+  const [parentName, setParentName] = useState("");
+  const [expectedPath, setExpectedPath] = useState("SNBP / SNBT PTN");
+  const [allowedRadius, setAllowedRadius] = useState<ParentAlignment["allowedRadius"]>("jawa_barat");
+  const [maxUkt, setMaxUkt] = useState(5_000_000);
+  const [biggestConcern, setBiggestConcern] = useState("");
+  const [isFirstGen, setIsFirstGen] = useState(false);
+  const [hasKipk, setHasKipk] = useState(false);
+  const [savedDoc, setSavedDoc] = useState<ParentAlignment | null>(null);
+
+  useEffect(() => {
+    const ex = existingMap.get(siswaId);
+    if (ex) {
+      setParentName(ex.parentName ?? "");
+      setExpectedPath(ex.parentExpectedPath);
+      setAllowedRadius(ex.allowedRadius);
+      setMaxUkt(ex.maxAffordableUkt);
+      setBiggestConcern(ex.biggestConcern ?? "");
+      setIsFirstGen(ex.isFirstGenCollege);
+      setHasKipk(ex.hasKipkEligibility);
+      setSavedDoc(ex);
+    }
+  }, [existingMap, siswaId]);
+
+  const savedTarget = getPilihanTargetSiswa(siswaId);
+  const p1Prodi = savedTarget?.p1ProdiId ? PRODI_LIST.find((p) => p.id === savedTarget.p1ProdiId) : undefined;
+  const p1Ptn = p1Prodi ? ptnById(p1Prodi.ptnId) : undefined;
+  const finP1 = p1Prodi ? defaultFinanceOfProdi(p1Prodi, p1Ptn) : undefined;
+
+  async function submitForm(e: React.FormEvent) {
+    e.preventDefault();
+    const gap = hitungExpectationGap({
+      parentExpectedPath: expectedPath,
+      studentPrimaryPath: p1Prodi ? "SNBP" : undefined,
+      allowedRadius,
+      targetProvinsiP1: p1Ptn?.provinsi,
+      maxAffordableUkt: maxUkt,
+      targetUktMax: finP1?.uktMax,
+      hasKipkEligibility: hasKipk,
+    });
+    const doc: ParentAlignment = {
+      siswaId,
+      parentName: parentName.trim() || undefined,
+      parentExpectedPath: expectedPath,
+      allowedRadius,
+      maxAffordableUkt: maxUkt,
+      biggestConcern: biggestConcern.trim() || undefined,
+      isFirstGenCollege: isFirstGen,
+      hasKipkEligibility: hasKipk,
+      expectationGapLevel: gap,
+      submittedAt: new Date().toISOString(),
+    };
+    await simpanParentAlignment(doc);
+    setSavedDoc(doc);
+  }
+
+  return (
+    <div className="min-h-screen bg-muted/20 p-4 sm:p-8">
+      <div className="mx-auto max-w-2xl space-y-6 rounded-2xl border bg-background p-6 shadow-sm print:border-none print:shadow-none">
+        <header className="border-b pb-4">
+          <p className="text-xs font-semibold text-emerald-700 uppercase tracking-wide">
+            {profil.nama} · Bimbingan Konseling
+          </p>
+          <h1 className="mt-1 text-xl font-bold">Formulir Keselarasan Harapan Orang Tua &amp; Siswa</h1>
+          <p className="text-xs text-muted-foreground mt-1">
+            Untuk Orang Tua/Wali dari: <b>{namaSamaran}</b> (Form tanpa login · 2 menit pengisian)
+          </p>
+        </header>
+
+        <form onSubmit={submitForm} className="space-y-4 text-sm print:hidden">
+          <label className="block space-y-1">
+            <span className="text-xs font-medium text-muted-foreground">Nama Orang Tua / Wali (opsional)</span>
+            <input
+              value={parentName}
+              onChange={(e) => setParentName(e.target.value)}
+              placeholder="Bapak / Ibu..."
+              className="w-full rounded-lg border bg-background px-3 py-2 text-sm"
+            />
+          </label>
+
+          <label className="block space-y-1">
+            <span className="text-xs font-medium text-muted-foreground">1. Harapan Jalur Studi Lanjut Setelah Lulus</span>
+            <select
+              value={expectedPath}
+              onChange={(e) => setExpectedPath(e.target.value)}
+              className="w-full rounded-lg border bg-background px-3 py-2 text-sm"
+            >
+              <option value="SNBP / SNBT PTN">Kuliah di PTN (SNBP / UTBK-SNBT)</option>
+              <option value="PTKIN (UIN / IAIN)">Kuliah di PTKIN / Kampus Islam Negeri</option>
+              <option value="Politeknik / Vokasi / Kedinasan">Politeknik / Vokasi / Sekolah Kedinasan</option>
+              <option value="PTS / Kampus Swasta Terdekat">PTS Terdekat / Terjangkau</option>
+              <option value="Kerja / BLK / Wirausaha">Langsung Kerja / Pelatihan BLK / Wirausaha</option>
+            </select>
+          </label>
+
+          <label className="block space-y-1">
+            <span className="text-xs font-medium text-muted-foreground">2. Jangkauan Lokasi Kampus yang Diizinkan</span>
+            <select
+              value={allowedRadius}
+              onChange={(e) => setAllowedRadius(e.target.value as ParentAlignment["allowedRadius"])}
+              className="w-full rounded-lg border bg-background px-3 py-2 text-sm"
+            >
+              <option value="dalam_kota">Area Indramayu / Cirebon Sekitarnya</option>
+              <option value="jawa_barat">Di Dalam Provinsi Jawa Barat</option>
+              <option value="pulau_jawa">Luar Jabar (Masih Pulau Jawa)</option>
+              <option value="nasional">Seluruh Indonesia</option>
+            </select>
+          </label>
+
+          <label className="block space-y-1">
+            <span className="text-xs font-medium text-muted-foreground">
+              3. Kemampuan Maksimal Biaya UKT per Semester (Rp)
+            </span>
+            <input
+              type="number"
+              step={500000}
+              value={maxUkt}
+              onChange={(e) => setMaxUkt(Number(e.target.value) || 0)}
+              className="w-full rounded-lg border bg-background px-3 py-2 text-sm"
+            />
+            <span className="text-[11px] text-muted-foreground">Terbaca: {formatRupiah(maxUkt)} / semester</span>
+          </label>
+
+          <label className="block space-y-1">
+            <span className="text-xs font-medium text-muted-foreground">4. Kekhawatiran / Pertimbangan Utama Keluarga</span>
+            <input
+              value={biggestConcern}
+              onChange={(e) => setBiggestConcern(e.target.value)}
+              placeholder="cth: Biaya kos, peluang kerja cepat, jarak dari rumah"
+              className="w-full rounded-lg border bg-background px-3 py-2 text-sm"
+            />
+          </label>
+
+          <div className="space-y-2 pt-1 text-xs">
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={hasKipk} onChange={(e) => setHasKipk(e.target.checked)} />
+              Berencana mendaftar beasiswa KIP-Kuliah / Beasiswa Ekonomi
+            </label>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={isFirstGen} onChange={(e) => setIsFirstGen(e.target.checked)} />
+              Ananda adalah generasi pertama di keluarga yang melanjutkan ke perguruan tinggi (First-Gen)
+            </label>
+          </div>
+
+          <button
+            type="submit"
+            className="w-full rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+          >
+            Simpan &amp; Hitung Keselarasan dengan Rencana Ananda
+          </button>
+        </form>
+
+        {savedDoc && (
+          <section className="space-y-3 rounded-xl border bg-muted/20 p-4 text-xs">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-bold">Ringkasan Keselarasan 1-Halaman (Orang Tua &amp; BK)</h2>
+              <span
+                className={`rounded-full px-2.5 py-0.5 font-semibold ${
+                  savedDoc.expectationGapLevel === "aligned"
+                    ? "bg-emerald-100 text-emerald-900"
+                    : savedDoc.expectationGapLevel === "moderate_gap"
+                      ? "bg-amber-100 text-amber-900"
+                      : "bg-rose-100 text-rose-900"
+                }`}
+              >
+                {savedDoc.expectationGapLevel === "aligned"
+                  ? "Selaras (Aligned)"
+                  : savedDoc.expectationGapLevel === "moderate_gap"
+                    ? "Perlu Diskusi Ringan"
+                    : "Perlu Mediasi Keluarga BK"}
+              </span>
+            </div>
+            <p>
+              <b>Harapan Orang Tua:</b> {savedDoc.parentExpectedPath} · <b>Jangkauan Wilayah:</b> {savedDoc.allowedRadius} · <b>Kemampuan UKT:</b> {formatRupiah(savedDoc.maxAffordableUkt)}/sem
+              {savedDoc.hasKipkEligibility && " · Prioritas Beasiswa KIP-K"}.
+            </p>
+            {savedDoc.biggestConcern && <p><b>Catatan Keluarga:</b> {savedDoc.biggestConcern}</p>}
+            <p className="text-muted-foreground">
+              Guru BK {profil.guruBK} ({profil.nama}) akan mendampingi ananda {namaSamaran} agar pilihan PTN/karir memadukan potensi bakat, kemampuan akademik, serta dukungan terbaik keluarga.
+            </p>
+            <div className="pt-2 print:hidden">
+              <button
+                type="button"
+                onClick={printReport}
+                className="rounded-md border bg-background px-3 py-1.5 font-semibold hover:bg-muted"
+              >
+                Cetak / Simpan 1-Halaman Ringkasan PDF
+              </button>
+            </div>
+          </section>
+        )}
+      </div>
+    </div>
+  );
+}

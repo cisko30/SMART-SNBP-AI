@@ -71,6 +71,8 @@ import {
   type RiasecHasilDoc,
   type SeleksiStatusDoc,
 } from "@/lib/riasec-firestore";
+import { dengarPsikotesSiswa } from "@/lib/v3-store";
+import type { PsikotesRecord } from "@/types/v3";
 
 export const Route = createFileRoute("/siswa/$siswaId")({
   head: ({ params }) => {
@@ -205,10 +207,12 @@ function DetailSiswa() {
 
   const [detailTab, setDetailTab] = useState<"akademik" | "minat" | "pemantauan">("akademik");
   const [riasecHasil, setRiasecHasil] = useState<RiasecHasilDoc[]>([]);
+  const [psikotesRec, setPsikotesRec] = useState<PsikotesRecord | undefined>();
   const [seleksiMap, setSeleksiMap] = useState<Map<string, SeleksiStatusDoc>>(new Map());
   const [konselingList, setKonselingList] = useState<KonselingDoc[]>([]);
 
   useEffect(() => dengarHasilSiswa(s.id, setRiasecHasil), [s.id]);
+  useEffect(() => dengarPsikotesSiswa(s.id, setPsikotesRec), [s.id]);
   useEffect(() => dengarSeleksi(setSeleksiMap), []);
   useEffect(
     () => dengarKonseling(setKonselingList, !isGuruBK),
@@ -734,6 +738,32 @@ function DetailSiswa() {
                   Siswa belum memiliki hasil tes minat RIASEC.
                 </p>
               )}
+
+              <div className="mt-5 border-t pt-4">
+                <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">
+                  Profil Psikotes &amp; Gaya Belajar (V/A/K)
+                </h4>
+                {psikotesRec ? (
+                  <div className="grid gap-2 sm:grid-cols-3 text-xs">
+                    <div className="rounded-lg border p-2.5">
+                      <span className="text-muted-foreground">Kategori IQ</span>
+                      <p className="font-bold mt-0.5">
+                        {psikotesRec.iqCategory} {psikotesRec.iqScore ? `(${psikotesRec.iqScore})` : ""}
+                      </p>
+                    </div>
+                    <div className="rounded-lg border p-2.5">
+                      <span className="text-muted-foreground">Gaya Belajar</span>
+                      <p className="font-bold mt-0.5">{psikotesRec.learningStyle}</p>
+                    </div>
+                    <div className="rounded-lg border p-2.5">
+                      <span className="text-muted-foreground">Bakat Dominan</span>
+                      <p className="font-bold mt-0.5">{psikotesRec.dominantAptitudes.join(", ") || "—"}</p>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">Belum ada data psikotes tercatat.</p>
+                )}
+              </div>
             </Panel>
           )}
 

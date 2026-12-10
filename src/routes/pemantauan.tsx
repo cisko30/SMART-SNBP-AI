@@ -64,10 +64,24 @@ const SUBTES = ["PU", "PPU", "PBM", "PK", "LBI", "LBE", "PM"] as const;
 function HalamanPemantauan() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: "/pemantauan" });
+  return (
+    <KontenPemantauan
+      search={search}
+      onReplaceSearch={(next) => navigate({ search: next, replace: true })}
+    />
+  );
+}
+
+export function KontenPemantauan({
+  search,
+  onReplaceSearch,
+}: {
+  search: Record<string, string>;
+  onReplaceSearch: (next: Record<string, string>) => void;
+}) {
   const { user, baris, seleksi, siswa, konseling, persetujuan, psikotes, loading } = useDataV2();
   const filter = useMemo(() => dariURL(search), [search]);
-  const setFilter = (f: FilterPemantauan) =>
-    navigate({ search: Object.fromEntries(keURL(f)), replace: true });
+  const setFilter = (f: FilterPemantauan) => onReplaceSearch(Object.fromEntries(keURL(f)));
   const [tampilan, setTampilan] = useState<"tabel" | "kanban">("tabel");
   const [pilih, setPilih] = useState<Set<string>>(new Set());
   const [ruang, setRuang] = useState<RuangTersimpanDoc[]>([]);
@@ -172,6 +186,16 @@ function HalamanPemantauan() {
             <MultiPilih label="Pembiayaan" opsi={["KIP/PIP", "Minat KIP-K", "Tidak ada data"] as const} nilai={filter.pembiayaan} onChange={(v) => upd({ pembiayaan: v })} />
             {isBK && <MultiPilih label="Persetujuan Riset Ortu" opsi={["Disetujui", "Belum"] as const} nilai={filter.persetujuan} onChange={(v) => upd({ persetujuan: v })} />}
             <MultiPilih label="Jenis kelamin" opsi={["L", "P"] as const} nilai={filter.jk} onChange={(v) => upd({ jk: v })} />
+            <MultiPilih label="Gaya Belajar (Psikotes)" opsi={["Visual", "Auditori", "Kinestetik", "Campuran"] as const} nilai={filter.gayaBelajar} onChange={(v) => upd({ gayaBelajar: v })} />
+            <MultiPilih label="Keselarasan Orang Tua" opsi={["aligned", "moderate_gap", "high_gap"] as const} nilai={filter.parentGap} onChange={(v) => upd({ parentGap: v })} />
+            {isBK && (
+              <MultiPilih
+                label="Care Flags / Silent Struggle (BK)"
+                opsi={["high_stress", "silent_struggle", "parent_gap", "first_gen"] as const}
+                nilai={filter.careFlags}
+                onChange={(v) => upd({ careFlags: v })}
+              />
+            )}
           </Grup>
         </aside>
 
@@ -574,6 +598,16 @@ function TabelSiswa({
                     >
                       {r.risiko.tingkat} ({r.risiko.skor})
                     </span>
+                    {!isBK && r.dalamPendampinganBK && (
+                      <span className="mt-0.5 block rounded bg-sky-100 px-1 py-0.5 text-[10px] text-sky-900">
+                        Dalam Pendampingan BK
+                      </span>
+                    )}
+                    {isBK && r.careFlags && r.careFlags.length > 0 && (
+                      <span className="mt-0.5 block rounded bg-rose-100 px-1 py-0.5 text-[10px] text-rose-900">
+                        Care: {r.careFlags.join(", ")}
+                      </span>
+                    )}
                   </td>
                   {isBK && (
                     <td className="p-2 text-xs">
@@ -740,7 +774,10 @@ function AksiMassal({
       Konseling: r.statusKonseling,
       Risiko: `${r.risiko.tingkat} (${r.risiko.skor})`,
       AlasanRisiko: r.risiko.alasan.join("; "),
-      ...(isBK ? { SP: r.statusSP, PersetujuanRiset: r.persetujuanRiset ? "Ya" : "Belum" } : {}),
+      GayaBelajar: r.gayaBelajar ?? "",
+      KategoriIQ: r.iqCategory ?? "",
+      KeselarasanOrtu: r.expectationGap ?? "",
+      ...(isBK ? { SP: r.statusSP, PersetujuanRiset: r.persetujuanRiset ? "Ya" : "Belum", CareFlags: (r.careFlags ?? []).join(", ") } : {}),
     }));
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data), "pemantauan");
@@ -1262,6 +1299,18 @@ function ModalDetailSiswa({
                   Psikotes ({psikotesDoc.lembaga}): IQ/Kapasitas = <b>{String(psikotesDoc.kapasitasIntelektual ?? "—")}</b>
                 </span>
               )}
+              {baris.gayaBelajar && (
+                <span className="text-muted-foreground">
+                  Gaya Belajar: <b>{baris.gayaBelajar}</b> ({baris.iqCategory ?? "IQ —"})
+                </span>
+              )}
+              <Link
+                to="/parent-align"
+                search={{ siswa: baris.siswaId }}
+                className="rounded border px-2 py-1 text-primary hover:bg-muted"
+              >
+                Hub Orang Tua ({baris.expectationGap ?? "belum isi"}) ↗
+              </Link>
             </div>
           </div>
         )}

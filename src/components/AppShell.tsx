@@ -8,8 +8,10 @@ import {
   ClipboardList,
   Compass,
   FileCheck2,
+  FileSearch,
   FileSpreadsheet,
   GraduationCap,
+  HeartHandshake,
   KeyRound,
   Landmark,
   LayoutDashboard,
@@ -18,10 +20,13 @@ import {
   LogOut,
   Menu,
   MessagesSquare,
+  Microscope,
   Pencil,
+  Route as RouteIcon,
   Shield,
   Sparkles,
   Table2,
+  Target,
   UserCheck,
   Users,
   X,
@@ -70,7 +75,16 @@ const NAV_CATEGORIES: NavCategory[] = [
     items: [
       { to: "/", label: "Dashboard BK", icon: LayoutDashboard },
       { to: "/siswa", label: "Data Siswa", icon: Users },
-      { to: "/pemantauan", label: "Ruang Pemantauan", icon: Shield, badge: "v2" },
+    ],
+  },
+  {
+    header: "RISET KARIR & PEMANTAUAN",
+    items: [
+      { to: "/riasec", label: "Profil & Sesi RIASEC", icon: Compass },
+      { to: "/riasec/riset", label: "Riset RIASEC & SNBP", icon: Microscope, badge: "v3" },
+      { to: "/psikotes", label: "Data Psikotes", icon: FileSearch, badge: "v3" },
+      { to: "/pemantauan", label: "Ruang Pemantauan", icon: Shield, badge: "v3" },
+      { to: "/student-care", label: "Student Care & Radar", icon: HeartHandshake, badge: "BK" },
     ],
   },
   {
@@ -82,12 +96,13 @@ const NAV_CATEGORIES: NavCategory[] = [
     ],
   },
   {
-    header: "AI, MINAT & SELEKSI PTN",
+    header: "AI & SELEKSI PTN",
     items: [
       { to: "/prediksi", label: "AI Prediksi PTN", icon: Brain, badge: "AI" },
-      { to: "/riasec", label: "Profil Minat", icon: Compass, badge: "v2" },
-      { to: "/riasec/tes", label: "Tes Minat", icon: Sparkles },
-      { to: "/ptn", label: "Database PTN", icon: GraduationCap },
+      { to: "/persiapan-snbt", label: "Persiapan SNBT", icon: Target, badge: "v3" },
+      { to: "/jalur-alternatif", label: "Jalur Alternatif & CV", icon: RouteIcon, badge: "v3" },
+      { to: "/riasec/tes", label: "Tes Minat RIASEC", icon: Sparkles },
+      { to: "/ptn", label: "Database PTN & UKT", icon: GraduationCap },
       { to: "/jadwal", label: "Jadwal PTN & PTS", icon: CalendarDays },
       { to: "/asisten", label: "AI Assistant", icon: MessagesSquare },
     ],
@@ -276,14 +291,37 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Filter Kategori & Menu Navigasi Berdasarkan Peran Pengguna
   const visibleCategories = useMemo((): NavCategory[] => {
     if (!session) return [];
-    if (session.role === "admin_bk" || session.role === "wali_kelas") {
+    if (session.role === "admin_bk") {
       return NAV_CATEGORIES.map((c) => ({
         ...c,
         items: c.items.filter((item) => item.to !== "/riasec/tes"),
       })).filter((c) => c.items.length > 0);
     }
-    // Khusus Siswa: hanya menu yang diizinkan dalam 1 grup rapi
-    const allowed = ["/nilai", "/tka", "/tryout", "/prediksi", "/riasec/tes", "/ptn", "/jadwal"];
+    if (session.role === "wali_kelas") {
+      return NAV_CATEGORIES.map((c) => ({
+        ...c,
+        items: c.items.filter(
+          (item) =>
+            item.to !== "/riasec/tes" &&
+            item.to !== "/riasec/riset" &&
+            item.to !== "/student-care",
+        ),
+      })).filter((c) => c.items.length > 0);
+    }
+    // Khusus Siswa: menu pembelajaran, persiapan seleksi, minat/psikotes, dan Student Care
+    const allowed = [
+      "/nilai",
+      "/tka",
+      "/tryout",
+      "/prediksi",
+      "/persiapan-snbt",
+      "/jalur-alternatif",
+      "/riasec/tes",
+      "/psikotes",
+      "/ptn",
+      "/jadwal",
+      "/student-care",
+    ];
     const siswaItems = ALL_NAV_FLAT.filter((item) => allowed.includes(item.to));
     return [
       {
@@ -355,7 +393,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="space-y-0.5">
               {cat.items.map((item) => {
                 const active =
-                  item.to === "/" ? pathname === "/" : pathname.startsWith(item.to);
+                  item.to === "/" || item.to === "/riasec"
+                    ? pathname === item.to || pathname === item.to + "/"
+                    : pathname === item.to || pathname.startsWith(item.to + "/");
                 return (
                   <Link
                     key={item.to}

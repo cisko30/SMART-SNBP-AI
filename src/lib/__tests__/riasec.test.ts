@@ -1,13 +1,16 @@
 import { describe, it, expect } from "vitest";
 import { hitungSkor, skorKongruensi, kategoriKongruensi, hitungKonsistensi, cekKualitas, ringkasProfil, TIPE } from "../riasec";
 import { BUTIR_RIASEC, acakButir } from "../riasec-items";
-import { mannWhitney, chiSquare, spearman, fisher2x2, kruskalWallis, sensor, simpanganBaku, kuartil, pearsonUji, benjaminiHochberg } from "../riset-stats";
+import { mannWhitney, chiSquare, spearman, fisher2x2, kruskalWallis, sensor, simpanganBaku, kuartil, pearsonUji, benjaminiHochberg, regresiLinear, cronbachAlpha } from "../riset-stats";
 import { hitungEligible } from "../seleksi";
 import { hitungRisiko } from "../risiko";
 import { dariURL, keURL, terapkanFilter, tautanWA } from "../pemantauan-filter";
 import { bangunBaris, type SiswaSumber } from "../pemantauan-data";
 import { bangunLaporanRiset, buatPaketEksporRiset } from "../riset-engine";
 import { tebakKodeProdi } from "../prodi-riasec";
+import { validasiKomposisiSnbt, hitungPrioritasSubtesSnbt } from "../ptn-finance";
+import { hitungExpectationGap } from "../v3-store";
+import type { PsikotesRecord, ParentAlignment, WellbeingCheckin, SnbtStrategyPlan, AlternativePathway, PtnProdiFinance } from "@/types/v3";
 
 const isi = (f: (tipe: string, i: number) => number) => Object.fromEntries(BUTIR_RIASEC.map((b, i) => [b.id, f(b.tipe, i)]));
 
@@ -240,5 +243,219 @@ describe("statistik lanjutan & riset terpadu", () => {
     expect(jsonText).not.toContain("RAHASIA_SISWA_1");
     expect(jsonText).not.toContain("99990001");
     expect(paket.dataAnonim[0].kode_anonim).toBe("S001");
+  });
+});
+
+describe("SMART SNBP AI v3.0 & Riset Mendalam (RQ8-RQ10)", () => {
+  it("menghitung regresi linear OLS dan reliabilitas Cronbach Alpha dengan akurat", () => {
+    const reg = regresiLinear([1, 2, 3, 4, 5], [2, 4, 6, 8, 10]);
+    expect(reg.slope).toBeCloseTo(2, 4);
+    expect(reg.intercept).toBeCloseTo(0, 4);
+    expect(reg.r2).toBeCloseTo(1, 4);
+    expect(reg.n).toBe(5);
+
+    // Matriks 6 responden x 4 butir konsisten
+    const matriks = [
+      [5, 5, 4, 5],
+      [4, 4, 4, 3],
+      [3, 3, 2, 3],
+      [2, 2, 2, 1],
+      [5, 4, 5, 4],
+      [1, 2, 1, 2],
+    ];
+    const rel = cronbachAlpha(matriks);
+    expect(rel.nResponden).toBe(6);
+    expect(rel.nButir).toBe(4);
+    expect(rel.alpha).toBeGreaterThan(0.9);
+  });
+
+  it("memvalidasi komposisi SNBT Permendikbudristek (3-4 pilihan) & memprioritaskan subtes", () => {
+    const invalid3S1 = validasiKomposisiSnbt([
+      { order: 1, prodiId: "p1", jenjang: "S1", riasecCongruence: 80, targetIrtScore: 620, requiresPortfolio: false, acceptsKipk: true },
+      { order: 2, prodiId: "p2", jenjang: "S1", riasecCongruence: 75, targetIrtScore: 590, requiresPortfolio: false, acceptsKipk: true },
+      { order: 3, prodiId: "p3", jenjang: "S1", riasecCongruence: 70, targetIrtScore: 570, requiresPortfolio: false, acceptsKipk: true },
+    ]);
+    expect(invalid3S1.valid).toBe(false);
+
+    const validCombo = validasiKomposisiSnbt([
+      { order: 1, prodiId: "p1", jenjang: "S1", riasecCongruence: 85, targetIrtScore: 620, requiresPortfolio: false, acceptsKipk: true },
+      { order: 2, prodiId: "p2", jenjang: "S1", riasecCongruence: 78, targetIrtScore: 590, requiresPortfolio: false, acceptsKipk: true },
+      { order: 3, prodiId: "p3", jenjang: "D4", riasecCongruence: 72, targetIrtScore: 560, requiresPortfolio: false, acceptsKipk: true },
+      { order: 4, prodiId: "p4", jenjang: "D3", riasecCongruence: 68, targetIrtScore: 530, requiresPortfolio: false, acceptsKipk: true },
+    ]);
+    expect(validCombo.valid).toBe(true);
+    expect(validCombo.s1Count).toBe(2);
+
+    const prio = hitungPrioritasSubtesSnbt(
+      { PU: 620, PPU: 590, PBM: 580, PK: 480, LBI: 600, LBE: 610, PM: 450 },
+      "Saintek",
+    );
+    expect(prio.length).toBe(3);
+    expect(prio[0]).toBe("PM");
+  });
+
+  it("mendeteksi Parent Expectation Gap & menjaga RBAC careFlags hanya untuk Guru BK", () => {
+    const gap = hitungExpectationGap({
+      parentExpectedPath: "PTN Akademik (SNBP/SNBT)",
+      studentPrimaryPath: "SNBT",
+      allowedRadius: "jawa_barat",
+      targetProvinsiP1: "Jawa Tengah",
+      maxAffordableUkt: 3_000_000,
+      targetUktMax: 12_000_000,
+      hasKipkEligibility: false,
+    });
+    expect(gap).toBe("high_gap");
+
+    const rows = bangunBaris(
+      [
+        {
+          siswaId: "s_care",
+          nama: "SISWA_PRIVAT_BK",
+          nisn: "88880001",
+          jenisKelamin: "P",
+          angkatan: "2027",
+          tingkat: "XII",
+          rombel: "XII IPA 1",
+          jurusan: "IPA",
+          waliKelas: "Walas 1",
+          statusSP: "Tidak Ada",
+          rataRapor: 85,
+          peringkatParalel: 10,
+          skorTO: [],
+          usulanSubKelompok: "B1",
+        },
+      ],
+      [],
+      new Map(),
+      [],
+      undefined,
+      undefined,
+      undefined,
+      {
+        wellbeingBk: [{ id: "w1", siswaId: "s_care", moodLevel: 1, primaryStressor: "biaya", selfEfficacyScore: 2, createdAt: "2026-12-01" }],
+        parentAlignments: new Map([["s_care", { siswaId: "s_care", parentExpectedPath: "PTN", allowedRadius: "jawa_barat", maxAffordableUkt: 2_500_000, isFirstGenCollege: true, hasKipkEligibility: true, expectationGapLevel: "high_gap", submittedAt: "2026-12-01" }]]),
+      },
+    );
+    expect(rows[0].careFlags).toContain("high_stress");
+    expect(rows[0].careFlags).toContain("first_gen");
+
+    // RBAC: wali_kelas memfilter careFlags harus diabaikan (tidak bisa digunakan menyaring siswa silent_struggle/high_stress)
+    const filteredWalas = terapkanFilter(
+      rows,
+      { careFlags: ["high_stress"] },
+      { peran: "wali_kelas", rombelBinaan: ["XII IPA 1"] },
+    );
+    expect(filteredWalas.length).toBe(1);
+  });
+
+  it("menjalankan riset mendalam RQ8-RQ10 & menghasilkan 6 sheet ekspor anonim", () => {
+    const siswa: SiswaSumber[] = [
+      {
+        siswaId: "v1",
+        nama: "RAHASIA_V3_1",
+        nisn: "77770001",
+        jenisKelamin: "P",
+        angkatan: "2027",
+        tingkat: "XII",
+        rombel: "XII IPA 1",
+        jurusan: "IPA",
+        waliKelas: "Walas 1",
+        statusSP: "Tidak Ada",
+        rataRapor: 90,
+        peringkatParalel: 1,
+        skorTO: [{ tanggal: "2026-11-01", PU: 620, PPU: 610, PBM: 600, PK: 630, LBI: 620, LBE: 640, PM: 620 }],
+        usulanSubKelompok: "A",
+        pilihan1: {
+          ptnId: "itb", ptnNama: "ITB", ptnSingkatan: "ITB", provinsi: "Jawa Barat",
+          prodiId: "p_itb", prodiNama: "Teknik Industri", rumpun: "Saintek",
+          kodeRiasec: "EIR", peluang: 64, kategori: "Tinggi", rasioKeketatan: 14,
+          jumlahAlumniSnbp: 2, totalAlumni: 5, lintasJurusan: "Linear", kluster: "Teknik Rekayasa & Manufaktur",
+        },
+      },
+      {
+        siswaId: "v2",
+        nama: "RAHASIA_V3_2",
+        nisn: "77770002",
+        jenisKelamin: "L",
+        angkatan: "2027",
+        tingkat: "XII",
+        rombel: "XII IPS 1",
+        jurusan: "IPS",
+        waliKelas: "Walas 2",
+        statusSP: "Tidak Ada",
+        rataRapor: 79,
+        peringkatParalel: 18,
+        skorTO: [{ tanggal: "2026-11-01", PU: 520, PPU: 510, PBM: 500, PK: 510, LBI: 520, LBE: 500, PM: 510 }],
+        usulanSubKelompok: "B1",
+      },
+    ];
+    const psiRecords: PsikotesRecord[] = [
+      { siswaId: "v1", iqCategory: "Superior", iqScore: 124, dominantAptitudes: ["Numerik", "Abstrak"], learningStyle: "Visual", institutionRecommendation: "Saintek Analitik", updatedBy: "admin", updatedAt: "2026-12-01" },
+      { siswaId: "v2", iqCategory: "Rata-rata", iqScore: 104, dominantAptitudes: ["Verbal"], learningStyle: "Kinestetik", institutionRecommendation: "Vokasi", updatedBy: "admin", updatedAt: "2026-12-01" },
+    ];
+    const parentAlignments: ParentAlignment[] = [
+      { siswaId: "v1", parentExpectedPath: "PTN", allowedRadius: "pulau_jawa", maxAffordableUkt: 10_000_000, isFirstGenCollege: false, hasKipkEligibility: false, expectationGapLevel: "aligned", submittedAt: "2026-12-01" },
+      { siswaId: "v2", parentExpectedPath: "Kerja", allowedRadius: "dalam_kota", maxAffordableUkt: 2_000_000, isFirstGenCollege: true, hasKipkEligibility: true, expectationGapLevel: "high_gap", submittedAt: "2026-12-01" },
+    ];
+    const wellbeingBk: WellbeingCheckin[] = [
+      { id: "wb1", siswaId: "v1", moodLevel: 4, selfEfficacyScore: 5, createdAt: "2026-12-02" },
+      { id: "wb2", siswaId: "v2", moodLevel: 2, primaryStressor: "biaya", selfEfficacyScore: 2, createdAt: "2026-12-02" },
+    ];
+    const snbtPlans: SnbtStrategyPlan[] = [
+      {
+        siswaId: "v2",
+        cohortGroup: "non_eligible_awal",
+        choices: [{ order: 1, prodiId: "p_itb", jenjang: "D4", riasecCongruence: 72, targetIrtScore: 580, requiresPortfolio: false, acceptsKipk: true }],
+        isCompositionValid: false,
+        prioritySubtests: ["PM", "PK", "LBE"],
+        sprintMode: "regular_12w",
+        utbkRegistrationStatus: "akun_aktif",
+        updatedAt: "2026-12-02",
+      },
+    ];
+    const altPathways: AlternativePathway[] = [
+      { siswaId: "v2", primaryPath: "VOKASI_KEDINASAN", targetScholarships: ["KIP-Kuliah"], readinessStatus: "proses", updatedAt: "2026-12-02" },
+    ];
+    const prodiFinance = new Map<string, PtnProdiFinance>([
+      ["p_itb", { prodiId: "p_itb", uktMin: 500_000, uktMax: 14_500_000, acceptsKipk: true, estimatedMonthlyLivingCost: 2_000_000, riasecProfile: "EIR", lastSyncedAt: "2026-12-01", dataSource: "SNPMB" }],
+    ]);
+
+    const psiMap = new Map(psiRecords.map((p) => [p.siswaId, p]));
+    const parentMap = new Map(parentAlignments.map((p) => [p.siswaId, p]));
+    const snbtMap = new Map(snbtPlans.map((s) => [s.siswaId, s]));
+    const altMap = new Map(altPathways.map((a) => [a.siswaId, a]));
+
+    const rows = bangunBaris(siswa, [], new Map(), [], undefined, undefined, undefined, {
+      psikotesRecords: psiMap,
+      parentAlignments: parentMap,
+      wellbeingBk,
+      altPathways: altMap,
+      snbtPlans: snbtMap,
+    });
+
+    const laporan = bangunLaporanRiset({
+      baris: rows,
+      siswa,
+      hasil: [],
+      persetujuan: new Map(),
+      psikotesRecords: psiMap,
+      parentAlignments: parentMap,
+      wellbeingBk,
+      snbtPlans: snbtMap,
+      altPathways: altMap,
+      prodiFinance,
+      filter: { angkatan: ["2027"], jurusan: [], hanyaSetuju: false, modeKelompok: "eligible", sertakanProyeksiEligible: true },
+    });
+
+    expect(laporan.psikotesRiset.nPsikotes).toBe(2);
+    expect(laporan.careDanOrtuRiset.nWellbeing).toBe(2);
+    expect(laporan.careDanOrtuRiset.distribusiGap.high_gap).toBe(1);
+    expect(laporan.finansialRiset.nFirstGen).toBe(1);
+    expect(laporan.finansialRiset.nKipk).toBe(1);
+
+    const ekspor = buatPaketEksporRiset(laporan);
+    expect(ekspor.psikometrikDanRegresiSheet.length).toBeGreaterThan(0);
+    expect(ekspor.kamusVariabel.length).toBeGreaterThanOrEqual(8);
+    expect(JSON.stringify(ekspor.dataAnonim)).not.toContain("RAHASIA_V3");
   });
 });

@@ -65,6 +65,47 @@ export function pearsonUji(x: number[], y: number[]) {
   return { r, p: 2 * (1 - tCdf(Math.abs(t), n - 2)), n };
 }
 
+/** Regresi linear sederhana (OLS) beserta koefisien determinasi R² dan p-value slope. */
+export function regresiLinear(x: number[], y: number[]) {
+  const n = x.length;
+  if (n !== y.length || n < 4) return { slope: NaN, intercept: NaN, r2: NaN, p: NaN, n };
+  const mx = rata(x), my = rata(y);
+  let sxx = 0, sxy = 0, syy = 0;
+  for (let i = 0; i < n; i++) {
+    sxx += (x[i] - mx) ** 2;
+    sxy += (x[i] - mx) * (y[i] - my);
+    syy += (y[i] - my) ** 2;
+  }
+  if (sxx === 0 || syy === 0) return { slope: NaN, intercept: NaN, r2: NaN, p: NaN, n };
+  const slope = sxy / sxx;
+  const intercept = my - slope * mx;
+  const r = sxy / Math.sqrt(sxx * syy);
+  const r2 = r * r;
+  const t = r * Math.sqrt((n - 2) / Math.max(1e-12, 1 - r2));
+  const p = 2 * (1 - tCdf(Math.abs(t), n - 2));
+  return { slope, intercept, r2, p, n };
+}
+
+/** Reliabilitas konsistensi internal Cronbach's Alpha untuk matriks responden x butir. */
+export function cronbachAlpha(matriks: number[][]): { alpha: number; nResponden: number; nButir: number } {
+  const nResponden = matriks.length;
+  const nButir = matriks[0]?.length ?? 0;
+  if (nResponden < 3 || nButir < 2) return { alpha: NaN, nResponden, nButir };
+  const varians = (arr: number[]) => {
+    const m = rata(arr);
+    return arr.reduce((s, v) => s + (v - m) ** 2, 0) / (arr.length - 1);
+  };
+  let sumItemVar = 0;
+  for (let j = 0; j < nButir; j++) {
+    sumItemVar += varians(matriks.map((row) => row[j]));
+  }
+  const totals = matriks.map((row) => row.reduce((a, b) => a + b, 0));
+  const totalVar = varians(totals);
+  if (totalVar <= 0) return { alpha: NaN, nResponden, nButir };
+  const alpha = (nButir / (nButir - 1)) * (1 - sumItemVar / totalVar);
+  return { alpha, nResponden, nButir };
+}
+
 export function spearman(x: number[], y: number[]): number {
   if (x.length !== y.length || x.length < 3) return NaN;
   return pearson(peringkat(x), peringkat(y));

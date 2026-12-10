@@ -62,14 +62,20 @@ export const ROLE_CONFIG: Record<
       "/riasec",
       "/riasec/tes",
       "/riasec/riset",
+      "/psikotes",
       "/pemantauan",
+      "/ruang-pantau",
+      "/persiapan-snbt",
+      "/jalur-alternatif",
+      "/student-care",
+      "/parent-align",
     ],
   },
   wali_kelas: {
     label: "Wali Kelas XII",
     badgeLabel: "Wali Kelas",
     tone: "info",
-    deskripsi: "Akses monitoring seluruh kelas, nilai murni, prediksi kelolosan, dan laporan angkatan.",
+    deskripsi: "Akses monitoring seluruh kelas binaan, nilai murni, RIASEC/psikotes read-only, dan strategi PTN.",
     menuDiizinkan: [
       "/",
       "/siswa",
@@ -77,28 +83,37 @@ export const ROLE_CONFIG: Record<
       "/tka",
       "/tryout",
       "/prediksi",
+      "/persiapan-snbt",
+      "/jalur-alternatif",
       "/ptn",
       "/asisten",
       "/snbp",
       "/span",
       "/laporan",
       "/riasec",
+      "/psikotes",
       "/pemantauan",
+      "/ruang-pantau",
     ],
   },
   siswa: {
-    label: "Peserta Didik (Siswa Kelas XII)",
+    label: "Peserta Didik (SMA NU Kaplongan)",
     badgeLabel: "Siswa",
     tone: "success",
-    deskripsi: "Akses khusus siswa untuk melihat Nilai Murni, Nilai TKA, Analisis Try Out, AI Prediksi PTN, Tes Minat, dan Database PTN.",
+    deskripsi: "Akses pribadi siswa untuk Nilai Murni, TKA, Try Out, AI Prediksi PTN, Tes Minat, Psikotes, Persiapan SNBT, Jalur Alternatif, dan Student Care.",
     menuDiizinkan: [
       "/nilai",
       "/tka",
       "/tryout",
       "/prediksi",
+      "/persiapan-snbt",
+      "/jalur-alternatif",
       "/ptn",
       "/jadwal",
       "/riasec/tes",
+      "/psikotes",
+      "/student-care",
+      "/parent-align",
     ],
   },
 };
@@ -755,16 +770,11 @@ export function isRouteAllowed(
   if (role === "admin_bk") return true;
   if (role === "wali_kelas") {
     if (pathname.startsWith("/riasec/riset")) return false;
+    if (pathname.startsWith("/student-care")) return false;
     return true;
   }
 
-  // Siswa hanya boleh mengakses:
-  // 1. Nilai Murni (/nilai - data pribadi)
-  // 2. Nilai TKA (/tka - data pribadi)
-  // 3. Analisis Try Out (/tryout - data pribadi)
-  // 4. AI Prediksi PTN (/prediksi - data pribadi)
-  // 5. Database PTN (/ptn - referensi kampus)
-  // 6. Profil Pribadi (/siswa/$siswaId hanya milik dirinya sendiri)
+  // Siswa hanya boleh mengakses menu & halaman pribadi miliknya:
   if (pathname.startsWith("/siswa/")) {
     const targetId = pathname.replace("/siswa/", "").replace(/\/$/, "");
     if (session?.siswaId && targetId === session.siswaId) {
@@ -777,7 +787,20 @@ export function isRouteAllowed(
     return false;
   }
 
-  const allowed = ["/nilai", "/tka", "/tryout", "/prediksi", "/ptn", "/jadwal", "/riasec/tes"];
+  const allowed = [
+    "/nilai",
+    "/tka",
+    "/tryout",
+    "/prediksi",
+    "/persiapan-snbt",
+    "/jalur-alternatif",
+    "/ptn",
+    "/jadwal",
+    "/riasec/tes",
+    "/psikotes",
+    "/student-care",
+    "/parent-align",
+  ];
   return allowed.some((p) => pathname === p || pathname.startsWith(p + "/"));
 }
 

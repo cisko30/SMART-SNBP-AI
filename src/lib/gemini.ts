@@ -114,6 +114,7 @@ export async function mintaAnalisisGemini({
   hasil,
   pilihanKe = "1",
   apiKey,
+  v3Context,
 }: {
   rekap: RekapSiswa;
   prodi: JurusanPTN;
@@ -121,6 +122,13 @@ export async function mintaAnalisisGemini({
   hasil: HasilPrediksi;
   pilihanKe?: "1" | "2";
   apiKey?: string;
+  v3Context?: {
+    kodeRiasecSiswa?: string | null;
+    kodeRiasecProdi?: string | null;
+    uktRange?: string | null;
+    acceptsKipk?: boolean;
+    biayaHidup?: string | null;
+  };
 }): Promise<AnalisisGeminiResult> {
   const keyToUse = (apiKey || getGeminiApiKey()).trim();
 
@@ -153,7 +161,13 @@ TARGET PILIHAN (PILIHAN KE-${pilihanKe}):
 - Patokan Target Terkalibrasi (Tier PTN + Keketatan): ${hasil.passingGradeTarget} (Selisih: ${hasil.selisihGrade >= 0 ? "+" : ""}${hasil.selisihGrade} poin)
 - Alumni SMA NU Kaplongan di PTN ini: ${hasil.jumlahAlumni} orang (${hasil.jumlahAlumniSnbp} jalur SNBP/rapor; Indeks Sekolah PTN bersifat rahasia)
 - Estimasi Indeks Peluang Sistem: ${hasil.peluang}% (${hasil.kategori}, Keyakinan Data ${hasil.confidence}%)
-- Status Lintas Jurusan: ${hasil.lintasJurusan}
+- Status Lintas Jurusan: ${hasil.lintasJurusan}${
+    v3Context
+      ? `\n\nKONTEKS MINAT KARIR & PEMBIAYAAN (v3.0):
+- Kode RIASEC Holland Siswa: ${v3Context.kodeRiasecSiswa ?? "Belum tes"} vs Kode Prodi Target: ${v3Context.kodeRiasecProdi ?? "-"}
+- Estimasi UKT Prodi: ${v3Context.uktRange ?? "Standar PTN"} | Dukungan KIP-Kuliah: ${v3Context.acceptsKipk ? "YA (Menerima KIP-K)" : "Perlu cek kuota"} | Biaya Hidup Kampus: ${v3Context.biayaHidup ?? "-"}`
+      : ""
+  }
 
 ATURAN RESMI SNPMB TAHUN INI YANG WAJIB DIJADIKAN PEDOMAN:
 1. Komponen 1 (min 50%): Rata-rata nilai rapor seluruh mata pelajaran.
@@ -176,7 +190,7 @@ Berikan analisis dalam format JSON murni TANPA markdown formatting tambahan, den
 
   // Jika API key belum ada, gunakan Intelligent Expert Simulator Engine
   if (!keyToUse) {
-    return generateLocalExpertAnalysis(rekap, prodi, ptn, hasil, pilihanKe);
+    return generateLocalExpertAnalysis(rekap, prodi, ptn, hasil, pilihanKe, v3Context);
   }
 
   // Dapatkan daftar model yang didukung oleh API key pengguna
@@ -243,7 +257,7 @@ Berikan analisis dalam format JSON murni TANPA markdown formatting tambahan, den
   }
 
   // Jika semua endpoint online gagal atau API key bermasalah, gunakan Simulator Pakar SNPMB
-  const local = generateLocalExpertAnalysis(rekap, prodi, ptn, hasil, pilihanKe);
+  const local = generateLocalExpertAnalysis(rekap, prodi, ptn, hasil, pilihanKe, v3Context);
   local.model = "Simulator Pakar SNPMB 2026 (Analisis Berbasis Regulasi Resmi)";
   return local;
 }
@@ -259,6 +273,13 @@ function generateLocalExpertAnalysis(
   ptn: PTN,
   hasil: HasilPrediksi,
   pilihanKe: "1" | "2",
+  v3Context?: {
+    kodeRiasecSiswa?: string | null;
+    kodeRiasecProdi?: string | null;
+    uktRange?: string | null;
+    acceptsKipk?: boolean;
+    biayaHidup?: string | null;
+  },
 ): AnalisisGeminiResult {
   const isJabar = ptn.provinsi === "Jawa Barat";
   const rasio = (prodi.peminat / Math.max(1, prodi.diterima)).toFixed(1);
@@ -293,7 +314,11 @@ function generateLocalExpertAnalysis(
       : "Literasi Bahasa Indonesia & Pemahaman Bacaan"
   }. Manfaatkan 4 pilihan SNBT terbaru (kombinasi S1 dan Vokasi D4).`;
 
-  const tipsBK = `Guru BK disarankan memanggil ${rekap.siswa.nama} untuk memastikan komitmen 100% pada prodi ${prodi.nama}. Jika ada keraguan, alihkan pilihan 1 ke kampus yang benar-benar diminati agar tidak terjadi pembatalan kelulusan yang merugikan indeks sekolah.`;
+  const tipsBK = `Guru BK disarankan memanggil ${rekap.siswa.nama} untuk memastikan komitmen 100% pada prodi ${prodi.nama}. Jika ada keraguan, alihkan pilihan 1 ke kampus yang benar-benar diminati agar tidak terjadi pembatalan kelulusan yang merugikan indeks sekolah.${
+    v3Context
+      ? ` Cek kesesuaian RIASEC (${v3Context.kodeRiasecSiswa ?? "belum tes"} vs ${v3Context.kodeRiasecProdi ?? "-"}) serta kesiapan biaya UKT (${v3Context.uktRange ?? "-"}${v3Context.acceptsKipk ? ", tersedia KIP-K" : ""}) bersama orang tua melalui Hub Orang Tua.`
+      : ""
+  }`;
 
   return {
     ringkasanStrategis: ringkasan,

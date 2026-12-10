@@ -12,15 +12,21 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AsistenRouteImport } from './routes/asisten'
 import { Route as JadwalRouteImport } from './routes/jadwal'
+import { Route as JalurAlternatifRouteImport } from './routes/jalur-alternatif'
 import { Route as LaporanRouteImport } from './routes/laporan'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as NilaiRouteImport } from './routes/nilai'
+import { Route as ParentAlignRouteImport } from './routes/parent-align'
 import { Route as PemantauanRouteImport } from './routes/pemantauan'
+import { Route as PersiapanSnbtRouteImport } from './routes/persiapan-snbt'
 import { Route as PrediksiRouteImport } from './routes/prediksi'
+import { Route as PsikotesRouteImport } from './routes/psikotes'
 import { Route as PtnRouteImport } from './routes/ptn'
+import { Route as RuangPantauRouteImport } from './routes/ruang-pantau'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SnbpRouteImport } from './routes/snbp'
 import { Route as SpanRouteImport } from './routes/span'
+import { Route as StudentCareRouteImport } from './routes/student-care'
 import { Route as TkaRouteImport } from './routes/tka'
 import { Route as TryoutRouteImport } from './routes/tryout'
 import { Route as RiasecIndexRouteImport } from './routes/riasec.index'
@@ -44,6 +50,11 @@ const JadwalRoute = JadwalRouteImport.update({
   path: '/jadwal',
   getParentRoute: () => rootRouteImport,
 } as any)
+const JalurAlternatifRoute = JalurAlternatifRouteImport.update({
+  id: '/jalur-alternatif',
+  path: '/jalur-alternatif',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LaporanRoute = LaporanRouteImport.update({
   id: '/laporan',
   path: '/laporan',
@@ -59,9 +70,19 @@ const NilaiRoute = NilaiRouteImport.update({
   path: '/nilai',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ParentAlignRoute = ParentAlignRouteImport.update({
+  id: '/parent-align',
+  path: '/parent-align',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PemantauanRoute = PemantauanRouteImport.update({
   id: '/pemantauan',
   path: '/pemantauan',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PersiapanSnbtRoute = PersiapanSnbtRouteImport.update({
+  id: '/persiapan-snbt',
+  path: '/persiapan-snbt',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrediksiRoute = PrediksiRouteImport.update({
@@ -69,9 +90,19 @@ const PrediksiRoute = PrediksiRouteImport.update({
   path: '/prediksi',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PsikotesRoute = PsikotesRouteImport.update({
+  id: '/psikotes',
+  path: '/psikotes',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PtnRoute = PtnRouteImport.update({
   id: '/ptn',
   path: '/ptn',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RuangPantauRoute = RuangPantauRouteImport.update({
+  id: '/ruang-pantau',
+  path: '/ruang-pantau',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
@@ -87,6 +118,11 @@ const SnbpRoute = SnbpRouteImport.update({
 const SpanRoute = SpanRouteImport.update({
   id: '/span',
   path: '/span',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StudentCareRoute = StudentCareRouteImport.update({
+  id: '/student-care',
+  path: '/student-care',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TkaRoute = TkaRouteImport.update({
@@ -129,15 +165,21 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/asisten': typeof AsistenRoute
   '/jadwal': typeof JadwalRoute
+  '/jalur-alternatif': typeof JalurAlternatifRoute
   '/laporan': typeof LaporanRoute
   '/login': typeof LoginRoute
   '/nilai': typeof NilaiRoute
+  '/parent-align': typeof ParentAlignRoute
   '/pemantauan': typeof PemantauanRoute
+  '/persiapan-snbt': typeof PersiapanSnbtRoute
   '/prediksi': typeof PrediksiRoute
+  '/psikotes': typeof PsikotesRoute
   '/ptn': typeof PtnRoute
+  '/ruang-pantau': typeof RuangPantauRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/snbp': typeof SnbpRoute
   '/span': typeof SpanRoute
+  '/student-care': typeof StudentCareRoute
   '/tka': typeof TkaRoute
   '/tryout': typeof TryoutRoute
   '/riasec/riset': typeof RiasecRisetRoute
@@ -150,15 +192,21 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/asisten': typeof AsistenRoute
   '/jadwal': typeof JadwalRoute
+  '/jalur-alternatif': typeof JalurAlternatifRoute
   '/laporan': typeof LaporanRoute
   '/login': typeof LoginRoute
   '/nilai': typeof NilaiRoute
+  '/parent-align': typeof ParentAlignRoute
   '/pemantauan': typeof PemantauanRoute
+  '/persiapan-snbt': typeof PersiapanSnbtRoute
   '/prediksi': typeof PrediksiRoute
+  '/psikotes': typeof PsikotesRoute
   '/ptn': typeof PtnRoute
+  '/ruang-pantau': typeof RuangPantauRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/snbp': typeof SnbpRoute
   '/span': typeof SpanRoute
+  '/student-care': typeof StudentCareRoute
   '/tka': typeof TkaRoute
   '/tryout': typeof TryoutRoute
   '/riasec/riset': typeof RiasecRisetRoute
@@ -172,15 +220,21 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/asisten': typeof AsistenRoute
   '/jadwal': typeof JadwalRoute
+  '/jalur-alternatif': typeof JalurAlternatifRoute
   '/laporan': typeof LaporanRoute
   '/login': typeof LoginRoute
   '/nilai': typeof NilaiRoute
+  '/parent-align': typeof ParentAlignRoute
   '/pemantauan': typeof PemantauanRoute
+  '/persiapan-snbt': typeof PersiapanSnbtRoute
   '/prediksi': typeof PrediksiRoute
+  '/psikotes': typeof PsikotesRoute
   '/ptn': typeof PtnRoute
+  '/ruang-pantau': typeof RuangPantauRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/snbp': typeof SnbpRoute
   '/span': typeof SpanRoute
+  '/student-care': typeof StudentCareRoute
   '/tka': typeof TkaRoute
   '/tryout': typeof TryoutRoute
   '/riasec/riset': typeof RiasecRisetRoute
@@ -195,15 +249,21 @@ export interface FileRouteTypes {
     | '/'
     | '/asisten'
     | '/jadwal'
+    | '/jalur-alternatif'
     | '/laporan'
     | '/login'
     | '/nilai'
+    | '/parent-align'
     | '/pemantauan'
+    | '/persiapan-snbt'
     | '/prediksi'
+    | '/psikotes'
     | '/ptn'
+    | '/ruang-pantau'
     | '/sitemap.xml'
     | '/snbp'
     | '/span'
+    | '/student-care'
     | '/tka'
     | '/tryout'
     | '/riasec/riset'
@@ -216,15 +276,21 @@ export interface FileRouteTypes {
     | '/'
     | '/asisten'
     | '/jadwal'
+    | '/jalur-alternatif'
     | '/laporan'
     | '/login'
     | '/nilai'
+    | '/parent-align'
     | '/pemantauan'
+    | '/persiapan-snbt'
     | '/prediksi'
+    | '/psikotes'
     | '/ptn'
+    | '/ruang-pantau'
     | '/sitemap.xml'
     | '/snbp'
     | '/span'
+    | '/student-care'
     | '/tka'
     | '/tryout'
     | '/riasec/riset'
@@ -237,15 +303,21 @@ export interface FileRouteTypes {
     | '/'
     | '/asisten'
     | '/jadwal'
+    | '/jalur-alternatif'
     | '/laporan'
     | '/login'
     | '/nilai'
+    | '/parent-align'
     | '/pemantauan'
+    | '/persiapan-snbt'
     | '/prediksi'
+    | '/psikotes'
     | '/ptn'
+    | '/ruang-pantau'
     | '/sitemap.xml'
     | '/snbp'
     | '/span'
+    | '/student-care'
     | '/tka'
     | '/tryout'
     | '/riasec/riset'
@@ -259,15 +331,21 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AsistenRoute: typeof AsistenRoute
   JadwalRoute: typeof JadwalRoute
+  JalurAlternatifRoute: typeof JalurAlternatifRoute
   LaporanRoute: typeof LaporanRoute
   LoginRoute: typeof LoginRoute
   NilaiRoute: typeof NilaiRoute
+  ParentAlignRoute: typeof ParentAlignRoute
   PemantauanRoute: typeof PemantauanRoute
+  PersiapanSnbtRoute: typeof PersiapanSnbtRoute
   PrediksiRoute: typeof PrediksiRoute
+  PsikotesRoute: typeof PsikotesRoute
   PtnRoute: typeof PtnRoute
+  RuangPantauRoute: typeof RuangPantauRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SnbpRoute: typeof SnbpRoute
   SpanRoute: typeof SpanRoute
+  StudentCareRoute: typeof StudentCareRoute
   TkaRoute: typeof TkaRoute
   TryoutRoute: typeof TryoutRoute
   RiasecRisetRoute: typeof RiasecRisetRoute
@@ -300,6 +378,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof JadwalRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/jalur-alternatif': {
+      id: '/jalur-alternatif'
+      path: '/jalur-alternatif'
+      fullPath: '/jalur-alternatif'
+      preLoaderRoute: typeof JalurAlternatifRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/laporan': {
       id: '/laporan'
       path: '/laporan'
@@ -321,11 +406,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NilaiRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/parent-align': {
+      id: '/parent-align'
+      path: '/parent-align'
+      fullPath: '/parent-align'
+      preLoaderRoute: typeof ParentAlignRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pemantauan': {
       id: '/pemantauan'
       path: '/pemantauan'
       fullPath: '/pemantauan'
       preLoaderRoute: typeof PemantauanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/persiapan-snbt': {
+      id: '/persiapan-snbt'
+      path: '/persiapan-snbt'
+      fullPath: '/persiapan-snbt'
+      preLoaderRoute: typeof PersiapanSnbtRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/prediksi': {
@@ -335,11 +434,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PrediksiRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/psikotes': {
+      id: '/psikotes'
+      path: '/psikotes'
+      fullPath: '/psikotes'
+      preLoaderRoute: typeof PsikotesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/ptn': {
       id: '/ptn'
       path: '/ptn'
       fullPath: '/ptn'
       preLoaderRoute: typeof PtnRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ruang-pantau': {
+      id: '/ruang-pantau'
+      path: '/ruang-pantau'
+      fullPath: '/ruang-pantau'
+      preLoaderRoute: typeof RuangPantauRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sitemap.xml': {
@@ -361,6 +474,13 @@ declare module '@tanstack/react-router' {
       path: '/span'
       fullPath: '/span'
       preLoaderRoute: typeof SpanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/student-care': {
+      id: '/student-care'
+      path: '/student-care'
+      fullPath: '/student-care'
+      preLoaderRoute: typeof StudentCareRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tka': {
@@ -419,15 +539,21 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AsistenRoute: AsistenRoute,
   JadwalRoute: JadwalRoute,
+  JalurAlternatifRoute: JalurAlternatifRoute,
   LaporanRoute: LaporanRoute,
   LoginRoute: LoginRoute,
   NilaiRoute: NilaiRoute,
+  ParentAlignRoute: ParentAlignRoute,
   PemantauanRoute: PemantauanRoute,
+  PersiapanSnbtRoute: PersiapanSnbtRoute,
   PrediksiRoute: PrediksiRoute,
+  PsikotesRoute: PsikotesRoute,
   PtnRoute: PtnRoute,
+  RuangPantauRoute: RuangPantauRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   SnbpRoute: SnbpRoute,
   SpanRoute: SpanRoute,
+  StudentCareRoute: StudentCareRoute,
   TkaRoute: TkaRoute,
   TryoutRoute: TryoutRoute,
   RiasecRisetRoute: RiasecRisetRoute,

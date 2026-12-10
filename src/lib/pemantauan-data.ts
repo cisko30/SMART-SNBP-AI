@@ -4,6 +4,22 @@ import { hitungRisiko, type BobotRisiko, BOBOT_DEFAULT } from "./risiko";
 import type { BarisPemantauan, KelengkapanTes, Pembiayaan, StatusKonseling } from "./pemantauan-filter";
 import { toMillisSafe, type RiasecHasilDoc, type SeleksiStatusDoc, type KonselingDoc, type PersetujuanDoc } from "./riasec-firestore";
 import type { StatusSP, SubKelompok, TahapSeleksi } from "./seleksi";
+import { hitungCareFlagsSiswa } from "./v3-store";
+import type {
+  AlternativePathway,
+  ParentAlignment,
+  PsikotesRecord,
+  SnbtStrategyPlan,
+  WellbeingCheckin,
+} from "@/types/v3";
+
+export interface V3ContextMap {
+  psikotesRecords?: Map<string, PsikotesRecord>;
+  parentAlignments?: Map<string, ParentAlignment>;
+  snbtPlans?: Map<string, SnbtStrategyPlan>;
+  altPathways?: Map<string, AlternativePathway>;
+  wellbeingBk?: WellbeingCheckin[];
+}
 
 export interface TargetProdiInfo {
   ptnId: string;
@@ -86,11 +102,16 @@ export function bangunBaris(
   bobot: BobotRisiko = BOBOT_DEFAULT,
   sekarang = new Date(),
   persetujuan?: Map<string, PersetujuanDoc>,
+  v3?: V3ContextMap,
 ): BarisPemantauan[] {
   const hasilPer = new Map<string, RiasecHasilDoc[]>();
   for (const h of hasil) hasilPer.set(h.siswaId, [...(hasilPer.get(h.siswaId) ?? []), h]);
   const konsPer = new Map<string, KonselingDoc[]>();
   for (const k of konseling) konsPer.set(k.siswaId, [...(konsPer.get(k.siswaId) ?? []), k]);
+  const wbPer = new Map<string, WellbeingCheckin[]>();
+  if (v3?.wellbeingBk) {
+    for (const w of v3.wellbeingBk) wbPer.set(w.siswaId, [...(wbPer.get(w.siswaId) ?? []), w]);
+  }
 
   return siswa.map((s) => {
     const hs = (hasilPer.get(s.siswaId) ?? [])
@@ -168,6 +189,31 @@ export function bangunBaris(
     );
 
     const pDoc = persetujuan?.get(s.siswaId);
+    const psiRec = v3?.psikotesRecords?.get(s.siswaId);
+    const parRec = v3?.parentAlignments?.get(s.siswaId);
+    const snbtPlan = v3?.snbtPlans?.get(s.siswaId);
+    const altPath = v3?.altPathways?.get(s.siswaId);
+    const wbList = wbPer.get(s.siswaId) ?? [];
+    const latestWb = wbList[0];
+    const careFlags = v3
+      ? hitungCareFlagsSiswa(s.siswaId, v3.wellbeingBk ? wbList : [], parRec)
+      : [];
+    const dalamPendampinganBK =
+      statusKonseling === "Terjadwal" ||
+      statusKonseling === "Perlu tindak lanjut" ||
+      careFlags.includes("high_stress");
+
+    const jalurGabungan = [...jalurRencana];
+    if (altPath?.primaryPath && !jalurGabungan.includes(altPath.primaryPath as never)) {
+      if (altPath.primaryPath === "PTKIN") jalurGabungan.push("SPAN-PTKIN");
+      else if (altPath.primaryPath === "MANDIRI") jalurGabungan.push("Mandiri");
+      else if (altPath.primaryPath === "VOKASI_KEDINASAN") jalurGabungan.push("Kedinasan");
+      else if (altPath.primaryPath === "PTS") jalurGabungan.push("PTS");
+      else if (altPath.primaryPath === "SNBT" && !jalurGabungan.includes("SNBT")) jalurGabungan.push("SNBT");
+    }
+
+    const pembiayaanAktual: Pembiayaan =
+      parRec?.hasKipkEligibility ? "Minat KIP-K" : s.pembiayaan ?? "Tidak ada data";
 
     return {
       siswaId: s.siswaId,
@@ -182,7 +228,7 @@ export function bangunBaris(
       ruangTO: s.ruangTO ?? null,
       subKelompok,
       tahap,
-      jalurRencana,
+      jalurRencana: jalurGabungan,
       kodeRiasec: profil?.kode ?? null,
       kongruensi: kong,
       profilDatar: profil ? profil.profilDatar : null,
@@ -196,7 +242,7 @@ export function bangunBaris(
       statusSP: s.statusSP,
       statusKonseling,
       risiko,
-      pembiayaan: s.pembiayaan ?? "Tidak ada data",
+      pembiayaan: pembiayaanAktual,
       waOrtu: s.waOrtu ?? null,
       hpSiswa: s.hpSiswa ?? null,
       // ---- Field sinkronisasi lengkap ----
@@ -249,6 +295,19 @@ export function bangunBaris(
       kodeXII: hs.find((h) => h.tingkat === "XII")?.kode ?? null,
       diferensiasi: profil?.diferensiasi ?? null,
       konsistensiRiasec: profil?.konsistensi ?? null,
+      // ---- Field Ekosistem Care, Psikotes & Pasca-SNBP (v3.0) ----
+      careFlags,
+      dalamPendampinganBK,
+      gayaBelajar: psiRec?.learningStyle ?? null,
+      iqCategory: psiRec?.iqCategory ?? null,
+      iqScore: psiRec?.iqScore ?? null,
+      expectationGap: parRec?.expectationGapLevel ?? null,
+      firstGen: Boolean(parRec?.isFirstGenCollege),
+      maxUktOrtu: parRec?.maxAffordableUkt ?? null,
+      jalurUtamaV3: altPath?.primaryPath ?? (snbtPlan ? "SNBT" : null),
+      wellbeingMoodTerakhir: v3?.wellbeingBk && latestWb ? latestWb.moodLevel : null,
+      selfEfficacyTerakhir: v3?.wellbeingBk && latestWb ? latestWb.selfEfficacyScore : null,
+      stresorUtama: v3?.wellbeingBk && latestWb ? (latestWb.primaryStressor ?? null) : null,
     };
   });
 }

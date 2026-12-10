@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
@@ -99,6 +99,9 @@ import {
   savePilihanTargetSiswa,
   subscribeTargetPilihan,
 } from "@/lib/adapter-v1";
+import { defaultFinanceOfProdi, formatRupiahJuta } from "@/lib/ptn-finance";
+import { dengarSemuaProdiFinance } from "@/lib/v3-store";
+import type { PtnProdiFinance } from "@/types/v3";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/prediksi")({
@@ -1121,8 +1124,11 @@ function HalamanPrediksi() {
   const [kodeProdiOverrides, setKodeProdiOverrides] = useState<Map<string, KodeProdiOverride>>(
     () => getCachedProdiOverrides(),
   );
+  const [financeMap, setFinanceMap] = useState<Map<string, PtnProdiFinance>>(new Map());
+  const [filterBiaya, setFilterBiaya] = useState<"semua" | "kipk" | "ukt5" | "ukt8">("semua");
   useEffect(() => dengarHasilSiswa(rekap.siswa.id, setRiasecDocs), [rekap.siswa.id]);
   useEffect(() => dengarKodeProdi((m) => setKodeProdiOverrides(new Map(m))), []);
+  useEffect(() => dengarSemuaProdiFinance(setFinanceMap), []);
 
   const profilRiasec = useMemo(() => {
     const valid = riasecDocs.filter((h) => !h.flagTesUlang);
@@ -1366,12 +1372,20 @@ function HalamanPrediksi() {
   const handleJalankanGemini = async () => {
     setLoadingGemini(true);
     try {
+      const fin = financeMap.get(prodi.id) ?? defaultFinanceOfProdi(prodi, ptn, kodeProdiOverrides.get(prodi.id)?.kodeRiasec ?? tebakKodeProdi(prodi.nama) ?? "");
       const res = await mintaAnalisisGemini({
         rekap,
         prodi,
         ptn,
         hasil,
         pilihanKe: activePilihanKe,
+        v3Context: {
+          kodeRiasecSiswa: profilRiasec?.kode ?? null,
+          kodeRiasecProdi: fin.riasecProfile || tebakKodeProdi(prodi.nama),
+          uktRange: `${formatRupiahJuta(fin.uktMin)} - ${formatRupiahJuta(fin.uktMax)}/sem`,
+          acceptsKipk: fin.acceptsKipk,
+          biayaHidup: `${formatRupiahJuta(fin.estimatedMonthlyLivingCost)}/bln`,
+        },
       });
       setGeminiResult(res);
     } catch (e) {
@@ -2140,8 +2154,51 @@ function HalamanPrediksi() {
             </div>
           </div>
 
+          {/* Filter Affordability Matcher (UKT & KIP-K) & Akses Jalur Pasca-SNBP */}
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/20 px-3 py-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-semibold text-muted-foreground">Filter Biaya Kampus:</span>
+              {([
+                ["semua", "Semua"],
+                ["kipk", "Terima KIP-K"],
+                ["ukt5", "UKT ≤ Rp 5 jt"],
+                ["ukt8", "UKT ≤ Rp 8 jt"],
+              ] as const).map(([k, lbl]) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setFilterBiaya(k)}
+                  className={cn(
+                    "rounded-md border px-2 py-0.5 font-medium",
+                    filterBiaya === k ? "bg-primary text-primary-foreground" : "bg-background hover:bg-muted",
+                  )}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-2">
+              <Link to="/persiapan-snbt" className="font-semibold text-primary hover:underline">
+                Siapkan Strategi 4 Pilihan SNBT →
+              </Link>
+              <Link to="/jalur-alternatif" className="font-semibold text-emerald-700 dark:text-emerald-300 hover:underline">
+                Jalur Alternatif &amp; CV →
+              </Link>
+            </div>
+          </div>
+
           <div className="grid gap-3.5 md:grid-cols-2 lg:grid-cols-3">
-            {terdekat.map(({ prodi: p, ptn: ptnTarget, hasil: h, kemiripan, alasan, adaAlumni, jumlahAlumni, kluster, peranSNBP, selisihPeluang, isJabar }) => (
+            {terdekat
+              .filter(({ prodi: p, ptn: ptnTarget }) => {
+                const fin = financeMap.get(p.id) ?? defaultFinanceOfProdi(p, ptnTarget);
+                if (filterBiaya === "kipk") return fin.acceptsKipk;
+                if (filterBiaya === "ukt5") return fin.uktMax <= 5_000_000;
+                if (filterBiaya === "ukt8") return fin.uktMax <= 8_000_000;
+                return true;
+              })
+              .map(({ prodi: p, ptn: ptnTarget, hasil: h, kemiripan, alasan, adaAlumni, jumlahAlumni, kluster, peranSNBP, selisihPeluang, isJabar }) => {
+                const fin = financeMap.get(p.id) ?? defaultFinanceOfProdi(p, ptnTarget);
+                return (
               <div
                 key={p.id}
                 className="flex flex-col justify-between rounded-xl border border-border/80 bg-card/60 p-3.5 text-sm shadow-2xs transition-all hover:border-primary/50 hover:shadow-xs hover:bg-muted/30"
@@ -2206,6 +2263,9 @@ function HalamanPrediksi() {
                         {ptnTarget.provinsi}
                       </span>
                     )}
+                    <span className="rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
+                      UKT s/d {formatRupiahJuta(fin.uktMax)}{fin.acceptsKipk ? " · KIP-K" : ""}
+                    </span>
                   </div>
 
                   {/* Statistik Keketatan, Kuota & Passing Grade */}
@@ -2257,7 +2317,8 @@ function HalamanPrediksi() {
                   </button>
                 </div>
               </div>
-            ))}
+              );
+            })}
             {!terdekat.length ? (
               <p className="col-span-3 text-sm text-muted-foreground">Belum ada prodi serumpun di PTN lain pada database.</p>
             ) : null}

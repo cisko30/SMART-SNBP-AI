@@ -22,7 +22,7 @@ export const Route = createFileRoute("/riasec/riset")({ component: HalamanRiset 
 const KAT_KONG = ["Tinggi", "Sedang", "Rendah"] as const;
 
 function HalamanRiset() {
-  const { user, baris, hasil, siswa, persetujuan, psikotes } = useDataV2();
+  const { user, baris, hasil, siswa, persetujuan, psikotes, ...v3Data } = useDataV2();
   const angkatanSemua = useMemo(
     () => [...new Set(baris.map((b) => b.angkatan))].sort(),
     [baris],
@@ -44,6 +44,12 @@ function HalamanRiset() {
         hasil,
         persetujuan,
         psikotes,
+        psikotesRecords: v3Data.psikotesRecords,
+        parentAlignments: v3Data.parentAlignments,
+        wellbeingBk: v3Data.wellbeingBk,
+        snbtPlans: v3Data.snbtPlans,
+        altPathways: v3Data.altPathways,
+        prodiFinance: v3Data.prodiFinance,
         filter: {
           angkatan,
           jurusan,
@@ -52,7 +58,7 @@ function HalamanRiset() {
           sertakanProyeksiEligible,
         },
       }),
-    [baris, siswa, hasil, persetujuan, psikotes, angkatan, jurusan, hanyaSetuju, modeKelompok, sertakanProyeksiEligible],
+    [baris, siswa, hasil, persetujuan, psikotes, v3Data, angkatan, jurusan, hanyaSetuju, modeKelompok, sertakanProyeksiEligible],
   );
 
   if (user?.peran !== "admin_bk") {
@@ -69,6 +75,7 @@ function HalamanRiset() {
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(paket.dataAnonim), "Data_Anonim_Siswa");
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(paket.komparasiSheet), "Komparasi_Kelompok");
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(paket.korelasiSheet), "Korelasi_Spearman");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(paket.psikometrikDanRegresiSheet), "Reliabilitas_Regresi");
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(paket.alumniSheet), "Sebaran_Alumni");
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(paket.kamusVariabel), "Kamus_Variabel");
     const suffix = (angkatan.length ? angkatan : angkatanSemua).join("_") || "smknu";
@@ -111,7 +118,7 @@ function HalamanRiset() {
             </div>
             <div className="flex flex-wrap gap-2 print:hidden">
               <button onClick={eksporExcel} className="rounded-md border px-3 py-1.5 text-sm hover:bg-muted">
-                Ekspor Excel 5-Sheet (.xlsx)
+                Ekspor Excel 6-Sheet (.xlsx)
               </button>
               <button onClick={eksporCsvSpss} className="rounded-md border px-3 py-1.5 text-sm hover:bg-muted">
                 Ekspor CSV SPSS/R (.csv)
@@ -213,7 +220,10 @@ function HalamanRiset() {
             <AuditCard label="Try Out UTBK" n={report.audit.adaTryOut} total={report.audit.populasiXII} />
             <AuditCard label="Nilai TKA Pilihan" n={report.audit.adaTKA} total={report.audit.populasiXII} />
             <AuditCard label="Catatan Prestasi" n={report.audit.adaPrestasi} total={report.audit.populasiXII} />
-            <AuditCard label="Psikotes Lembaga" n={report.audit.adaPsikotes} total={report.audit.populasiXII} />
+            <AuditCard label="Psikotes & V/A/K" n={report.audit.adaPsikotes} total={report.audit.populasiXII} />
+            <AuditCard label="Well-Being Care" n={report.audit.adaWellbeing} total={report.audit.populasiXII} />
+            <AuditCard label="Parent Hub Ortu" n={report.audit.adaParentAlign} total={report.audit.populasiXII} />
+            <AuditCard label="SNBT / Alternatif" n={report.audit.adaSnbtAtauAlternatif} total={report.audit.populasiXII} />
             <AuditCard label="Riwayat Konseling" n={report.audit.adaKonseling} total={report.audit.populasiXII} />
             <AuditCard label="Siswa dengan SP" n={report.audit.adaSP} total={report.audit.populasiXII} />
             <AuditCard label="Persetujuan Riset" n={report.audit.adaPersetujuanRiset} total={report.audit.populasiXII} />
@@ -352,7 +362,7 @@ function HalamanRiset() {
         {/* RQ4 */}
         <Bagian judul="RQ4 · Matriks Korelasi Lengkap (Spearman ρ & Koreksi FDR Benjamini-Hochberg)">
           <div className="flex flex-wrap gap-1 text-xs print:hidden">
-            {(["Semua", "SNBP & Seleksi", "Mapel Rapor", "UTBK, TKA & Psikotes"] as const).map((t) => (
+            {(["Semua", "SNBP & Seleksi", "Mapel Rapor", "UTBK, TKA & Psikotes", "Care, Ortu & Finansial"] as const).map((t) => (
               <button
                 key={t}
                 onClick={() => setTabKorelasi(t)}
@@ -565,6 +575,113 @@ function HalamanRiset() {
                 </Link>
               </div>
             ))}
+          </div>
+        </Bagian>
+
+        {/* RQ8 — Psikotes: IQ, Bakat & Gaya Belajar */}
+        <Bagian judul="RQ8 · Analisis Kognitif (IQ), Bakat & Gaya Belajar V/A/K (Psikotes)">
+          <div className="grid gap-4 md:grid-cols-2">
+            <Tabel
+              kepala={["Gaya Belajar", "Sampel", "Median Rapor", "Median TO", "Median Risiko", "RIASEC Dominan"]}
+              baris={report.psikotesRiset.gayaBelajarRingkas.map((g) => [
+                g.gaya,
+                sensor(g.n),
+                fmt(g.medianRapor),
+                fmt(g.medianTO, 0),
+                fmt(g.medianRisiko),
+                g.hurufTerbanyak,
+              ])}
+            />
+            <div className="space-y-2 rounded-lg border p-3 text-xs">
+              <p><b>Uji Kruskal-Wallis Gaya Belajar vs Rapor:</b> {ringkasUji(report.psikotesRiset.kwGayaVsRapor)}</p>
+              <p><b>Uji Kruskal-Wallis Gaya Belajar vs Risiko:</b> {ringkasUji(report.psikotesRiset.kwGayaVsRisiko)}</p>
+              <p>
+                <b>Korelasi Spearman Skor IQ vs Rata Rapor:</b>{" "}
+                {report.psikotesRiset.iqVsRapor.n >= 4 && Number.isFinite(report.psikotesRiset.iqVsRapor.rho)
+                  ? `ρ = ${fmt(report.psikotesRiset.iqVsRapor.rho, 2)} (p = ${fmt(report.psikotesRiset.iqVsRapor.p, 3)}, n = ${report.psikotesRiset.iqVsRapor.n})`
+                  : "Menunggu ≥ 4 siswa dengan skor IQ numerik di menu Data Psikotes."}
+              </p>
+            </div>
+          </div>
+        </Bagian>
+
+        {/* RQ9 — Student Care Well-Being & Parent Alignment */}
+        <Bagian judul="RQ9 · Kesehatan Mental (Mood, Self-Efficacy) & Keselarasan Harapan Orang Tua">
+          <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+            <MiniStat label="Siswa Isi Well-Being" nilai={sensor(report.careDanOrtuRiset.nWellbeing)} />
+            <MiniStat label="Rata-rata Mood (1–4)" nilai={fmt(report.careDanOrtuRiset.meanMood, 2)} />
+            <MiniStat label="Rata Self-Efficacy (1–5)" nilai={fmt(report.careDanOrtuRiset.meanEfficacy, 2)} />
+            <MiniStat
+              label="Parent Gap (Selaras / Mod / Tinggi)"
+              nilai={`${sensor(report.careDanOrtuRiset.distribusiGap.aligned)} / ${sensor(report.careDanOrtuRiset.distribusiGap.moderate_gap)} / ${sensor(report.careDanOrtuRiset.distribusiGap.high_gap)}`}
+            />
+          </div>
+          <div className="grid gap-4 md:grid-cols-2 text-xs">
+            <div className="rounded-lg border p-3 space-y-1.5">
+              <p><b>Uji Mann-Whitney Risiko (Keluarga Gap vs Selaras):</b> {ringkasUji(report.careDanOrtuRiset.ujiRisikoGapVsAligned)}</p>
+              <p><b>Uji Mann-Whitney Mood (Keluarga Gap vs Selaras):</b> {ringkasUji(report.careDanOrtuRiset.ujiMoodGapVsAligned)}</p>
+            </div>
+            <Tabel
+              kepala={["Stresor Utama Check-In", "Jumlah Siswa"]}
+              baris={
+                report.careDanOrtuRiset.stresorFrekuensi.length > 0
+                  ? report.careDanOrtuRiset.stresorFrekuensi.map((s) => [s.stresor, sensor(s.n)])
+                  : [["Belum ada check-in", "0"]]
+              }
+            />
+          </div>
+        </Bagian>
+
+        {/* RQ10 — Finansial, KIP-K, First-Gen & Jalur Pasca-SNBP */}
+        <Bagian judul="RQ10 · Keterjangkauan UKT, KIP-K, First-Gen & Sebaran Jalur Alternatif">
+          <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+            <MiniStat label="First-Gen College" nilai={sensor(report.finansialRiset.nFirstGen)} />
+            <MiniStat label="Terindikasi KIP-K / PIP" nilai={sensor(report.finansialRiset.nKipk)} />
+            <MiniStat
+              label="Daya Bayar Ortu / UKT P1 (Jt)"
+              nilai={`${fmt(report.finansialRiset.meanMaxUktOrtuJuta)} / ${fmt(report.finansialRiset.meanUktP1Juta)}`}
+            />
+            <MiniStat label="Mismatch UKT > Daya Bayar" nilai={sensor(report.finansialRiset.nMismatchBiaya)} />
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <div>
+              <h3 className="mb-1 text-sm font-semibold">Distribusi Jalur Rencana Pasca-SNBP / Alternatif</h3>
+              <Tabel
+                kepala={["Jalur Utama Terpilih", "Jumlah Siswa"]}
+                baris={
+                  report.finansialRiset.jalurPascaSnbpDist.length > 0
+                    ? report.finansialRiset.jalurPascaSnbpDist.map((j) => [j.jalur, sensor(j.n)])
+                    : [["Belum diisi di modul SNBT / Alternatif", "0"]]
+                }
+              />
+            </div>
+            <div>
+              <h3 className="mb-1 text-sm font-semibold">Uji Proporsi KIP-K ({report.labelG1} vs {report.labelG2})</h3>
+              <Tafsir h={report.finansialRiset.chiKipkKelompok} />
+            </div>
+          </div>
+        </Bagian>
+
+        {/* Validitas Psikometrik & Model Regresi Prediktor */}
+        <Bagian judul="Validitas Psikometrik (Cronbach's Alpha 60-Butir RIASEC) & Regresi Linear OLS">
+          <div className="grid gap-4 md:grid-cols-2">
+            <Tabel
+              kepala={["Dimensi RIASEC", "Cronbach's α", "Responden Tes Aplikasi"]}
+              baris={report.reliabilitasInstrumen.map((rel) => [
+                `${rel.tipe} · ${rel.nama}`,
+                Number.isFinite(rel.alpha) ? fmt(rel.alpha, 3) : "— (butuh ≥3 tes aplikasi)",
+                sensor(rel.nResponden),
+              ])}
+            />
+            <Tabel
+              kepala={["Model Regresi Linear", "Persamaan", "R²", "p-value (n)"]}
+              baris={report.regresiUtama.map((reg) => [
+                reg.label,
+                Number.isFinite(reg.slope) ? `ŷ = ${fmt(reg.slope, 2)}x + ${fmt(reg.intercept, 2)}` : "—",
+                fmt(reg.r2, 3),
+                Number.isFinite(reg.p) ? `${fmt(reg.p, 3)} (n=${reg.n})` : `Sampel < 4`,
+              ])}
+            />
           </div>
         </Bagian>
       </div>

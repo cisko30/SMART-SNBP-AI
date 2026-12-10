@@ -1,5 +1,5 @@
-// Mesin Riset Terpadu SMART SNBP AI — menggabungkan data v1 & v2 secara anonim (tanpa Nama/NIS/NISN).
-import { ALUMNI, MAPEL_UMUM, type AlumniItem } from "./data";
+// Mesin Riset Terpadu SMART SNBP AI v3.0 — menggabungkan data v1, v2, dan v3 secara anonim (tanpa Nama/NIS/NISN).
+import { ALUMNI, MAPEL_UMUM, PRODI_LIST, ptnById, type AlumniItem } from "./data";
 import type { BarisPemantauan } from "./pemantauan-filter";
 import type { SiswaSumber } from "./pemantauan-data";
 import {
@@ -10,15 +10,28 @@ import {
   type Tipe,
   type KategoriKongruensi,
 } from "./riasec";
+import { BUTIR_RIASEC } from "./riasec-items";
 import type { PersetujuanDoc, PsikotesDoc, RiasecHasilDoc } from "./riasec-firestore";
 import { toMillisSafe } from "./riasec-firestore";
+import { defaultFinanceOfProdi } from "./ptn-finance";
+import { getPilihanTargetMap } from "./adapter-v1";
+import type {
+  AlternativePathway,
+  ParentAlignment,
+  PsikotesRecord,
+  PtnProdiFinance,
+  SnbtStrategyPlan,
+  WellbeingCheckin,
+} from "@/types/v3";
 import {
   benjaminiHochberg,
   chiSquare,
+  cronbachAlpha,
   kruskalWallis,
   kuartil,
   mannWhitney,
   rata,
+  regresiLinear,
   simpanganBaku,
   spearman,
   spearmanUji,
@@ -62,6 +75,23 @@ export interface RecordRisetAnonim {
   rataTO: number | null;
   subtesTerlemah: string | null;
   kapasitasIntelektual: number | null;
+  // v3 psikotes, care, parent alignment, snbt & pembiayaan
+  gayaBelajar: "Visual" | "Auditori" | "Kinestetik" | "Campuran" | null;
+  iqCategory: string | null;
+  bakatDominan: string[];
+  moodTerakhir: number | null;
+  meanMood: number | null;
+  selfEfficacy: number | null;
+  stresorUtama: string | null;
+  expectationGap: "aligned" | "moderate_gap" | "high_gap" | null;
+  firstGen: boolean | null;
+  hasKipk: boolean | null;
+  maxUktOrtuJuta: number | null;
+  uktP1Juta: number | null;
+  mismatchBiaya: boolean | null;
+  jalurPascaSnbp: string | null;
+  targetIrtSnbt: number | null;
+  // psikometrik
   skorRiasec: Skor | null;
   kodeRiasec: string | null;
   hurufPertama: Tipe | null;
@@ -126,6 +156,9 @@ export interface AuditKelengkapanRiset {
   adaTryOut: number;
   adaTKA: number;
   adaPsikotes: number;
+  adaWellbeing: number;
+  adaParentAlign: number;
+  adaSnbtAtauAlternatif: number;
   adaKonseling: number;
   adaPersetujuanRiset: number;
 }
@@ -146,10 +179,16 @@ export interface DeskriptifVariabel {
   kw?: HasilUji;
 }
 
+export type KategoriVariabelKorelasi =
+  | "SNBP & Seleksi"
+  | "Mapel Rapor"
+  | "UTBK, TKA & Psikotes"
+  | "Care, Ortu & Finansial";
+
 export interface SelKorelasi {
   varPsikometrik: string;
   varTarget: string;
-  kategoriTarget: "SNBP & Seleksi" | "Mapel Rapor" | "UTBK, TKA & Psikotes";
+  kategoriTarget: KategoriVariabelKorelasi;
   n: number;
   rho: number;
   p: number;
@@ -159,7 +198,7 @@ export interface SelKorelasi {
 export interface RingkasVariabelKorelasi {
   kunci: string;
   label: string;
-  kategori: "SNBP & Seleksi" | "Mapel Rapor" | "UTBK, TKA & Psikotes";
+  kategori: KategoriVariabelKorelasi;
   nTersedia: number;
 }
 
@@ -182,6 +221,25 @@ export interface RingkasanAlumniRiset {
   jalurSiswaSekarang: { jalur: string; jumlah: number }[];
 }
 
+export interface ReliabilitasDimensi {
+  tipe: Tipe;
+  nama: string;
+  alpha: number;
+  nResponden: number;
+  nButir: number;
+}
+
+export interface HasilRegresiRiset {
+  label: string;
+  xLabel: string;
+  yLabel: string;
+  slope: number;
+  intercept: number;
+  r2: number;
+  p: number;
+  n: number;
+}
+
 export interface LaporanRisetLengkap {
   filter: FilterRiset;
   labelG1: string;
@@ -189,6 +247,8 @@ export interface LaporanRisetLengkap {
   audit: AuditKelengkapanRiset;
   records: RecordRisetAnonim[];
   sampelRiasec: RecordRisetAnonim[];
+  reliabilitasInstrumen: ReliabilitasDimensi[];
+  regresiUtama: HasilRegresiRiset[];
   // RQ1
   rataSkorG1: Skor;
   rataSkorG2: Skor;
@@ -244,6 +304,35 @@ export interface LaporanRisetLengkap {
   // RQ7
   kuadranIntervensi: KlasterKuadranItem[];
   ambangAkademikKuadran: number;
+  // RQ8 (Psikotes: IQ, Bakat & Gaya Belajar)
+  psikotesRiset: {
+    nPsikotes: number;
+    gayaBelajarRingkas: { gaya: string; n: number; medianRapor: number; medianTO: number; medianRisiko: number; hurufTerbanyak: string }[];
+    kwGayaVsRapor: HasilUji;
+    kwGayaVsRisiko: HasilUji;
+    iqVsRapor: { n: number; rho: number; p: number };
+  };
+  // RQ9 (Well-Being Mood, Self-Efficacy & Parent Expectation Gap)
+  careDanOrtuRiset: {
+    nWellbeing: number;
+    nParent: number;
+    meanMood: number;
+    meanEfficacy: number;
+    distribusiGap: { aligned: number; moderate_gap: number; high_gap: number };
+    ujiRisikoGapVsAligned: HasilUji;
+    ujiMoodGapVsAligned: HasilUji;
+    stresorFrekuensi: { stresor: string; n: number }[];
+  };
+  // RQ10 (Finansial UKT, KIP-K, First-Gen & Jalur Pasca-SNBP)
+  finansialRiset: {
+    nFirstGen: number;
+    nKipk: number;
+    meanMaxUktOrtuJuta: number;
+    meanUktP1Juta: number;
+    nMismatchBiaya: number;
+    chiKipkKelompok: ReturnType<typeof chiSquare>;
+    jalurPascaSnbpDist: { jalur: string; n: number }[];
+  };
 }
 
 const SUBTES = ["PU", "PPU", "PBM", "PK", "LBI", "LBE", "PM"] as const;
@@ -273,16 +362,43 @@ export function bangunLaporanRiset(params: {
   hasil: RiasecHasilDoc[];
   persetujuan: Map<string, PersetujuanDoc>;
   psikotes?: Map<string, PsikotesDoc>;
+  psikotesRecords?: Map<string, PsikotesRecord>;
+  parentAlignments?: Map<string, ParentAlignment>;
+  wellbeingBk?: WellbeingCheckin[];
+  snbtPlans?: Map<string, SnbtStrategyPlan>;
+  altPathways?: Map<string, AlternativePathway>;
+  prodiFinance?: Map<string, PtnProdiFinance>;
   filter: FilterRiset;
   alumni?: AlumniItem[];
 }): LaporanRisetLengkap {
-  const { baris, siswa, hasil, persetujuan, psikotes, filter, alumni = ALUMNI } = params;
+  const {
+    baris,
+    siswa,
+    hasil,
+    persetujuan,
+    psikotes,
+    psikotesRecords,
+    parentAlignments,
+    wellbeingBk,
+    snbtPlans,
+    altPathways,
+    prodiFinance,
+    filter,
+    alumni = ALUMNI,
+  } = params;
   const sumberMap = new Map(siswa.map((s) => [s.siswaId, s]));
+  const targetMap = getPilihanTargetMap();
+  const prodiById = new Map(PRODI_LIST.map((p) => [p.id, p]));
 
   const hasilPer = new Map<string, RiasecHasilDoc[]>();
   for (const h of hasil) {
     if (h.flagTesUlang) continue;
     hasilPer.set(h.siswaId, [...(hasilPer.get(h.siswaId) ?? []), h]);
+  }
+
+  const wbPer = new Map<string, WellbeingCheckin[]>();
+  for (const w of wellbeingBk ?? []) {
+    wbPer.set(w.siswaId, [...(wbPer.get(w.siswaId) ?? []), w]);
   }
 
   const selAngkatan = filter.angkatan.length
@@ -340,8 +456,45 @@ export function bangunLaporanRiset(params: {
     const skorKongP2 =
       b.kodeRiasec && kodeP2 ? skorKongruensi(b.kodeRiasec, kodeP2) : null;
 
-    const ps = psikotes?.get(b.siswaId);
-    const kapasitasIntelektual = angkaDariPsikotes(ps?.kapasitasIntelektual);
+    const psLegacy = psikotes?.get(b.siswaId);
+    const psV3 = psikotesRecords?.get(b.siswaId);
+    const kapasitasIntelektual =
+      psV3?.iqScore ?? b.iqScore ?? angkaDariPsikotes(psLegacy?.kapasitasIntelektual);
+    const gayaBelajar = psV3?.learningStyle ?? b.gayaBelajar ?? null;
+    const iqCategory = psV3?.iqCategory ?? b.iqCategory ?? null;
+
+    const wbArr = wbPer.get(b.siswaId) ?? [];
+    const moodTerakhir = wbArr[0]?.moodLevel ?? b.wellbeingMoodTerakhir ?? null;
+    const meanMood = wbArr.length ? rata(wbArr.map((w) => w.moodLevel)) : moodTerakhir;
+    const selfEfficacy = wbArr[0]?.selfEfficacyScore ?? b.selfEfficacyTerakhir ?? null;
+    const stresorUtama = wbArr[0]?.primaryStressor ?? b.stresorUtama ?? null;
+
+    const par = parentAlignments?.get(b.siswaId);
+    const expectationGap = par?.expectationGapLevel ?? b.expectationGap ?? null;
+    const firstGen = par ? par.isFirstGenCollege : (b.firstGen ?? null);
+    const hasKipk = par ? par.hasKipkEligibility : b.pembiayaan !== "Tidak ada data" ? true : null;
+    const maxUktOrtuJuta =
+      par?.maxAffordableUkt != null
+        ? Math.round((par.maxAffordableUkt / 1_000_000) * 10) / 10
+        : b.maxUktOrtu != null
+          ? Math.round((b.maxUktOrtu / 1_000_000) * 10) / 10
+          : null;
+
+    const tP1Id = s?.pilihan1?.prodiId ?? targetMap[b.siswaId]?.p1ProdiId;
+    const tProdiObj = tP1Id ? prodiById.get(tP1Id) : undefined;
+    const finObj = tProdiObj
+      ? prodiFinance?.get(tProdiObj.id) ?? defaultFinanceOfProdi(tProdiObj, ptnById(tProdiObj.ptnId))
+      : undefined;
+    const uktP1Juta = finObj ? Math.round((finObj.uktMax / 1_000_000) * 10) / 10 : null;
+    const mismatchBiaya =
+      maxUktOrtuJuta != null && uktP1Juta != null && !hasKipk
+        ? uktP1Juta > maxUktOrtuJuta * 1.25
+        : null;
+
+    const snbt = snbtPlans?.get(b.siswaId);
+    const alt = altPathways?.get(b.siswaId);
+    const jalurPascaSnbp = alt?.primaryPath ?? (snbt ? "SNBT" : b.jalurUtamaV3 ?? null);
+    const targetIrtSnbt = snbt?.choices?.[0]?.targetIrtScore ?? null;
 
     const toTerakhir = s?.skorTO.at(-1);
     const varNum: Record<string, number> = {};
@@ -376,12 +529,12 @@ export function bangunLaporanRiset(params: {
       }
     }
     if (b.rataTKA != null) varNum.rataTKA = b.rataTKA;
-    if (s?.nilaiTKA) {
-      for (const [m, v] of Object.entries(s.nilaiTKA)) {
-        if (Number.isFinite(v)) varNum[`tka_${m}`] = v;
-      }
-    }
     if (kapasitasIntelektual != null) varNum.kapasitasIntelektual = kapasitasIntelektual;
+    if (moodTerakhir != null) varNum.moodTerakhir = moodTerakhir;
+    if (selfEfficacy != null) varNum.selfEfficacy = selfEfficacy;
+    if (maxUktOrtuJuta != null) varNum.maxUktOrtuJuta = maxUktOrtuJuta;
+    if (uktP1Juta != null) varNum.uktP1Juta = uktP1Juta;
+    if (targetIrtSnbt != null) varNum.targetIrtSnbt = targetIrtSnbt;
 
     if (terakhir) {
       for (const t of TIPE) varNum[`riasec_${t}`] = terakhir.skor[t];
@@ -438,6 +591,21 @@ export function bangunLaporanRiset(params: {
       rataTO: b.rataTO,
       subtesTerlemah: b.subtesTerlemah,
       kapasitasIntelektual,
+      gayaBelajar,
+      iqCategory,
+      bakatDominan: psV3?.dominantAptitudes ?? [],
+      moodTerakhir,
+      meanMood,
+      selfEfficacy,
+      stresorUtama,
+      expectationGap,
+      firstGen,
+      hasKipk,
+      maxUktOrtuJuta,
+      uktP1Juta,
+      mismatchBiaya,
+      jalurPascaSnbp,
+      targetIrtSnbt,
       skorRiasec: terakhir ? (terakhir.skor as Skor) : null,
       kodeRiasec: b.kodeRiasec,
       hurufPertama: (b.kodeRiasec?.[0] as Tipe) ?? null,
@@ -502,13 +670,27 @@ export function bangunLaporanRiset(params: {
     adaTargetPTN: populasiXII.filter((b) => Boolean(b.pilihan1ProdiNama)).length,
     adaTryOut: populasiXII.filter((b) => b.rataTO != null).length,
     adaTKA: populasiXII.filter((b) => b.rataTKA != null).length,
-    adaPsikotes: populasiXII.filter((b) => psikotes?.has(b.siswaId)).length,
+    adaPsikotes: populasiXII.filter((b) => psikotes?.has(b.siswaId) || psikotesRecords?.has(b.siswaId) || b.gayaBelajar != null).length,
+    adaWellbeing: populasiXII.filter((b) => wbPer.has(b.siswaId) || b.wellbeingMoodTerakhir != null).length,
+    adaParentAlign: populasiXII.filter((b) => parentAlignments?.has(b.siswaId) || b.expectationGap != null).length,
+    adaSnbtAtauAlternatif: populasiXII.filter((b) => snbtPlans?.has(b.siswaId) || altPathways?.has(b.siswaId) || b.jalurUtamaV3 != null).length,
     adaKonseling: populasiXII.filter((b) => (b.jumlahKonseling ?? 0) > 0).length,
     adaPersetujuanRiset: populasiXII.filter((b) => {
       const p = persetujuan.get(b.siswaId);
       return Boolean(p?.ortuSetuju && p.cakupan.includes("riset"));
     }).length,
   };
+
+  // Reliabilitas Cronbach Alpha per dimensi RIASEC (dari jawaban aplikasi 60 butir)
+  const hasilAppDenganButir = hasil.filter(
+    (h) => !h.flagTesUlang && h.sumber === "aplikasi" && h.jawaban && Object.keys(h.jawaban).length >= 60,
+  );
+  const reliabilitasInstrumen: ReliabilitasDimensi[] = TIPE.map((t) => {
+    const itemsT = BUTIR_RIASEC.filter((b) => b.tipe === t);
+    const mat = hasilAppDenganButir.map((h) => itemsT.map((b) => Number(h.jawaban[b.id] ?? 3)));
+    const { alpha, nResponden, nButir } = cronbachAlpha(mat);
+    return { tipe: t, nama: NAMA_TIPE[t].nama, alpha, nResponden, nButir };
+  });
 
   const sampelRiasec = records.filter((r) => r.skorRiasec !== null);
   const g1R = sampelRiasec.filter((r) => r.kelompokKunci === "G1");
@@ -517,9 +699,7 @@ export function bangunLaporanRiset(params: {
   const g2All = records.filter((r) => r.kelompokKunci === "G2");
 
   const rataSkor = (arr: RecordRisetAnonim[]) =>
-    Object.fromEntries(
-      TIPE.map((t) => [t, rata(arr.map((r) => r.skorRiasec![t])) || 0]),
-    ) as Skor;
+    Object.fromEntries(TIPE.map((t) => [t, rata(arr.map((r) => r.skorRiasec![t])) || 0])) as Skor;
 
   const buatDeskriptif = (
     label: string,
@@ -585,6 +765,7 @@ export function bangunLaporanRiset(params: {
     buatDeskriptif("Rata-rata Try Out", (r) => r.rataTO, g1All, g2All, records, true),
     buatDeskriptif("Peluang SNBP P1 (%)", (r) => r.peluangP1, g1All, g2All, records, true),
     buatDeskriptif("Skor Risiko (0–10)", (r) => r.skorRisiko, g1All, g2All, records, true),
+    buatDeskriptif("Self-Efficacy Well-Being (1–5)", (r) => r.selfEfficacy, g1All, g2All, records, true),
   ];
 
   const tabelHuruf = TIPE.map((t) => [
@@ -635,12 +816,7 @@ export function bangunLaporanRiset(params: {
       }
       const top = [...freq.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "—";
       const kongs = items.map((it) => it.skorKongruensiP1).filter((v): v is number => v != null);
-      return {
-        kluster,
-        total: items.length,
-        topHuruf: top,
-        rataKongruensi: rata(kongs),
-      };
+      return { kluster, total: items.length, topHuruf: top, rataKongruensi: rata(kongs) };
     })
     .sort((a, b) => b.total - a.total);
 
@@ -673,8 +849,8 @@ export function bangunLaporanRiset(params: {
     },
   };
 
-  // RQ4 — Matriks Korelasi Mendalam + Benjamini-Hochberg FDR
-  const kandidatVariabelTarget: { kunci: string; label: string; kategori: RingkasVariabelKorelasi["kategori"] }[] = [
+  // RQ4 — Matriks Korelasi Mendalam + Koreksi FDR
+  const kandidatVariabelTarget: { kunci: string; label: string; kategori: KategoriVariabelKorelasi }[] = [
     { kunci: "rataRapor", label: "Skor Rapor Terbobot", kategori: "SNBP & Seleksi" },
     { kunci: "sem_1", label: "Rapor Semester 1", kategori: "SNBP & Seleksi" },
     { kunci: "sem_2", label: "Rapor Semester 2", kategori: "SNBP & Seleksi" },
@@ -699,7 +875,12 @@ export function bangunLaporanRiset(params: {
       kategori: "UTBK, TKA & Psikotes" as const,
     })),
     { kunci: "rataTKA", label: "Rata-rata TKA", kategori: "UTBK, TKA & Psikotes" },
-    { kunci: "kapasitasIntelektual", label: "Kapasitas Intelektual (Psikotes)", kategori: "UTBK, TKA & Psikotes" },
+    { kunci: "kapasitasIntelektual", label: "Skor IQ (Psikotes)", kategori: "UTBK, TKA & Psikotes" },
+    { kunci: "targetIrtSnbt", label: "Target IRT SNBT", kategori: "UTBK, TKA & Psikotes" },
+    { kunci: "moodTerakhir", label: "Well-Being Mood (1–4)", kategori: "Care, Ortu & Finansial" },
+    { kunci: "selfEfficacy", label: "Self-Efficacy (1–5)", kategori: "Care, Ortu & Finansial" },
+    { kunci: "maxUktOrtuJuta", label: "Daya Bayar UKT Ortu (Jt)", kategori: "Care, Ortu & Finansial" },
+    { kunci: "uktP1Juta", label: "Estimasi UKT P1 (Jt)", kategori: "Care, Ortu & Finansial" },
   ];
 
   const variabelKorelasi: RingkasVariabelKorelasi[] = [];
@@ -716,6 +897,7 @@ export function bangunLaporanRiset(params: {
     ...TIPE.map((t) => ({ kunci: `riasec_${t}`, label: `${t} (${NAMA_TIPE[t].nama})` })),
     { kunci: "diferensiasi", label: "Diferensiasi Minat" },
     { kunci: "skorKongruensiP1", label: "Skor Kongruensi P1" },
+    { kunci: "selfEfficacy", label: "Self-Efficacy Well-Being" },
   ];
 
   const rawSel: Omit<SelKorelasi, "qFdr">[] = [];
@@ -754,13 +936,27 @@ export function bangunLaporanRiset(params: {
   }
   const qVals = benjaminiHochberg(rawSel.map((c) => c.p));
   const selKorelasi: SelKorelasi[] = rawSel.map((c, idx) => ({ ...c, qFdr: qVals[idx] }));
-
   const korelasiSignifikanTop = selKorelasi
     .filter((c) => Number.isFinite(c.rho) && Number.isFinite(c.p) && c.p < 0.05)
     .sort((a, b) => Math.abs(b.rho) - Math.abs(a.rho))
-    .slice(0, 10);
+    .slice(0, 12);
 
-  // RQ5 — Profil Datar, Risiko & SP
+  // Regresi linear prediktor utama
+  const hitungReg = (label: string, xLabel: string, yLabel: string, kx: string, ky: string): HasilRegresiRiset => {
+    const pas = records.filter((r) => Number.isFinite(r.variabelNumerik[kx]) && Number.isFinite(r.variabelNumerik[ky]));
+    const reg = regresiLinear(
+      pas.map((r) => r.variabelNumerik[kx]),
+      pas.map((r) => r.variabelNumerik[ky]),
+    );
+    return { label, xLabel, yLabel, ...reg };
+  };
+  const regresiUtama: HasilRegresiRiset[] = [
+    hitungReg("Pengaruh Skor Rapor terhadap Estimasi Peluang P1", "Skor Rapor", "Peluang SNBP (%)", "rataRapor", "peluangP1"),
+    hitungReg("Pengaruh Kongruensi RIASEC terhadap Skor Risiko", "Skor Kongruensi (0-3)", "Skor Risiko (0-10)", "skorKongruensiP1", "skorRisiko"),
+    hitungReg("Pengaruh Self-Efficacy terhadap Rata-rata Rapor", "Self-Efficacy (1-5)", "Skor Rapor", "selfEfficacy", "rataRapor"),
+  ];
+
+  // RQ5
   const datar = sampelRiasec.filter((r) => r.profilDatar === true);
   const terarah = sampelRiasec.filter((r) => r.profilDatar === false);
   const tabelDatarVsKelompok = [
@@ -768,10 +964,7 @@ export function bangunLaporanRiset(params: {
     [terarah.filter((r) => r.kelompokKunci === "G1").length, terarah.filter((r) => r.kelompokKunci === "G2").length],
   ];
   const chiDatar = chiSquare(tabelDatarVsKelompok);
-  const ujiRisikoDatarVsTerarah = mannWhitney(
-    datar.map((r) => r.skorRisiko),
-    terarah.map((r) => r.skorRisiko),
-  );
+  const ujiRisikoDatarVsTerarah = mannWhitney(datar.map((r) => r.skorRisiko), terarah.map((r) => r.skorRisiko));
   const ujiRaporDatarVsTerarah = mannWhitney(
     datar.map((r) => r.rataRapor).filter((v): v is number => v != null),
     terarah.map((r) => r.rataRapor).filter((v): v is number => v != null),
@@ -785,7 +978,7 @@ export function bangunLaporanRiset(params: {
     records.filter((r) => !r.adaSP && r.rataRapor != null).map((r) => r.rataRapor!),
   );
 
-  // RQ6 — Jejak Alumni 2023-2026 & Hasil Akhir Seleksi
+  // RQ6
   const tahunSet = [...new Set(alumni.map((a) => a.tahun))].sort();
   const perTahun = tahunSet.map((t) => {
     const sub = alumni.filter((a) => a.tahun === t);
@@ -795,7 +988,6 @@ export function bangunLaporanRiset(params: {
     const pts = sub.filter((a) => a.jalur.includes("PTS")).length;
     return { tahun: t, total: sub.length, snbp, snbt, ptkin, pts, lainnya: sub.length - snbp - snbt - ptkin - pts };
   });
-
   const ptnAlumniFreq = new Map<string, { total: number; snbp: number }>();
   for (const a of alumni) {
     const cur = ptnAlumniFreq.get(a.ptn) ?? { total: 0, snbp: 0 };
@@ -812,20 +1004,11 @@ export function bangunLaporanRiset(params: {
     }))
     .sort((a, b) => b.total - a.total)
     .slice(0, 12);
-
   const punyaTarget = records.filter((r) => r.ptnP1);
   const punyaJejakAlumni = punyaTarget.filter((r) => (r.totalAlumniP1 ?? 0) > 0).length;
-
   const jalurCount = new Map<string, number>();
-  for (const r of records) {
-    for (const j of r.jalurRencana) {
-      jalurCount.set(j, (jalurCount.get(j) ?? 0) + 1);
-    }
-  }
-  const jalurSiswaSekarang = [...jalurCount.entries()]
-    .map(([jalur, jumlah]) => ({ jalur, jumlah }))
-    .sort((a, b) => b.jumlah - a.jumlah);
-
+  for (const r of records) for (const j of r.jalurRencana) jalurCount.set(j, (jalurCount.get(j) ?? 0) + 1);
+  const jalurSiswaSekarang = [...jalurCount.entries()].map(([jalur, jumlah]) => ({ jalur, jumlah })).sort((a, b) => b.jumlah - a.jumlah);
   const finalRecs = records.filter((r) => r.diterimaSeleksi !== null);
   const tabelHasilKongruensi = KAT.map((k) => [
     finalRecs.filter((r) => r.kongruensiP1 === k && r.diterimaSeleksi === true).length,
@@ -833,12 +1016,11 @@ export function bangunLaporanRiset(params: {
   ]);
   const chiHasilKongruensi = chiSquare(tabelHasilKongruensi);
 
-  // RQ7 — Kuadran Akademik x Kesesuaian Minat
+  // RQ7
   const rapors = records.map((r) => r.rataRapor).filter((v): v is number => v != null);
   const ambangAkademikKuadran = Number.isFinite(kuartil(rapors).median) ? kuartil(rapors).median : 85;
   const akadTinggi = (r: RecordRisetAnonim) => (r.rataRapor ?? 0) >= ambangAkademikKuadran;
   const minatSesuai = (r: RecordRisetAnonim) => (r.skorKongruensiP1 ?? 0) >= 1.5;
-
   const q1N = records.filter((r) => akadTinggi(r) && minatSesuai(r)).length;
   const q2N = records.filter((r) => akadTinggi(r) && !minatSesuai(r)).length;
   const q3N = records.filter((r) => !akadTinggi(r) && minatSesuai(r)).length;
@@ -857,7 +1039,7 @@ export function bangunLaporanRiset(params: {
     },
     {
       id: "kuadran2",
-      judul: "Kuadran II · Akademik Kuat + Kongruensi Rendah / Belum Ukur",
+      judul: "Kuadran II · Akademik Kuat + Kongruensi Rendah / Belum Tes",
       deskripsi: "Nilai ≥ median namun pilihan PTN berjarak dari minat atau belum tes RIASEC.",
       jumlah: q2N,
       persen: Math.round((q2N / totalRec) * 100),
@@ -867,10 +1049,10 @@ export function bangunLaporanRiset(params: {
     {
       id: "kuadran3",
       judul: "Kuadran III · Akademik Moderat + Minat Selaras",
-      deskripsi: "Minat dan prodi sudah cocok, namun nilai berada di bawah median sekolah.",
+      deskripsi: "Minat dan prodi cocok, namun nilai di bawah median sekolah.",
       jumlah: q3N,
       persen: Math.round((q3N / totalRec) * 100),
-      rekomendasiBK: "Arahkan ke prodi serumpun dengan keketatan lebih realistis atau fokus intensif UTBK-SNBT/SPAN.",
+      rekomendasiBK: "Arahkan ke prodi serumpun yang realistis atau fokus intensif UTBK-SNBT/SPAN.",
       filterPemantauan: { kongruensi: ["Tinggi", "Sedang"] },
     },
     {
@@ -879,10 +1061,85 @@ export function bangunLaporanRiset(params: {
       deskripsi: "Nilai di bawah median serta minat belum selaras/belum tes.",
       jumlah: q4N,
       persen: Math.round((q4N / totalRec) * 100),
-      rekomendasiBK: "Jadwalkan konseling eksplorasi karir, bimbingan Try Out, dan diversifikasi jalur (SNBT/Poltekkes/PTS).",
+      rekomendasiBK: "Jadwalkan konseling eksplorasi karir, bimbingan Try Out, & diversifikasi jalur.",
       filterPemantauan: { risiko: ["Tinggi", "Sedang"] },
     },
   ];
+
+  // RQ8 — Psikotes (Gaya Belajar & IQ)
+  const psiRecs = records.filter((r) => r.gayaBelajar != null);
+  const STYLES = ["Visual", "Auditori", "Kinestetik", "Campuran"] as const;
+  const gayaBelajarRingkas = STYLES.map((g) => {
+    const sub = psiRecs.filter((r) => r.gayaBelajar === g);
+    const freq = new Map<string, number>();
+    for (const s of sub) if (s.hurufPertama) freq.set(s.hurufPertama, (freq.get(s.hurufPertama) ?? 0) + 1);
+    const hurufTerbanyak = [...freq.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "—";
+    return {
+      gaya: g,
+      n: sub.length,
+      medianRapor: kuartil(sub.map((s) => s.rataRapor).filter((v): v is number => v != null)).median,
+      medianTO: kuartil(sub.map((s) => s.rataTO).filter((v): v is number => v != null)).median,
+      medianRisiko: kuartil(sub.map((s) => s.skorRisiko)).median,
+      hurufTerbanyak,
+    };
+  });
+  const kwGayaVsRapor = kruskalWallis(
+    STYLES.map((g) => psiRecs.filter((r) => r.gayaBelajar === g && r.rataRapor != null).map((r) => r.rataRapor!)),
+  );
+  const kwGayaVsRisiko = kruskalWallis(
+    STYLES.map((g) => psiRecs.filter((r) => r.gayaBelajar === g).map((r) => r.skorRisiko)),
+  );
+  const iqPas = records.filter((r) => r.kapasitasIntelektual != null && r.rataRapor != null);
+  const iqVsRapor = spearmanUji(
+    iqPas.map((r) => r.kapasitasIntelektual!),
+    iqPas.map((r) => r.rataRapor!),
+  );
+
+  // RQ9 — Student Care & Parent Expectation Gap
+  const wbRecs = records.filter((r) => r.moodTerakhir != null);
+  const parRecs = records.filter((r) => r.expectationGap != null);
+  const gapAligned = parRecs.filter((r) => r.expectationGap === "aligned");
+  const gapBesar = parRecs.filter((r) => r.expectationGap === "moderate_gap" || r.expectationGap === "high_gap");
+  const strFreq = new Map<string, number>();
+  for (const r of wbRecs) {
+    if (r.stresorUtama) strFreq.set(r.stresorUtama, (strFreq.get(r.stresorUtama) ?? 0) + 1);
+  }
+  const careDanOrtuRiset = {
+    nWellbeing: wbRecs.length,
+    nParent: parRecs.length,
+    meanMood: rata(wbRecs.map((r) => r.moodTerakhir!)),
+    meanEfficacy: rata(wbRecs.map((r) => r.selfEfficacy).filter((v): v is number => v != null)),
+    distribusiGap: {
+      aligned: gapAligned.length,
+      moderate_gap: parRecs.filter((r) => r.expectationGap === "moderate_gap").length,
+      high_gap: parRecs.filter((r) => r.expectationGap === "high_gap").length,
+    },
+    ujiRisikoGapVsAligned: mannWhitney(gapBesar.map((r) => r.skorRisiko), gapAligned.map((r) => r.skorRisiko)),
+    ujiMoodGapVsAligned: mannWhitney(
+      gapBesar.map((r) => r.moodTerakhir).filter((v): v is number => v != null),
+      gapAligned.map((r) => r.moodTerakhir).filter((v): v is number => v != null),
+    ),
+    stresorFrekuensi: [...strFreq.entries()].map(([stresor, n]) => ({ stresor, n })).sort((a, b) => b.n - a.n),
+  };
+
+  // RQ10 — Finansial, KIP-K, First-Gen & Jalur Pasca-SNBP
+  const chiKipkKelompok = chiSquare([
+    [g1All.filter((r) => r.hasKipk).length, g2All.filter((r) => r.hasKipk).length],
+    [g1All.filter((r) => !r.hasKipk).length, g2All.filter((r) => !r.hasKipk).length],
+  ]);
+  const jPascaMap = new Map<string, number>();
+  for (const r of records) {
+    if (r.jalurPascaSnbp) jPascaMap.set(r.jalurPascaSnbp, (jPascaMap.get(r.jalurPascaSnbp) ?? 0) + 1);
+  }
+  const finansialRiset = {
+    nFirstGen: records.filter((r) => r.firstGen).length,
+    nKipk: records.filter((r) => r.hasKipk).length,
+    meanMaxUktOrtuJuta: rata(records.map((r) => r.maxUktOrtuJuta).filter((v): v is number => v != null)),
+    meanUktP1Juta: rata(records.map((r) => r.uktP1Juta).filter((v): v is number => v != null)),
+    nMismatchBiaya: records.filter((r) => r.mismatchBiaya === true).length,
+    chiKipkKelompok,
+    jalurPascaSnbpDist: [...jPascaMap.entries()].map(([jalur, n]) => ({ jalur, n })).sort((a, b) => b.n - a.n),
+  };
 
   return {
     filter,
@@ -891,6 +1148,8 @@ export function bangunLaporanRiset(params: {
     audit,
     records,
     sampelRiasec,
+    reliabilitasInstrumen,
+    regresiUtama,
     rataSkorG1: rataSkor(g1R),
     rataSkorG2: rataSkor(g2R),
     komparasiRiasec,
@@ -922,9 +1181,7 @@ export function bangunLaporanRiset(params: {
       totalAlumni: alumni.length,
       perTahun,
       topPtnAlumni,
-      persenTargetPunyaJejakAlumni: punyaTarget.length
-        ? Math.round((punyaJejakAlumni / punyaTarget.length) * 100)
-        : 0,
+      persenTargetPunyaJejakAlumni: punyaTarget.length ? Math.round((punyaJejakAlumni / punyaTarget.length) * 100) : 0,
       nSiswaPunyaTarget: punyaTarget.length,
       jalurSiswaSekarang,
       nFinal: finalRecs.length,
@@ -933,6 +1190,15 @@ export function bangunLaporanRiset(params: {
     },
     kuadranIntervensi,
     ambangAkademikKuadran,
+    psikotesRiset: {
+      nPsikotes: psiRecs.length,
+      gayaBelajarRingkas,
+      kwGayaVsRapor,
+      kwGayaVsRisiko,
+      iqVsRapor,
+    },
+    careDanOrtuRiset,
+    finansialRiset,
   };
 }
 
@@ -962,7 +1228,20 @@ export function buatPaketEksporRiset(report: LaporanRisetLengkap) {
     rata_tka: r.rataTKA ?? "",
     rata_tryout: r.rataTO ?? "",
     subtes_terlemah: r.subtesTerlemah ?? "",
-    kapasitas_intelektual: r.kapasitasIntelektual ?? "",
+    gaya_belajar: r.gayaBelajar ?? "",
+    iq_kategori: r.iqCategory ?? "",
+    iq_skor: r.kapasitasIntelektual ?? "",
+    mood_wellbeing_terakhir: r.moodTerakhir ?? "",
+    self_efficacy: r.selfEfficacy ?? "",
+    stresor_utama: r.stresorUtama ?? "",
+    parent_expectation_gap: r.expectationGap ?? "",
+    first_gen_college: r.firstGen == null ? "" : r.firstGen ? 1 : 0,
+    kipk_eligible: r.hasKipk == null ? "" : r.hasKipk ? 1 : 0,
+    max_ukt_ortu_juta: r.maxUktOrtuJuta ?? "",
+    estimasi_ukt_p1_juta: r.uktP1Juta ?? "",
+    mismatch_biaya_target: r.mismatchBiaya == null ? "" : r.mismatchBiaya ? 1 : 0,
+    jalur_pasca_snbp: r.jalurPascaSnbp ?? "",
+    target_irt_snbt: r.targetIrtSnbt ?? "",
     skor_R: r.skorRiasec?.R ?? "",
     skor_I: r.skorRiasec?.I ?? "",
     skor_A: r.skorRiasec?.A ?? "",
@@ -1049,16 +1328,43 @@ export function buatPaketEksporRiset(report: LaporanRisetLengkap) {
     lainnya: t.lainnya,
   }));
 
+  const psikometrikDanRegresiSheet = [
+    ...report.reliabilitasInstrumen.map((rel) => ({
+      analisis: "Reliabilitas Cronbach Alpha",
+      dimensi_atau_model: `${rel.tipe} · ${rel.nama}`,
+      nilai_utama: Number.isFinite(rel.alpha) ? Number(rel.alpha.toFixed(3)) : "",
+      p_value: "",
+      n: rel.nResponden,
+      keterangan: `${rel.nButir} butir RIASEC`,
+    })),
+    ...report.regresiUtama.map((reg) => ({
+      analisis: "Regresi Linear OLS",
+      dimensi_atau_model: reg.label,
+      nilai_utama: Number.isFinite(reg.r2) ? Number(reg.r2.toFixed(4)) : "",
+      p_value: Number.isFinite(reg.p) ? Number(reg.p.toFixed(4)) : "",
+      n: reg.n,
+      keterangan: Number.isFinite(reg.slope) ? `y = ${reg.slope.toFixed(3)}x + ${reg.intercept.toFixed(3)}` : "Sampel belum cukup",
+    })),
+  ];
+
   const kamusVariabel = [
     { variabel: "kode_anonim", skala: "Nominal", keterangan: "ID acak berurutan tanpa identitas pribadi (S001..)" },
     { variabel: "sub_kelompok", skala: "Nominal", keterangan: "A=Eligible, B1=Di luar kuota, B2=SP/Disiplin, B3=Berkas belum lengkap, C=Belum ditentukan" },
     { variabel: "rata_rapor_terbobot", skala: "Rasio (0-100)", keterangan: "Skor akademik berbobot naik S1 (15%) hingga S5 (25%)" },
+    { variabel: "gaya_belajar / iq_skor", skala: "Nominal / Rasio", keterangan: "Psikotes V/A/K & skor kapasitas intelektual" },
+    { variabel: "mood_wellbeing / self_efficacy", skala: "Ordinal (1-4 / 1-5)", keterangan: "Indeks kesejahteraan emosional & keyakinan diri (anonim BK)" },
+    { variabel: "parent_expectation_gap", skala: "Ordinal", keterangan: "aligned / moderate_gap / high_gap dari Parent Alignment Hub" },
     { variabel: "skor_R..skor_C", skala: "Interval (0-100)", keterangan: "Skor ternormalisasi 6 tipe kepribadian karir Holland" },
-    { variabel: "diferensiasi", skala: "Interval (0-100)", keterangan: "Selisih skor RIASEC tertinggi dan terendah (<20 = profil datar)" },
     { variabel: "skor_kongruensi_P1", skala: "Ordinal (0-3)", keterangan: "Kesesuaian kode 3-huruf siswa vs kode prodi Pilihan 1" },
-    { variabel: "lintas_jurusan", skala: "Nominal", keterangan: "Linear vs IPA ke Soshum vs IPS ke Saintek" },
     { variabel: "q_fdr_bh", skala: "Rasio (0-1)", keterangan: "p-value terkoreksi False Discovery Rate (Benjamini-Hochberg)" },
   ];
 
-  return { dataAnonim, korelasiSheet, komparasiSheet, alumniSheet, kamusVariabel };
+  return {
+    dataAnonim,
+    korelasiSheet,
+    komparasiSheet,
+    alumniSheet,
+    psikometrikDanRegresiSheet,
+    kamusVariabel,
+  };
 }
