@@ -11,7 +11,17 @@ import { getRekap } from "@/lib/analysis";
 import { printReport } from "@/lib/export";
 import { NAMA_TIPE, type Tipe } from "@/lib/riasec";
 import { dengarHasilSiswa, type RiasecHasilDoc } from "@/lib/riasec-firestore";
-import { defaultFinanceOfProdi, formatRupiahJuta } from "@/lib/ptn-finance";
+import {
+  OFFICIAL_PTN_PROFILES,
+  formatIpiRingkas,
+  formatRupiah,
+  formatRupiahJuta,
+  formatUktRingkas,
+  getKipkAndLivingProfile,
+  getPddiktiUrlForPtn,
+  normalizeWebsiteUrl,
+  resolveFinanceOfProdi,
+} from "@/lib/ptn-finance";
 import {
   dengarPsikotesSiswa,
   dengarSemuaAlternativePathways,
@@ -119,11 +129,11 @@ function HalamanJalurAlternatif() {
       void syncVer;
       return PRODI_LIST.filter((p) => {
         const ptn = ptnById(p.ptnId);
-        const fin = financeMap.get(p.id) ?? defaultFinanceOfProdi(p, ptn);
-        return (fin.ipiMandiriMin ?? 0) <= 10_000_000 && fin.acceptsKipk;
+        const fin = resolveFinanceOfProdi(financeMap, p, ptn);
+        return (fin.ipiMandiriMin ?? 0) <= 15_000_000 && fin.acceptsKipk;
       })
         .slice(0, 12)
-        .map((p) => ({ p, ptn: ptnById(p.ptnId)!, fin: financeMap.get(p.id) ?? defaultFinanceOfProdi(p, ptnById(p.ptnId)) }));
+        .map((p) => ({ p, ptn: ptnById(p.ptnId)!, fin: resolveFinanceOfProdi(financeMap, p, ptnById(p.ptnId)) }));
     },
     [syncVer, financeMap],
   );
@@ -356,13 +366,27 @@ function HalamanJalurAlternatif() {
             }
           >
             <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 text-xs">
-              {ptkinProdis.map(({ p, ptn }) => (
-                <div key={p.id} className="rounded-lg border p-3 space-y-1">
-                  <p className="font-bold">{ptn.singkatan} · {ptn.provinsi}</p>
-                  <p className="font-medium text-sm">{p.nama}</p>
-                  <p className="text-muted-foreground">UKT Estimasi s/d {formatRupiahJuta(defaultFinanceOfProdi(p, ptn).uktMax)} · Terima KIP-K</p>
-                </div>
-              ))}
+              {ptkinProdis.map(({ p, ptn }) => {
+                const fin = resolveFinanceOfProdi(financeMap, p, ptn);
+                return (
+                  <div key={p.id} className="rounded-lg border p-3 space-y-1">
+                    <div className="flex items-center justify-between gap-1">
+                      <p className="font-bold">{ptn.singkatan} · {ptn.provinsi}</p>
+                      <Pill tone="success">KIP-K Kl.{fin.kipkLivingCluster ?? 2}</Pill>
+                    </div>
+                    <p className="font-medium text-sm">{p.nama}</p>
+                    <p className="text-muted-foreground">
+                      UKT: <b>{formatUktRingkas(fin)}</b> · {formatIpiRingkas(fin)}
+                    </p>
+                    <div className="flex items-center justify-between text-[10.5px] text-muted-foreground pt-0.5">
+                      <span>{fin.skRektorRef ?? "KMA RI No. 368/2024"}</span>
+                      <a href={fin.officialFeeUrl ?? normalizeWebsiteUrl(ptn.website)} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                        Portal ↗
+                      </a>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </Panel>
         )}
@@ -370,19 +394,25 @@ function HalamanJalurAlternatif() {
         {tab === "mandiri" && (
           <Panel
             title="Seleksi Mandiri PTN Ramah Biaya (IPI Terjangkau / KIP-K)"
-            description="Menampilkan jalur mandiri yang ramah biaya (tanpa IPI tinggi) atau dapat memakai skor UTBK/TKA/prestasi keagamaan."
+            description="Menampilkan jalur mandiri dengan IPI awal terjangkau (≤ Rp 15 jt) atau kampus sistem UKT murni tanpa uang pangkal, didukung rujukan SK Rektor & KIP-K."
           >
             <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 text-xs">
               {mandiriRamah.map(({ p, ptn, fin }) => (
                 <div key={p.id} className="rounded-lg border p-3 space-y-1">
                   <div className="flex justify-between">
                     <span className="font-bold">{ptn.singkatan}</span>
-                    <Pill tone="success">Terima KIP-K</Pill>
+                    <Pill tone="success">KIP-K {formatRupiah(fin.kipkLivingAllowanceMonthly ?? 950_000)}/bln</Pill>
                   </div>
                   <p className="font-medium text-sm">{p.nama}</p>
                   <p className="text-muted-foreground">
-                    UKT s/d {formatRupiahJuta(fin.uktMax)} · IPI mulai {formatRupiahJuta(fin.ipiMandiriMin)}
+                    UKT <b>{formatUktRingkas(fin)}</b> · IPI: {formatIpiRingkas(fin)}
                   </p>
+                  <div className="flex items-center justify-between text-[10.5px] text-muted-foreground pt-0.5">
+                    <span className="truncate max-w-[190px]">{fin.skRektorRef ?? fin.dataSource}</span>
+                    <a href={fin.officialFeeUrl ?? normalizeWebsiteUrl(ptn.website)} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline shrink-0">
+                      Portal ↗
+                    </a>
+                  </div>
                 </div>
               ))}
             </div>
@@ -392,20 +422,47 @@ function HalamanJalurAlternatif() {
         {tab === "vokasi" && (
           <Panel
             title="Politeknik, Vokasi & Sekolah Kedinasan (R · C · I)"
-            description="Cocok untuk profil Realistik, Konvensional, dan Investigatif dengan praktik kerja & ikatan dinas."
+            description="Cocok untuk profil Realistik, Konvensional, dan Investigatif dengan praktik kerja & ikatan dinas CPNS."
           >
             <label className="mb-3 flex items-center gap-2 text-xs font-medium">
               <input type="checkbox" checked={physicalOk} onChange={(e) => setPhysicalOk(e.target.checked)} />
               Saya sudah memeriksa syarat fisik Kedinasan (tinggi badan, bebas buta warna, kesamaptaan &amp; latihan SKD TWK/TIU/TKP)
             </label>
             <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 text-xs">
-              {vokasiKedinasan.map((ptn) => (
-                <div key={ptn.id} className="rounded-lg border p-3 space-y-1">
-                  <Pill tone={ptn.jenis === "Kedinasan" ? "warning" : "info"}>{ptn.jenis}</Pill>
-                  <p className="font-bold text-sm mt-1">{ptn.nama}</p>
-                  <p className="text-muted-foreground">{ptn.provinsi} · Akreditasi {ptn.akreditasi}</p>
-                </div>
-              ))}
+              {vokasiKedinasan.map((ptn) => {
+                const prof = OFFICIAL_PTN_PROFILES[ptn.id];
+                const living = getKipkAndLivingProfile(ptn);
+                const firstBand = prof ? Object.values(prof.bands)[0] : undefined;
+                return (
+                  <div key={ptn.id} className="rounded-lg border p-3 space-y-1.5">
+                    <div className="flex items-center justify-between gap-1">
+                      <Pill tone={ptn.jenis === "Kedinasan" ? "warning" : "info"}>{ptn.jenis}</Pill>
+                      {ptn.jenis === "Kedinasan" ? (
+                        <Pill tone="success">Gratis Kuliah APBN</Pill>
+                      ) : (
+                        <Pill tone="muted">KIP-K Kl.{living.cluster}</Pill>
+                      )}
+                    </div>
+                    <p className="font-bold text-sm">{ptn.nama}</p>
+                    <p className="text-muted-foreground">{ptn.provinsi} · Akreditasi {ptn.akreditasi}</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      {ptn.jenis === "Kedinasan"
+                        ? (prof?.bktNote ?? "Kuliah dibiayai penuh APBN & ikatan dinas CPNS.")
+                        : firstBand
+                          ? `UKT ${formatRupiahJuta(firstBand[0])} – ${formatRupiahJuta(firstBand[1])} · IPI Mandiri ${firstBand[2] === 0 ? "Rp 0" : formatRupiahJuta(firstBand[2])}`
+                          : `Acuan SSBOPT Vokasi · Est. hidup ${formatRupiah(living.estimatedMonthlyLivingCost)}/bln`}
+                    </p>
+                    <div className="flex items-center gap-3 text-[10.5px]">
+                      <a href={prof?.officialFeeUrl ?? normalizeWebsiteUrl(ptn.website)} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                        Portal Resmi ↗
+                      </a>
+                      <a href={getPddiktiUrlForPtn(ptn)} target="_blank" rel="noopener noreferrer" className="text-sky-700 dark:text-sky-300 hover:underline">
+                        Cek PDDikti ↗
+                      </a>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </Panel>
         )}

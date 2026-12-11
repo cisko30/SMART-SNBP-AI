@@ -4,7 +4,14 @@ import { useEffect, useState } from "react";
 import { PRODI_LIST, SISWA, getProfilSekolah, getSiswaVersion, ptnById, subscribeSiswa } from "@/lib/data";
 import { getPilihanTargetSiswa, subscribeTargetPilihan } from "@/lib/adapter-v1";
 import { printReport } from "@/lib/export";
-import { defaultFinanceOfProdi, formatRupiah } from "@/lib/ptn-finance";
+import {
+  formatIpiRingkas,
+  formatRupiah,
+  formatUktRingkas,
+  getPddiktiUrlForPtn,
+  normalizeWebsiteUrl,
+  resolveFinanceOfProdi,
+} from "@/lib/ptn-finance";
 import {
   dengarSemuaAlternativePathways,
   dengarSemuaParentAlignment,
@@ -76,7 +83,7 @@ function HalamanParentAlign() {
   const savedTarget = getPilihanTargetSiswa(siswaId);
   const p1Prodi = savedTarget?.p1ProdiId ? PRODI_LIST.find((p) => p.id === savedTarget.p1ProdiId) : undefined;
   const p1Ptn = p1Prodi ? ptnById(p1Prodi.ptnId) : undefined;
-  const finP1 = p1Prodi ? (financeMap.get(p1Prodi.id) ?? defaultFinanceOfProdi(p1Prodi, p1Ptn)) : undefined;
+  const finP1 = p1Prodi ? resolveFinanceOfProdi(financeMap, p1Prodi, p1Ptn) : undefined;
   const altRec = altMap.get(siswaId);
 
   async function submitForm(e: React.FormEvent) {
@@ -158,6 +165,33 @@ function HalamanParentAlign() {
               <option value="nasional">Seluruh Indonesia</option>
             </select>
           </label>
+
+          {p1Prodi && p1Ptn && finP1 && (
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs space-y-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <b className="text-emerald-900 dark:text-emerald-200">
+                  Acuan Biaya Resmi Target Ananda: {p1Ptn.singkatan} · {p1Prodi.nama}
+                </b>
+                <div className="flex gap-2 text-[11px]">
+                  <a href={finP1.officialFeeUrl ?? normalizeWebsiteUrl(p1Ptn.website)} target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                    Portal Kampus ↗
+                  </a>
+                  <a href={finP1.pddiktiSearchUrl ?? getPddiktiUrlForPtn(p1Ptn)} target="_blank" rel="noopener noreferrer" className="text-sky-700 underline">
+                    PDDikti ↗
+                  </a>
+                </div>
+              </div>
+              <p className="text-muted-foreground">
+                UKT SNBP/SNBT: <b className="text-foreground">{formatUktRingkas(finP1)}</b>/sem · IPI (khusus Mandiri): <b className="text-foreground">{formatIpiRingkas(finP1)}</b> · Est. Biaya Hidup: <b className="text-foreground">{formatRupiah(finP1.estimatedMonthlyLivingCost)}/bln</b>
+                {finP1.acceptsKipk && finP1.kipkLivingAllowanceMonthly
+                  ? ` · Bantuan Hidup KIP-K Klaster ${finP1.kipkLivingCluster ?? 2}: ${formatRupiah(finP1.kipkLivingAllowanceMonthly)}/bln`
+                  : ""}
+              </p>
+              <p className="text-[10.5px] text-muted-foreground">
+                Rujukan: {finP1.skRektorRef ?? finP1.dataSource} (UKT disesuaikan kemampuan ekonomi/slip gaji saat daftar ulang).
+              </p>
+            </div>
+          )}
 
           <label className="block space-y-1">
             <span className="text-xs font-medium text-muted-foreground">

@@ -146,6 +146,20 @@ export interface ParentAlignment {
 }
 
 // Collection: ptn_prodi_finance/{prodiId}
+export type VerificationTier =
+  | "sk_kampus_prodi"
+  | "sk_kampus_klaster"
+  | "ssbopt_kma_nasional"
+  | "ikatan_dinas_apbn"
+  | "manual_bk";
+
+export type CampusStatusLabel =
+  | "PTN-BH"
+  | "PTN-BLU/Satker"
+  | "PTKIN (Kemenag)"
+  | "Politeknik Vokasi"
+  | "Kedinasan (Ikatan Dinas APBN)";
+
 export interface PtnProdiFinance {
   prodiId: string;
   uktMin: number;
@@ -157,6 +171,15 @@ export interface PtnProdiFinance {
   riasecProfile: string; // 3-letter Holland code for prodi
   lastSyncedAt: string;
   dataSource: string;
+  golonganUktCount?: number;
+  skRektorRef?: string;
+  officialFeeUrl?: string;
+  pddiktiSearchUrl?: string;
+  kipkLivingCluster?: 1 | 2 | 3 | 4 | 5;
+  kipkLivingAllowanceMonthly?: number;
+  campusStatusLabel?: CampusStatusLabel;
+  verificationTier?: VerificationTier;
+  bktNote?: string;
 }
 
 // Collection: live_sync_staging/{id}
@@ -169,9 +192,11 @@ export interface LiveSyncStagingItem {
   peminatBaru?: number;
   uktMaxBaru?: number;
   ipiMandiriMinBaru?: number;
+  ipiMandiriMaxBaru?: number;
   acceptsKipkBaru?: boolean;
   akreditasiBaru?: "Unggul" | "A" | "B";
   dataSource: string;
+  skRektorRef?: string;
   stagedAt: string;
   status: "pending" | "approved" | "rejected";
 }

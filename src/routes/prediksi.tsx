@@ -99,7 +99,16 @@ import {
   savePilihanTargetSiswa,
   subscribeTargetPilihan,
 } from "@/lib/adapter-v1";
-import { defaultFinanceOfProdi, formatRupiah, formatRupiahJuta } from "@/lib/ptn-finance";
+import {
+  formatIpiRingkas,
+  formatRupiah,
+  formatRupiahJuta,
+  formatUktRingkas,
+  getCampusStatusLabel,
+  getPddiktiUrlForPtn,
+  normalizeWebsiteUrl,
+  resolveFinanceOfProdi,
+} from "@/lib/ptn-finance";
 import {
   dengarSemuaParentAlignment,
   dengarSemuaProdiFinance,
@@ -417,6 +426,7 @@ function LembarCetakPrediksi({
   terdekat,
   profilRiasec,
   pilihanRiasec,
+  financeMap,
   onClose,
 }: {
   siswa: Siswa;
@@ -429,10 +439,12 @@ function LembarCetakPrediksi({
   terdekat: RekomendasiTerdekat[];
   profilRiasec?: HasilRiasec | null;
   pilihanRiasec?: { label: string; prodi: string; kodeRiasec?: string | null }[];
+  financeMap?: Map<string, PtnProdiFinance>;
   onClose?: () => void;
 }) {
   const profil = useProfilSekolah();
   const showEligible = Boolean(profil.tampilkanEligible);
+  const finPrint = resolveFinanceOfProdi(financeMap ?? new Map(), prodi, ptn);
   const tanggalHariIni = new Intl.DateTimeFormat("id-ID", {
     day: "numeric",
     month: "long",
@@ -606,6 +618,15 @@ function LembarCetakPrediksi({
                 <td className="py-0.5 text-neutral-600">Rekam Jejak Alumni</td>
                 <td className="py-0.5 font-medium text-black">
                   : {hasil.jumlahAlumni} alumni diterima (Patokan Rapor: {prodi.gradeSekarang} [2026] · {prodi.gradeLalu} [2025])
+                </td>
+              </tr>
+              <tr>
+                <td className="py-0.5 text-neutral-600">Biaya Resmi Kampus</td>
+                <td className="py-0.5 font-medium text-black">
+                  : UKT {formatUktRingkas(finPrint)} · IPI Mandiri: {formatIpiRingkas(finPrint)} ·{" "}
+                  {finPrint.acceptsKipk
+                    ? `KIP-K Kl.${finPrint.kipkLivingCluster ?? 2} (${formatRupiah(finPrint.kipkLivingAllowanceMonthly ?? 950_000)}/bln)`
+                    : "APBN Ikatan Dinas"}
                 </td>
               </tr>
             </tbody>
@@ -1384,7 +1405,12 @@ function HalamanPrediksi() {
   const handleJalankanGemini = async () => {
     setLoadingGemini(true);
     try {
-      const fin = financeMap.get(prodi.id) ?? defaultFinanceOfProdi(prodi, ptn, kodeProdiOverrides.get(prodi.id)?.kodeRiasec ?? tebakKodeProdi(prodi.nama) ?? "");
+      const fin = resolveFinanceOfProdi(
+        financeMap,
+        prodi,
+        ptn,
+        kodeProdiOverrides.get(prodi.id)?.kodeRiasec ?? tebakKodeProdi(prodi.nama) ?? "",
+      );
       const res = await mintaAnalisisGemini({
         rekap,
         prodi,
@@ -1394,9 +1420,14 @@ function HalamanPrediksi() {
         v3Context: {
           kodeRiasecSiswa: profilRiasec?.kode ?? null,
           kodeRiasecProdi: fin.riasecProfile || tebakKodeProdi(prodi.nama),
-          uktRange: `${formatRupiahJuta(fin.uktMin)} - ${formatRupiahJuta(fin.uktMax)}/sem`,
+          uktRange: `${formatUktRingkas(fin)}/sem`,
+          ipiRange: formatIpiRingkas(fin),
           acceptsKipk: fin.acceptsKipk,
-          biayaHidup: `${formatRupiahJuta(fin.estimatedMonthlyLivingCost)}/bln`,
+          kipkAllowance: fin.acceptsKipk && fin.kipkLivingAllowanceMonthly
+            ? `Klaster ${fin.kipkLivingCluster ?? 2} (${formatRupiah(fin.kipkLivingAllowanceMonthly)}/bln)`
+            : null,
+          biayaHidup: `${formatRupiah(fin.estimatedMonthlyLivingCost)}/bln`,
+          skRektorRef: fin.skRektorRef ?? fin.dataSource,
         },
       });
       setGeminiResult(res);
@@ -1486,6 +1517,7 @@ function HalamanPrediksi() {
           terdekat={terdekat}
           profilRiasec={profilRiasec}
           pilihanRiasec={pilihanRiasec}
+          financeMap={financeMap}
           onClose={() => setShowPreview(false)}
         />
       </div>
@@ -1855,8 +1887,58 @@ function HalamanPrediksi() {
             </div>
           ) : null}
 
+          {(() => {
+            const finAktif = resolveFinanceOfProdi(financeMap, prodi, ptn);
+            const portalUrl = finAktif.officialFeeUrl ?? normalizeWebsiteUrl(ptn.website);
+            const pddiktiUrl = finAktif.pddiktiSearchUrl ?? getPddiktiUrlForPtn(ptn);
+            return (
+              <div className="mt-3 rounded-xl border border-border/70 bg-muted/20 p-2.5 text-xs space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-foreground">
+                    Pembiayaan Resmi Kampus · {ptn.singkatan} ({finAktif.campusStatusLabel ?? getCampusStatusLabel(ptn)})
+                  </span>
+                  <div className="flex items-center gap-2.5 text-[11px]">
+                    <a href={portalUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline font-medium">
+                      Portal Biaya {ptn.singkatan} ↗
+                    </a>
+                    <a href={pddiktiUrl} target="_blank" rel="noopener noreferrer" className="text-sky-700 dark:text-sky-300 hover:underline font-medium">
+                      Cek PDDikti ↗
+                    </a>
+                  </div>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-4 text-[11px]">
+                  <div>
+                    <span className="text-muted-foreground block">UKT SNBP/SNBT</span>
+                    <b className="text-foreground">{formatUktRingkas(finAktif)}</b>
+                    {finAktif.golonganUktCount ? <span className="text-muted-foreground"> ({finAktif.golonganUktCount} gol.)</span> : null}
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block">IPI (Khusus Mandiri)</span>
+                    <b className="text-foreground">{formatIpiRingkas(finAktif)}</b>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block">Biaya Hidup Kota Kampus</span>
+                    <b className="text-foreground">{formatRupiah(finAktif.estimatedMonthlyLivingCost)}/bln</b>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block">KIP-Kuliah Puslapdik</span>
+                    <b className="text-foreground">
+                      {finAktif.acceptsKipk
+                        ? `Terima · Klaster ${finAktif.kipkLivingCluster ?? 2} (${formatRupiah(finAktif.kipkLivingAllowanceMonthly ?? 950_000)}/bln)`
+                        : "APBN Ikatan Dinas"}
+                    </b>
+                  </div>
+                </div>
+                <p className="text-[10.5px] text-muted-foreground">
+                  Sumber: {finAktif.skRektorRef ?? finAktif.dataSource}
+                  {finAktif.bktNote ? ` · ${finAktif.bktNote}` : ""}
+                </p>
+              </div>
+            );
+          })()}
+
           {parentAlign && (() => {
-            const finAktif = financeMap.get(prodi.id) ?? defaultFinanceOfProdi(prodi, ptn);
+            const finAktif = resolveFinanceOfProdi(financeMap, prodi, ptn);
             const liveGap = hitungExpectationGap({
               parentExpectedPath: parentAlign.parentExpectedPath,
               studentPrimaryPath: "SNBP",
@@ -1868,7 +1950,7 @@ function HalamanPrediksi() {
             });
             return (
               <div
-                className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border p-2.5 text-xs ${
+                className={`mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border p-2.5 text-xs ${
                   liveGap === "high_gap"
                     ? "border-rose-500/40 bg-rose-500/10 text-rose-900 dark:text-rose-200"
                     : liveGap === "moderate_gap"
@@ -1878,7 +1960,7 @@ function HalamanPrediksi() {
               >
                 <span>
                   <strong>Keselarasan Orang Tua ({liveGap === "aligned" ? "Selaras" : liveGap === "moderate_gap" ? "Perlu Diskusi" : "Gap Tinggi"}):</strong>{" "}
-                  Harapan Ortu <b>{parentAlign.parentExpectedPath}</b> · Kemampuan UKT <b>{formatRupiah(parentAlign.maxAffordableUkt)}</b>/sem (Estimasi prodi ini: {formatRupiahJuta(finAktif.uktMin)}–{formatRupiahJuta(finAktif.uktMax)}){parentAlign.hasKipkEligibility ? " · Prioritas KIP-K" : ""}.
+                  Harapan Ortu <b>{parentAlign.parentExpectedPath}</b> · Kemampuan UKT <b>{formatRupiah(parentAlign.maxAffordableUkt)}</b>/sem (Estimasi prodi ini: {formatUktRingkas(finAktif)}){parentAlign.hasKipkEligibility ? " · Prioritas KIP-K" : ""}.
                   {snbtPlan ? ` · Rencana SNBT: ${snbtPlan.choices.length} pilihan tersimpan.` : ""}
                 </span>
                 <Link to="/parent-align" search={{ siswa: rekap.siswa.id }} className="underline font-semibold shrink-0">
@@ -2235,14 +2317,14 @@ function HalamanPrediksi() {
           <div className="grid gap-3.5 md:grid-cols-2 lg:grid-cols-3">
             {terdekat
               .filter(({ prodi: p, ptn: ptnTarget }) => {
-                const fin = financeMap.get(p.id) ?? defaultFinanceOfProdi(p, ptnTarget);
+                const fin = resolveFinanceOfProdi(financeMap, p, ptnTarget);
                 if (filterBiaya === "kipk") return fin.acceptsKipk;
                 if (filterBiaya === "ukt5") return fin.uktMax <= 5_000_000;
                 if (filterBiaya === "ukt8") return fin.uktMax <= 8_000_000;
                 return true;
               })
               .map(({ prodi: p, ptn: ptnTarget, hasil: h, kemiripan, alasan, adaAlumni, jumlahAlumni, kluster, peranSNBP, selisihPeluang, isJabar }) => {
-                const fin = financeMap.get(p.id) ?? defaultFinanceOfProdi(p, ptnTarget);
+                const fin = resolveFinanceOfProdi(financeMap, p, ptnTarget);
                 return (
               <div
                 key={p.id}
@@ -2308,8 +2390,13 @@ function HalamanPrediksi() {
                         {ptnTarget.provinsi}
                       </span>
                     )}
-                    <span className="rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
-                      UKT s/d {formatRupiahJuta(fin.uktMax)}{fin.acceptsKipk ? " · KIP-K" : ""}
+                    <span
+                      className="rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-300"
+                      title={fin.skRektorRef ?? fin.dataSource}
+                    >
+                      {fin.verificationTier === "ikatan_dinas_apbn"
+                        ? "Gratis APBN"
+                        : `${formatUktRingkas(fin)}${fin.acceptsKipk ? ` · KIP-K Kl.${fin.kipkLivingCluster ?? 2}` : ""}`}
                     </span>
                   </div>
 

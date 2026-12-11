@@ -1,25 +1,22 @@
-// Lapisan Pembiayaan Kampus (UKT, IPI, KIP-K, Biaya Hidup) & Validator SNPMB SNBT 2027 (v3.0).
+// Lapisan Pembiayaan Kampus Resmi (SK Rektor, KMA 368/2024, Kepmendikbudristek 54/P/2024, KIP-K, PDDikti)
+// & Validator SNPMB SNBT 2027 (v3.1).
 import type { JurusanPTN, PTN } from "./data";
-import { klusterOf } from "./analysis";
+import {
+  getCampusStatusLabel,
+  getKipkAndLivingProfile,
+  getPddiktiUrlForPtn,
+  KIPK_PORTAL_URL,
+  lookupOfficialCampusFinance,
+  normalizeWebsiteUrl,
+  OFFICIAL_PTN_PROFILES,
+  PDDIKTI_PORTAL_URL,
+} from "@/data/ptn-official-finance";
 import type { PtnProdiFinance, SnbtStrategyChoice, SubtesSnbtKey } from "@/types/v3";
 
-const BIAYA_HIDUP_PROVINSI: Record<string, number> = {
-  "DKI Jakarta": 2_800_000,
-  "Jakarta Raya": 2_800_000,
-  "Jawa Barat": 1_850_000,
-  Banten: 2_100_000,
-  "DI Yogyakarta": 1_650_000,
-  Yogyakarta: 1_650_000,
-  "Jawa Tengah": 1_550_000,
-  "Jawa Timur": 1_750_000,
-};
+export { KIPK_PORTAL_URL, PDDIKTI_PORTAL_URL, getCampusStatusLabel, getKipkAndLivingProfile, getPddiktiUrlForPtn, normalizeWebsiteUrl, OFFICIAL_PTN_PROFILES };
 
-export function estimasiBiayaHidupBulanan(ptn?: PTN): number {
-  if (!ptn) return 1_800_000;
-  if (/indramayu|cirebon|polindra|syekh nurjati/i.test(ptn.nama + " " + ptn.singkatan)) {
-    return 1_250_000;
-  }
-  return BIAYA_HIDUP_PROVINSI[ptn.provinsi] ?? 1_900_000;
+export function estimasiBiayaHidupBulanan(ptn?: PTN, prodiNama = ""): number {
+  return getKipkAndLivingProfile(ptn, prodiNama).estimatedMonthlyLivingCost;
 }
 
 export function deteksiJenjangProdi(prodi: JurusanPTN): "S1" | "D4" | "D3" {
@@ -35,53 +32,67 @@ export function defaultFinanceOfProdi(
   ptn?: PTN,
   riasecProfile = "",
 ): PtnProdiFinance {
-  const kluster = klusterOf(prodi.nama);
-  const isPtnbh = Boolean(ptn?.isPtnbh);
-  const isPtkin = ptn?.jenis === "PTKIN";
-  const isPoltek = ptn?.jenis === "Politeknik";
-  const isKedokteran = /kedokteran|gigi|farmasi/i.test(prodi.nama);
-  const isTeknik = kluster === "Teknik Rekayasa & Manufaktur" || kluster === "Informatika & Komputer";
+  return lookupOfficialCampusFinance(prodi, ptn, riasecProfile);
+}
 
-  let uktMin = 500_000;
-  let uktMax = 6_500_000;
-  let ipiMandiriMin = 10_000_000;
-  let ipiMandiriMax = 25_000_000;
-
-  if (isKedokteran) {
-    uktMax = isPtnbh ? 20_000_000 : 15_000_000;
-    ipiMandiriMin = 45_000_000;
-    ipiMandiriMax = 150_000_000;
-  } else if (isTeknik) {
-    uktMax = isPtnbh ? 11_000_000 : 8_000_000;
-    ipiMandiriMin = 15_000_000;
-    ipiMandiriMax = 45_000_000;
-  } else if (isPtkin) {
-    uktMin = 400_000;
-    uktMax = 4_500_000;
-    ipiMandiriMin = 0;
-    ipiMandiriMax = 6_000_000;
-  } else if (isPoltek) {
-    uktMax = 5_500_000;
-    ipiMandiriMin = 0;
-    ipiMandiriMax = 10_000_000;
-  } else if (isPtnbh) {
-    uktMax = 9_500_000;
-    ipiMandiriMin = 15_000_000;
-    ipiMandiriMax = 40_000_000;
-  }
-
+/**
+ * Menggabungkan dokumen Firestore `ptn_prodi_finance` (jika ada penyesuaian manual/staging BK)
+ * dengan metadata resmi kampus (SK Rektor, link resmi, klaster KIP-K, link PDDikti).
+ */
+export function resolveFinanceOfProdi(
+  financeMap: Map<string, PtnProdiFinance>,
+  prodi: JurusanPTN,
+  ptn?: PTN,
+  riasecProfile = "",
+): PtnProdiFinance {
+  const base = defaultFinanceOfProdi(prodi, ptn, riasecProfile);
+  const ov = financeMap.get(prodi.id);
+  if (!ov) return base;
   return {
-    prodiId: prodi.id,
-    uktMin,
-    uktMax,
-    ipiMandiriMin,
-    ipiMandiriMax,
-    acceptsKipk: ptn?.jenis !== "Kedinasan",
-    estimatedMonthlyLivingCost: estimasiBiayaHidupBulanan(ptn),
-    riasecProfile,
-    lastSyncedAt: "2026-12-01T00:00:00.000Z",
-    dataSource: "Kalibrasi Referensi SNPMB & PTN 2026",
+    ...base,
+    ...ov,
+    golonganUktCount: ov.golonganUktCount ?? base.golonganUktCount,
+    skRektorRef: ov.skRektorRef ?? base.skRektorRef,
+    officialFeeUrl: ov.officialFeeUrl ?? base.officialFeeUrl,
+    pddiktiSearchUrl: ov.pddiktiSearchUrl ?? base.pddiktiSearchUrl,
+    kipkLivingCluster: ov.kipkLivingCluster ?? base.kipkLivingCluster,
+    kipkLivingAllowanceMonthly: ov.kipkLivingAllowanceMonthly ?? base.kipkLivingAllowanceMonthly,
+    campusStatusLabel: ov.campusStatusLabel ?? base.campusStatusLabel,
+    verificationTier: ov.verificationTier ?? base.verificationTier,
+    bktNote: ov.bktNote ?? base.bktNote,
+    riasecProfile: ov.riasecProfile || base.riasecProfile,
   };
+}
+
+export function formatUktRingkas(fin: PtnProdiFinance): string {
+  if (fin.verificationTier === "ikatan_dinas_apbn" || (fin.uktMin === 0 && fin.uktMax === 0)) {
+    return "Gratis Kuliah (APBN)";
+  }
+  return `${formatRupiahJuta(fin.uktMin)} – ${formatRupiahJuta(fin.uktMax)}`;
+}
+
+export function formatIpiRingkas(fin: PtnProdiFinance): string {
+  if (fin.verificationTier === "ikatan_dinas_apbn") return "Gratis (Ikatan Dinas)";
+  const min = fin.ipiMandiriMin ?? 0;
+  const max = fin.ipiMandiriMax ?? 0;
+  if (min === 0 && max === 0) return "Tanpa Uang Pangkal (Rp 0)";
+  if (min === max) return formatRupiahJuta(max);
+  return `${min === 0 ? "Rp 0" : formatRupiahJuta(min)} – ${formatRupiahJuta(max)}`;
+}
+
+export function labelSumberResmi(fin: PtnProdiFinance): string {
+  switch (fin.verificationTier) {
+    case "sk_kampus_prodi":
+      return "SK Rektor (Spesifik Prodi)";
+    case "sk_kampus_klaster":
+      return "SK Rektor / KMA (Klaster Kampus)";
+    case "ikatan_dinas_apbn":
+      return "APBN Ikatan Dinas & BKN";
+    case "manual_bk":
+      return "Validasi Guru BK";
+    default:
+      return "Kepmendikbudristek 54/P/2024";
+  }
 }
 
 export function formatRupiah(nominal?: number | null): string {

@@ -41,7 +41,7 @@
   {
     "id": "um",
     "nama": "Universitas Negeri Medan",
-    "singkatan": "UM",
+    "singkatan": "UNIMED",
     "provinsi": "Sumatera Utara",
     "akreditasi": "A",
     "website": "www.unimed.ac.id/pmb",
@@ -67,7 +67,7 @@
   {
     "id": "us",
     "nama": "Universitas Samudra",
-    "singkatan": "US",
+    "singkatan": "UNSAM",
     "provinsi": "Aceh",
     "akreditasi": "A",
     "website": "camaba.unsam.ac.id",
@@ -119,7 +119,7 @@
   {
     "id": "ussk",
     "nama": "UIN Sultan Syarif Kasim",
-    "singkatan": "USSK",
+    "singkatan": "UIN SUSKA",
     "provinsi": "Riau",
     "akreditasi": "A",
     "website": "sireg.uin-suska.ac.id",
@@ -223,7 +223,7 @@
   {
     "id": "uinrf",
     "nama": "UIN Raden Fatah",
-    "singkatan": "UIN Raden Fatah Palembang",
+    "singkatan": "UIN RADEN FATAH",
     "provinsi": "Sumatera Selatan",
     "akreditasi": "Unggul",
     "website": "radenfatah.ac.id",
@@ -236,7 +236,7 @@
   {
     "id": "uinar-raniry",
     "nama": "UIN Ar-Raniry",
-    "singkatan": "UIN Ar-Raniry Banda Aceh",
+    "singkatan": "UIN AR-RANIRY",
     "provinsi": "Aceh",
     "akreditasi": "Unggul",
     "website": "ar-raniry.ac.id",
@@ -405,7 +405,7 @@
   {
     "id": "unsika",
     "nama": "Universitas Singaperbangsa Karawang",
-    "singkatan": "USK",
+    "singkatan": "UNSIKA",
     "provinsi": "Jawa Barat",
     "akreditasi": "A",
     "website": "pmb.unsika.ac.id",
@@ -418,7 +418,7 @@
   {
     "id": "ptn-123",
     "nama": "UIN Sumatera Utara",
-    "singkatan": "USU",
+    "singkatan": "UINSU",
     "provinsi": "Sumatera Utara",
     "akreditasi": "A",
     "website": "maba.uinsu.ac.id",
@@ -431,7 +431,7 @@
   {
     "id": "ia",
     "nama": "ISBI Aceh",
-    "singkatan": "IA",
+    "singkatan": "ISBI ACEH",
     "provinsi": "Aceh",
     "akreditasi": "A",
     "website": "pmb.isbiaceh.ac.id",
@@ -444,7 +444,7 @@
   {
     "id": "ipp",
     "nama": "ISI Padang Panjang",
-    "singkatan": "IPP",
+    "singkatan": "ISI PADANGPANJANG",
     "provinsi": "Sumatera Barat",
     "akreditasi": "A",
     "website": "www.isi-padangpanjang.ac.id",
@@ -457,7 +457,7 @@
   {
     "id": "ib",
     "nama": "ISBI Bandung",
-    "singkatan": "IB",
+    "singkatan": "ISBI BANDUNG",
     "provinsi": "Jawa Barat",
     "akreditasi": "A",
     "website": "pmb.isbi.ac.id",
@@ -522,7 +522,7 @@
   {
     "id": "walisongo",
     "nama": "UIN Walisongo",
-    "singkatan": "UW",
+    "singkatan": "UIN Walisongo",
     "provinsi": "Jawa Tengah",
     "akreditasi": "A",
     "website": "pmb.walisongo.ac.id",
@@ -561,7 +561,7 @@
   {
     "id": "uin-suka",
     "nama": "UIN Sunan Kalijaga",
-    "singkatan": "USK",
+    "singkatan": "UIN SUKA",
     "provinsi": "Yogyakarta",
     "akreditasi": "A",
     "website": "admisi.uin-suka.ac.id",
@@ -600,7 +600,7 @@
   {
     "id": "iy",
     "nama": "ISI Yogyakarta",
-    "singkatan": "IY",
+    "singkatan": "ISI YOGYAKARTA",
     "provinsi": "Yogyakarta",
     "akreditasi": "A",
     "website": "pmb.isi.ac.id",
@@ -613,7 +613,7 @@
   {
     "id": "is",
     "nama": "ISI Surakarta",
-    "singkatan": "IS",
+    "singkatan": "ISI SURAKARTA",
     "provinsi": "Jawa Tengah",
     "akreditasi": "A",
     "website": "spmb.isi-ska.ac.id",
@@ -717,7 +717,7 @@
   {
     "id": "uin-malang",
     "nama": "UIN Malang",
-    "singkatan": "UM",
+    "singkatan": "UIN MALANG",
     "provinsi": "Jawa Timur",
     "akreditasi": "A",
     "website": "pmb.uin-malang.ac.id",
@@ -763,7 +763,7 @@
     "jenis": "Universitas",
     "kodePtn": 1611,
     "idSnpmb": 611,
-    "isPtnbh": false,
+    "isPtnbh": true,
     "alamat": "JL. KAMPUS UDAYANA BUKIT JIMBARAN, BADUNG - BALI, 80361"
   },
   {
@@ -776,7 +776,7 @@
     "jenis": "Universitas",
     "kodePtn": 1612,
     "idSnpmb": 612,
-    "isPtnbh": false,
+    "isPtnbh": true,
     "alamat": "Jl. Udayana no 11, Singaraja, 81116 Telp (0362) 22570"
   },
   {
@@ -808,7 +808,7 @@
   {
     "id": "ut",
     "nama": "Universitas Timor",
-    "singkatan": "UT",
+    "singkatan": "UNIMOR",
     "provinsi": "Nusa Tenggara Timur",
     "akreditasi": "A",
     "website": "www.unimor.ac.id",
@@ -886,7 +886,7 @@
   {
     "id": "ptn-613",
     "nama": "ISI Bali",
-    "singkatan": "IB",
+    "singkatan": "ISI BALI",
     "provinsi": "Bali",
     "akreditasi": "A",
     "website": "isibali.ac.id",
@@ -977,7 +977,7 @@
   {
     "id": "ptn-722",
     "nama": "Universitas Negeri Manado",
-    "singkatan": "UM",
+    "singkatan": "UNIMA",
     "provinsi": "Sulawesi Utara",
     "akreditasi": "A",
     "website": "penerimaan.unima.ac.id",
@@ -1003,7 +1003,7 @@
   {
     "id": "usb",
     "nama": "Universitas Sulawesi Barat",
-    "singkatan": "USB",
+    "singkatan": "UNSULBAR",
     "provinsi": "Sulawesi Barat",
     "akreditasi": "A",
     "website": "pmb.unsulbar.ac.id",
@@ -1016,7 +1016,7 @@
   {
     "id": "usbnk",
     "nama": "Universitas Sembilan Belas November Kolaka",
-    "singkatan": "USBNK",
+    "singkatan": "USN KOLAKA",
     "provinsi": "Sulawesi Tenggara",
     "akreditasi": "A",
     "website": "spmb.usn.ac.id",
@@ -1055,7 +1055,7 @@
   {
     "id": "uk",
     "nama": "Universitas Khairun",
-    "singkatan": "UK",
+    "singkatan": "UNKHAIR",
     "provinsi": "Maluku Utara",
     "akreditasi": "A",
     "website": "ukt.unkhair.ac.id",
@@ -1068,7 +1068,7 @@
   {
     "id": "up",
     "nama": "Universitas Papua",
-    "singkatan": "UP",
+    "singkatan": "UNIPA",
     "provinsi": "Papua Barat",
     "akreditasi": "A",
     "website": "bpak.unipa.ac.id",
@@ -1081,7 +1081,7 @@
   {
     "id": "umm",
     "nama": "Universitas Musamus Merauke",
-    "singkatan": "UMM",
+    "singkatan": "UNMUS",
     "provinsi": "Papua Selatan",
     "akreditasi": "A",
     "website": "admisi.unmus.ac.id",
@@ -1094,7 +1094,7 @@
   {
     "id": "itp",
     "nama": "ISBI Tanah Papua",
-    "singkatan": "ITP",
+    "singkatan": "ISBI PAPUA",
     "provinsi": "Papua",
     "akreditasi": "A",
     "website": "www.pmb.isbi-tanahpapua.ac.id",
@@ -1146,7 +1146,7 @@
   {
     "id": "pb",
     "nama": "Politeknik Negeri Bengkalis",
-    "singkatan": "PB",
+    "singkatan": "POLBENG",
     "provinsi": "Riau",
     "akreditasi": "A",
     "website": "pmb.polbeng.ac.id",
@@ -1159,7 +1159,7 @@
   {
     "id": "pj",
     "nama": "Politeknik Negeri Jember",
-    "singkatan": "PJ",
+    "singkatan": "POLIJE",
     "provinsi": "Jawa Timur",
     "akreditasi": "A",
     "website": "www.polije.ac.id",
@@ -1172,7 +1172,7 @@
   {
     "id": "ptn-471",
     "nama": "Politeknik Negeri Banyuwangi",
-    "singkatan": "PB",
+    "singkatan": "POLIWANGI",
     "provinsi": "Jawa Timur",
     "akreditasi": "A",
     "website": "www.poliwangi.ac.id",
@@ -1185,7 +1185,7 @@
   {
     "id": "ptn-231",
     "nama": "Politeknik Negeri Batam",
-    "singkatan": "PB",
+    "singkatan": "POLIBATAM",
     "provinsi": "Kepulauan Riau",
     "akreditasi": "A",
     "website": "registrasi.polibatam.ac.id",
@@ -1198,7 +1198,7 @@
   {
     "id": "pmk",
     "nama": "Politeknik Negeri Media Kreatif",
-    "singkatan": "PMK",
+    "singkatan": "POLIMEDIA",
     "provinsi": "Jakarta Raya",
     "akreditasi": "A",
     "website": "pmb.polimedia.ac.id",
@@ -1211,7 +1211,7 @@
   {
     "id": "pps",
     "nama": "Politeknik Pertanian Negeri Samarinda",
-    "singkatan": "PPS",
+    "singkatan": "POLITANI SAMARINDA",
     "provinsi": "Kalimantan Timur",
     "akreditasi": "A",
     "website": "politanisamarinda.ac.id",
@@ -1224,7 +1224,7 @@
   {
     "id": "pl",
     "nama": "Politeknik Negeri Lhokseumawe",
-    "singkatan": "PL",
+    "singkatan": "PNL",
     "provinsi": "Aceh",
     "akreditasi": "A",
     "website": "pmb.pnl.ac.id",
@@ -1250,7 +1250,7 @@
   {
     "id": "ppp",
     "nama": "Politeknik Pertanian Negeri Payakumbuh",
-    "singkatan": "PPP",
+    "singkatan": "POLITANI PAYAKUMBUH",
     "provinsi": "Sumatera Barat",
     "akreditasi": "A",
     "website": "infopmb.ppnp.ac.id",
@@ -1263,7 +1263,7 @@
   {
     "id": "ps",
     "nama": "Politeknik Negeri Sriwijaya",
-    "singkatan": "PS",
+    "singkatan": "POLSRI",
     "provinsi": "Sumatera Selatan",
     "akreditasi": "A",
     "website": "spmb.polsri.ac.id",
@@ -1276,7 +1276,7 @@
   {
     "id": "pmbb",
     "nama": "Politeknik Manufaktur Negeri Bangka Belitung",
-    "singkatan": "PMBB",
+    "singkatan": "POLMAN BABEL",
     "provinsi": "Kepulauan Bangka Belitung",
     "akreditasi": "A",
     "website": "pmb.polman-babel.ac.id",
@@ -1289,7 +1289,7 @@
   {
     "id": "ptn-291",
     "nama": "Politeknik Negeri Lampung",
-    "singkatan": "PL",
+    "singkatan": "POLINELA",
     "provinsi": "Lampung",
     "akreditasi": "A",
     "website": "polinela.ac.id",
@@ -1315,7 +1315,7 @@
   {
     "id": "polman-bandung",
     "nama": "Politeknik Manufaktur Bandung",
-    "singkatan": "PMB",
+    "singkatan": "POLMAN",
     "provinsi": "Jawa Barat",
     "akreditasi": "A",
     "website": "pmb.polman-bandung.ac.id",
@@ -1354,7 +1354,7 @@
   {
     "id": "pc",
     "nama": "Politeknik Negeri Cilacap",
-    "singkatan": "PC",
+    "singkatan": "PNC",
     "provinsi": "Jawa Tengah",
     "akreditasi": "A",
     "website": "pmb.pnc.ac.id",
@@ -1367,7 +1367,7 @@
   {
     "id": "pm",
     "nama": "Politeknik Negeri Madiun",
-    "singkatan": "PM",
+    "singkatan": "PNM",
     "provinsi": "Jawa Timur",
     "akreditasi": "A",
     "website": "pmb.pnm.ac.id",
@@ -1419,7 +1419,7 @@
   {
     "id": "pp",
     "nama": "Politeknik Negeri Pontianak",
-    "singkatan": "PP",
+    "singkatan": "POLNEP",
     "provinsi": "Kalimantan Barat",
     "akreditasi": "A",
     "website": "spmb.polnep.ac.id",
@@ -1432,7 +1432,7 @@
   {
     "id": "pk",
     "nama": "Politeknik Negeri Ketapang",
-    "singkatan": "PK",
+    "singkatan": "POLITAP",
     "provinsi": "Kalimantan Barat",
     "akreditasi": "A",
     "website": "pmb.politap.ac.id",
@@ -1445,7 +1445,7 @@
   {
     "id": "ptn-517",
     "nama": "Politeknik Negeri Sambas",
-    "singkatan": "PS",
+    "singkatan": "POLTESA",
     "provinsi": "Kalimantan Barat",
     "akreditasi": "A",
     "website": "poltesa.ac.id",
@@ -1458,7 +1458,7 @@
   {
     "id": "ptn-536",
     "nama": "Politeknik Negeri Banjarmasin",
-    "singkatan": "PB",
+    "singkatan": "POLIBAN",
     "provinsi": "Kalimantan Selatan",
     "akreditasi": "A",
     "website": "pmb.poliban.ac.id",
@@ -1471,7 +1471,7 @@
   {
     "id": "ptl",
     "nama": "Politeknik Negeri Tanah Laut",
-    "singkatan": "PTL",
+    "singkatan": "POLITALA",
     "provinsi": "Kalimantan Selatan",
     "akreditasi": "A",
     "website": "sinema.politala.ac.id",
@@ -1484,7 +1484,7 @@
   {
     "id": "ptn-562",
     "nama": "Politeknik Negeri Samarinda",
-    "singkatan": "PS",
+    "singkatan": "POLNES",
     "provinsi": "Kalimantan Timur",
     "akreditasi": "A",
     "website": "pmb.polnes.ac.id",
@@ -1510,7 +1510,7 @@
   {
     "id": "ptn-641",
     "nama": "Politeknik Negeri Kupang",
-    "singkatan": "PK",
+    "singkatan": "PNK",
     "provinsi": "Nusa Tenggara Timur",
     "akreditasi": "A",
     "website": "sidalang.pnk.ac.id/login",
@@ -1523,7 +1523,7 @@
   {
     "id": "ppk",
     "nama": "Politeknik Pertanian Negeri Kupang",
-    "singkatan": "PPK",
+    "singkatan": "POLITANIKOE",
     "provinsi": "Nusa Tenggara Timur",
     "akreditasi": "A",
     "website": "pmb.politanikoe.ac.id",
@@ -1549,7 +1549,7 @@
   {
     "id": "pppk",
     "nama": "Politeknik Pertanian Negeri Pangkajene Kepulauan",
-    "singkatan": "PPPK",
+    "singkatan": "POLIPANGKEP",
     "provinsi": "Sulawesi Selatan",
     "akreditasi": "A",
     "website": "polipangkep.ac.id",
@@ -1562,7 +1562,7 @@
   {
     "id": "ptn-727",
     "nama": "Politeknik Negeri Manado",
-    "singkatan": "PM",
+    "singkatan": "POLIMDO",
     "provinsi": "Sulawesi Utara",
     "akreditasi": "A",
     "website": "polimdo.ac.id",
@@ -1575,7 +1575,7 @@
   {
     "id": "pa",
     "nama": "Politeknik Negeri Ambon",
-    "singkatan": "PA",
+    "singkatan": "POLNAM",
     "provinsi": "Maluku",
     "akreditasi": "A",
     "website": "pmb.polnam.ac.id",
@@ -1588,7 +1588,7 @@
   {
     "id": "ppt",
     "nama": "Politeknik Perikanan Negeri Tual",
-    "singkatan": "PPT",
+    "singkatan": "POLIKANT",
     "provinsi": "Maluku",
     "akreditasi": "A",
     "website": "www.polikant.ac.id",
@@ -1601,7 +1601,7 @@
   {
     "id": "pf",
     "nama": "Politeknik Negeri Fakfak",
-    "singkatan": "PF",
+    "singkatan": "POLINEF",
     "provinsi": "Papua Barat",
     "akreditasi": "A",
     "website": "www.polinef.ac.id",
@@ -1614,7 +1614,7 @@
   {
     "id": "ptn-563",
     "nama": "Politeknik Negeri Balikpapan",
-    "singkatan": "PB",
+    "singkatan": "POLTEKBA",
     "provinsi": "Kalimantan Timur",
     "akreditasi": "A",
     "website": "pmb.poltekba.ac.id",
@@ -1627,10 +1627,10 @@
   {
     "id": "ptn-483",
     "nama": "Politeknik Negeri Madura",
-    "singkatan": "PM",
+    "singkatan": "POLTERA",
     "provinsi": "Jawa Timur",
     "akreditasi": "A",
-    "website": "www.portal-pmb.poltera.ac.idb.poltera.ac.id",
+    "website": "pmb.poltera.ac.id",
     "jenis": "Politeknik",
     "kodePtn": 2483,
     "idSnpmb": 483,
@@ -1640,7 +1640,7 @@
   {
     "id": "pn",
     "nama": "Politeknik Negeri Nunukan",
-    "singkatan": "PN",
+    "singkatan": "PNN",
     "provinsi": "Kalimantan Utara",
     "akreditasi": "A",
     "website": "pnn.ac.id",
@@ -1653,7 +1653,7 @@
   {
     "id": "pnu",
     "nama": "Politeknik Negeri Nusa Utara",
-    "singkatan": "PNU",
+    "singkatan": "POLNUSTAR",
     "provinsi": "Sulawesi Utara",
     "akreditasi": "A",
     "website": "www.polnustar.ac.id",
@@ -1692,7 +1692,7 @@
   {
     "id": "uab",
     "nama": "UIN Antasari Banjarmasin",
-    "singkatan": "UAB",
+    "singkatan": "UIN ANTASARI",
     "provinsi": "Kalimantan Selatan",
     "akreditasi": "A",
     "website": "pmb.uin-antasari.ac.id",
@@ -1705,7 +1705,7 @@
   {
     "id": "uinradenintan",
     "nama": "UIN Raden Intan Lampung",
-    "singkatan": "UIN Lampung",
+    "singkatan": "UIN RADEN INTAN",
     "provinsi": "Lampung",
     "akreditasi": "Unggul",
     "website": "radenintan.ac.id",
@@ -1718,7 +1718,7 @@
   {
     "id": "urmss",
     "nama": "UIN Raden Mas Said Surakarta",
-    "singkatan": "URMSS",
+    "singkatan": "UIN SURAKARTA",
     "provinsi": "Jawa Tengah",
     "akreditasi": "A",
     "website": "www.uinsaid.ac.id",
@@ -1731,7 +1731,7 @@
   {
     "id": "udp",
     "nama": "UIN Datokarama Palu",
-    "singkatan": "UDP",
+    "singkatan": "UIN PALU",
     "provinsi": "Sulawesi Tengah",
     "akreditasi": "A",
     "website": "siakad.uindatokarama.ac.id/spmbfront",
@@ -1744,7 +1744,7 @@
   {
     "id": "usmhb",
     "nama": "UIN Sultan Maulana Hasanuddin Banten",
-    "singkatan": "USMHB",
+    "singkatan": "UIN BANTEN",
     "provinsi": "Banten",
     "akreditasi": "A",
     "website": "pmb.uinbanten.ac.id",
@@ -1757,7 +1757,7 @@
   {
     "id": "ustsj",
     "nama": "UIN Sultan Thaha Saifuddin Jambi",
-    "singkatan": "USTSJ",
+    "singkatan": "UIN JAMBI",
     "provinsi": "Jambi",
     "akreditasi": "A",
     "website": "pmb.uinjambi.ac.id",
@@ -1770,7 +1770,7 @@
   {
     "id": "usamis",
     "nama": "UIN Sultan Aji Muhammad Idris Samarinda",
-    "singkatan": "USAMIS",
+    "singkatan": "UIN SAMARINDA",
     "provinsi": "Kalimantan Timur",
     "akreditasi": "A",
     "website": "www.uinsi.ac.id",
@@ -1783,7 +1783,7 @@
   {
     "id": "upkhsz",
     "nama": "UIN Profesor Kiai Haji Saifuddin Zuhri Purwokerto",
-    "singkatan": "UPKHSZ",
+    "singkatan": "UIN SAIZU",
     "provinsi": "Jawa Tengah",
     "akreditasi": "A",
     "website": "pmb.uinsaizu.ac.id",
@@ -1796,7 +1796,7 @@
   {
     "id": "usmddb",
     "nama": "UIN Sjech M. Djamil Djambek Bukittinggi",
-    "singkatan": "USMDDB",
+    "singkatan": "UIN BUKITTINGGI",
     "provinsi": "Sumatera Barat",
     "akreditasi": "A",
     "website": "pmb.uinbukittinggi.ac.id",
@@ -1809,7 +1809,7 @@
   {
     "id": "ptn-367",
     "nama": "UIN Salatiga",
-    "singkatan": "US",
+    "singkatan": "UIN SALATIGA",
     "provinsi": "Jawa Tengah",
     "akreditasi": "A",
     "website": "pmb.uinsalatiga.ac.id",
@@ -1822,7 +1822,7 @@
   {
     "id": "ukawp",
     "nama": "UIN K.H. Abdurrahman Wahid Pekalongan",
-    "singkatan": "UKAWP",
+    "singkatan": "UIN GUSDUR",
     "provinsi": "Jawa Tengah",
     "akreditasi": "A",
     "website": "uingusdur.ac.id",
@@ -1835,7 +1835,7 @@
   {
     "id": "umyb",
     "nama": "UIN Mahmud Yunus Batusangkar",
-    "singkatan": "UMYB",
+    "singkatan": "UIN BATUSANGKAR",
     "provinsi": "Sumatera Barat",
     "akreditasi": "A",
     "website": "pmb.uinmybatusangkar.ac.id",
@@ -1848,7 +1848,7 @@
   {
     "id": "pmi",
     "nama": "Politeknik Maritim Negeri Indonesia",
-    "singkatan": "PMI",
+    "singkatan": "POLIMARIN",
     "provinsi": "Jawa Tengah",
     "akreditasi": "A",
     "website": "pmb.polimarin.ac.id",
@@ -1861,7 +1861,7 @@
   {
     "id": "ptn-622",
     "nama": "UIN Mataram",
-    "singkatan": "UM",
+    "singkatan": "UIN MATARAM",
     "provinsi": "Nusa Tenggara Barat",
     "akreditasi": "A",
     "website": "pmb.uinmataram.ac.id",
@@ -1874,7 +1874,7 @@
   {
     "id": "usahaa",
     "nama": "UIN Syekh Ali Hasan Ahmad Addary Padangsidimpuan",
-    "singkatan": "USAHAA",
+    "singkatan": "UIN SYAHADA",
     "provinsi": "Sumatera Utara",
     "akreditasi": "A",
     "website": "www.uinsyahada.ac.id",
@@ -1887,7 +1887,7 @@
   {
     "id": "itbhss",
     "nama": "Institut Teknologi Bj. Habibie Sulawesi Selatan",
-    "singkatan": "ITBHSS",
+    "singkatan": "ITH",
     "provinsi": "Sulawesi Selatan",
     "akreditasi": "A",
     "website": "admission.ith.ac.id",

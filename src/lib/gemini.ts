@@ -126,8 +126,11 @@ export async function mintaAnalisisGemini({
     kodeRiasecSiswa?: string | null;
     kodeRiasecProdi?: string | null;
     uktRange?: string | null;
+    ipiRange?: string | null;
     acceptsKipk?: boolean;
+    kipkAllowance?: string | null;
     biayaHidup?: string | null;
+    skRektorRef?: string | null;
   };
 }): Promise<AnalisisGeminiResult> {
   const keyToUse = (apiKey || getGeminiApiKey()).trim();
@@ -163,9 +166,10 @@ TARGET PILIHAN (PILIHAN KE-${pilihanKe}):
 - Estimasi Indeks Peluang Sistem: ${hasil.peluang}% (${hasil.kategori}, Keyakinan Data ${hasil.confidence}%)
 - Status Lintas Jurusan: ${hasil.lintasJurusan}${
     v3Context
-      ? `\n\nKONTEKS MINAT KARIR & PEMBIAYAAN (v3.0):
+      ? `\n\nKONTEKS MINAT KARIR & PEMBIAYAAN RESMI (v3.1):
 - Kode RIASEC Holland Siswa: ${v3Context.kodeRiasecSiswa ?? "Belum tes"} vs Kode Prodi Target: ${v3Context.kodeRiasecProdi ?? "-"}
-- Estimasi UKT Prodi: ${v3Context.uktRange ?? "Standar PTN"} | Dukungan KIP-Kuliah: ${v3Context.acceptsKipk ? "YA (Menerima KIP-K)" : "Perlu cek kuota"} | Biaya Hidup Kampus: ${v3Context.biayaHidup ?? "-"}`
+- UKT SNBP/SNBT: ${v3Context.uktRange ?? "Standar PTN"} | IPI Mandiri: ${v3Context.ipiRange ?? "-"} | Dukungan KIP-Kuliah: ${v3Context.acceptsKipk ? `YA (${v3Context.kipkAllowance ?? "Sesuai klaster"})` : "APBN Ikatan Dinas / Cek kuota"} | Est. Biaya Hidup: ${v3Context.biayaHidup ?? "-"}
+- Rujukan Resmi: ${v3Context.skRektorRef ?? "SK Rektor / Kepmendikbudristek 54/P/2024"}`
       : ""
   }
 
@@ -277,8 +281,11 @@ function generateLocalExpertAnalysis(
     kodeRiasecSiswa?: string | null;
     kodeRiasecProdi?: string | null;
     uktRange?: string | null;
+    ipiRange?: string | null;
     acceptsKipk?: boolean;
+    kipkAllowance?: string | null;
     biayaHidup?: string | null;
+    skRektorRef?: string | null;
   },
 ): AnalisisGeminiResult {
   const isJabar = ptn.provinsi === "Jawa Barat";
@@ -316,7 +323,7 @@ function generateLocalExpertAnalysis(
 
   const tipsBK = `Guru BK disarankan memanggil ${rekap.siswa.nama} untuk memastikan komitmen 100% pada prodi ${prodi.nama}. Jika ada keraguan, alihkan pilihan 1 ke kampus yang benar-benar diminati agar tidak terjadi pembatalan kelulusan yang merugikan indeks sekolah.${
     v3Context
-      ? ` Cek kesesuaian RIASEC (${v3Context.kodeRiasecSiswa ?? "belum tes"} vs ${v3Context.kodeRiasecProdi ?? "-"}) serta kesiapan biaya UKT (${v3Context.uktRange ?? "-"}${v3Context.acceptsKipk ? ", tersedia KIP-K" : ""}) bersama orang tua melalui Hub Orang Tua.`
+      ? ` Cek kesesuaian RIASEC (${v3Context.kodeRiasecSiswa ?? "belum tes"} vs ${v3Context.kodeRiasecProdi ?? "-"}) serta kesiapan biaya (${v3Context.uktRange ?? "-"}${v3Context.ipiRange ? `, IPI Mandiri ${v3Context.ipiRange}` : ""}${v3Context.acceptsKipk ? `, KIP-K ${v3Context.kipkAllowance ?? "tersedia"}` : ""}; acuan ${v3Context.skRektorRef ?? "resmi kampus"}) bersama orang tua melalui Hub Orang Tua.`
       : ""
   }`;
 

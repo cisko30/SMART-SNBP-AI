@@ -14,11 +14,15 @@ import { tebakKodeProdi } from "@/lib/prodi-riasec";
 import { dengarHasilSiswa, dengarKodeProdi, getCachedProdiOverrides, type KodeProdiOverride, type RiasecHasilDoc } from "@/lib/riasec-firestore";
 import { getTO, getTOVersion, loadTO, subscribeTO, SUBTES } from "@/lib/tryout";
 import {
-  defaultFinanceOfProdi,
   deteksiJenjangProdi,
+  formatIpiRingkas,
   formatRupiah,
   formatRupiahJuta,
+  formatUktRingkas,
+  getPddiktiUrlForPtn,
   hitungPrioritasSubtesSnbt,
+  normalizeWebsiteUrl,
+  resolveFinanceOfProdi,
   targetIrtOfProdi,
   validasiKomposisiSnbt,
 } from "@/lib/ptn-finance";
@@ -158,7 +162,7 @@ function HalamanPersiapanSnbt() {
     const ptn = ptnById(pr.ptnId);
     const kodeP = overrides.get(pr.id)?.kodeRiasec ?? tebakKodeProdi(pr.nama);
     const kong = kodeRiasec && kodeP ? Math.round((skorKongruensi(kodeRiasec, kodeP) / 3) * 100) : 0;
-    const fin = financeMap.get(pr.id) ?? defaultFinanceOfProdi(pr, ptn, kodeP ?? "");
+    const fin = resolveFinanceOfProdi(financeMap, pr, ptn, kodeP ?? "");
     return {
       order,
       prodiId: pr.id,
@@ -314,7 +318,7 @@ function HalamanPersiapanSnbt() {
 
             {parentAlign && !parentAlign.hasKipkEligibility && choices.some((c) => {
               const pr = PRODI_LIST.find((p) => p.id === c.prodiId);
-              const fin = pr ? (financeMap.get(pr.id) ?? defaultFinanceOfProdi(pr, ptnById(pr.ptnId))) : null;
+              const fin = pr ? resolveFinanceOfProdi(financeMap, pr, ptnById(pr.ptnId)) : null;
               return fin && parentAlign.maxAffordableUkt > 0 && fin.uktMax > parentAlign.maxAffordableUkt * 1.5;
             }) && (
               <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-950 dark:text-amber-200">
@@ -336,7 +340,8 @@ function HalamanPersiapanSnbt() {
             <div className="grid gap-3 md:grid-cols-2">
               {choices.map((c) => {
                 const prodiObj = PRODI_LIST.find((p) => p.id === c.prodiId);
-                const fin = prodiObj ? defaultFinanceOfProdi(prodiObj, ptnById(prodiObj.ptnId)) : null;
+                const ptnObj = prodiObj ? ptnById(prodiObj.ptnId) : undefined;
+                const fin = prodiObj ? resolveFinanceOfProdi(financeMap, prodiObj, ptnObj) : null;
                 return (
                   <div key={c.prodiId} className="rounded-lg border p-3 text-xs space-y-1.5">
                     <div className="flex items-center justify-between">
@@ -345,7 +350,7 @@ function HalamanPersiapanSnbt() {
                       </span>
                       <div className="flex items-center gap-1.5">
                         <Pill tone="info">{c.jenjang}</Pill>
-                        {c.acceptsKipk && <Pill tone="success">KIP-K</Pill>}
+                        {c.acceptsKipk ? <Pill tone="success">KIP-K Kl.{fin?.kipkLivingCluster ?? 2}</Pill> : <Pill tone="warning">APBN</Pill>}
                         <button onClick={() => hapusPilihan(c.order)} className="text-destructive underline">
                           Hapus
                         </button>
@@ -356,7 +361,38 @@ function HalamanPersiapanSnbt() {
                       Target IRT: <b>{c.targetIrtScore}</b> · Kongruensi RIASEC: <b>{c.riasecCongruence}%</b>
                       {c.requiresPortfolio && " · Wajib Portofolio"}
                     </p>
-                    {fin && <p className="text-muted-foreground">Estimasi UKT: s/d {formatRupiahJuta(fin.uktMax)}</p>}
+                    {fin && (
+                      <div className="space-y-0.5 text-[11px] text-muted-foreground">
+                        <p>
+                          UKT SNBT: <b className="text-foreground">{formatUktRingkas(fin)}</b>
+                          {fin.acceptsKipk && fin.kipkLivingAllowanceMonthly
+                            ? ` · KIP-K Hidup ${formatRupiah(fin.kipkLivingAllowanceMonthly)}/bln`
+                            : ""}
+                          {!fin.acceptsKipk ? ` · ${formatIpiRingkas(fin)}` : ""}
+                        </p>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
+                          <span>{fin.skRektorRef ?? fin.dataSource}</span>
+                          <span className="flex gap-2">
+                            <a
+                              href={fin.officialFeeUrl ?? normalizeWebsiteUrl(ptnObj?.website)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-primary hover:underline"
+                            >
+                              Portal ↗
+                            </a>
+                            <a
+                              href={fin.pddiktiSearchUrl ?? getPddiktiUrlForPtn(ptnObj)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-sky-700 dark:text-sky-300 hover:underline"
+                            >
+                              PDDikti ↗
+                            </a>
+                          </span>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 );
               })}

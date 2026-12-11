@@ -897,8 +897,8 @@ export function getPtnTier(ptnId: string): PTNTier {
     [
       "unsoed", "upi", "unj", "uny", "unnes", "upnvj", "upnyk", "upnjatim",
       "untirta", "usu", "unhas", "unand", "unsri", "unila", "pnj", "polines",
-      "polinema", "pens", "ppns", "uinsgd", "uinjkt", "uinsuka", "ipdn",
-      "stin", "poltekssn", "stmkg", "um", "unesa", "unej", "unud",
+      "polinema", "pens", "ppns", "uinsgd", "uinjkt", "uin-suka", "uinsuka", "ipdn",
+      "stin", "poltekssn", "stmkg", "um", "ptn-373", "unesa", "unej", "unud",
     ].includes(ptnLower)
   ) {
     return 3;

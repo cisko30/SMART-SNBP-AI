@@ -13,7 +13,7 @@ import {
 import { BUTIR_RIASEC } from "./riasec-items";
 import type { PersetujuanDoc, PsikotesDoc, RiasecHasilDoc } from "./riasec-firestore";
 import { toMillisSafe } from "./riasec-firestore";
-import { defaultFinanceOfProdi } from "./ptn-finance";
+import { resolveFinanceOfProdi } from "./ptn-finance";
 import { getPilihanTargetMap } from "./adapter-v1";
 import type {
   AlternativePathway,
@@ -483,7 +483,9 @@ export function bangunLaporanRiset(params: {
     const tP1Id = s?.pilihan1?.prodiId ?? targetMap[b.siswaId]?.p1ProdiId;
     const tProdiObj = tP1Id ? prodiById.get(tP1Id) : undefined;
     const finObj = tProdiObj
-      ? prodiFinance?.get(tProdiObj.id) ?? defaultFinanceOfProdi(tProdiObj, ptnById(tProdiObj.ptnId))
+      ? prodiFinance
+        ? resolveFinanceOfProdi(prodiFinance, tProdiObj, ptnById(tProdiObj.ptnId))
+        : resolveFinanceOfProdi(new Map(), tProdiObj, ptnById(tProdiObj.ptnId))
       : undefined;
     const uktP1Juta = finObj ? Math.round((finObj.uktMax / 1_000_000) * 10) / 10 : null;
     const mismatchBiaya =

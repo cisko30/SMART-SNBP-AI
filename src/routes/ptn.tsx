@@ -60,7 +60,19 @@ import {
   type KodeProdiOverride,
   type RiasecHasilDoc,
 } from "@/lib/riasec-firestore";
-import { defaultFinanceOfProdi, formatRupiah, formatRupiahJuta } from "@/lib/ptn-finance";
+import {
+  KIPK_PORTAL_URL,
+  PDDIKTI_PORTAL_URL,
+  formatIpiRingkas,
+  formatRupiah,
+  formatRupiahJuta,
+  formatUktRingkas,
+  getCampusStatusLabel,
+  getPddiktiUrlForPtn,
+  labelSumberResmi,
+  normalizeWebsiteUrl,
+  resolveFinanceOfProdi,
+} from "@/lib/ptn-finance";
 import {
   dengarSemuaProdiFinance,
   dengarStagingLiveSync,
@@ -334,7 +346,7 @@ function HalamanPTN() {
 
   const getFinance = (p: JurusanPTN, ptn: PTN): PtnProdiFinance => {
     const k = getKodeRiasec(p).kode ?? "";
-    return financeMap.get(p.id) ?? defaultFinanceOfProdi(p, ptn, k);
+    return resolveFinanceOfProdi(financeMap, p, ptn, k);
   };
 
   // Aggregated Stats (sekali iterasi agar tidak mengulang loop ribuan prodi di setiap render)
@@ -461,6 +473,22 @@ function HalamanPTN() {
             >
               <ExternalLink className="size-3.5" /> Sumber Resmi SNPMB ↗
             </a>
+            <a
+              href={PDDIKTI_PORTAL_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-sky-600/30 bg-sky-500/10 text-sky-700 dark:text-sky-300 text-xs font-semibold hover:bg-sky-500/20 shadow-2xs transition-colors"
+            >
+              <ExternalLink className="size-3.5" /> Portal PDDikti ↗
+            </a>
+            <a
+              href={KIPK_PORTAL_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-amber-600/30 bg-amber-500/10 text-amber-800 dark:text-amber-300 text-xs font-semibold hover:bg-amber-500/20 shadow-2xs transition-colors"
+            >
+              <ExternalLink className="size-3.5" /> KIP-Kuliah ↗
+            </a>
             <Button
               variant="outline"
               size="sm"
@@ -468,25 +496,40 @@ function HalamanPTN() {
               onClick={() =>
                 exportCSV(
                   "database-ptn-prodi-komparasi",
-                  rows.map(({ prodi, ptn }) => ({
-                    PTN: ptn.nama,
-                    Singkatan: ptn.singkatan,
-                    Jenis: ptn.jenis,
-                    Provinsi: ptn.provinsi,
-                    Prodi: prodi.nama,
-                    Rumpun: prodi.rumpun,
-                    "Kuota SNBP": prodi.kuotaSnbp,
-                    "Kuota SNBT": prodi.kuotaSnbt,
-                    "Kuota Mandiri": prodi.kuotaMandiri,
-                    "Peminat 2026/2027 (Sekarang)": prodi.peminatSekarang,
-                    "Peminat 2025/2026 (Lalu)": prodi.peminatLalu,
-                    "Tren Peminat (%)": `${prodi.trenPeminatPersen > 0 ? "+" : ""}${prodi.trenPeminatPersen}%`,
-                    "Keketatan 2026/2027": `${prodi.keketatanSekarang}:1`,
-                    "Keketatan 2025/2026": `${prodi.keketatanLalu}:1`,
-                    "Patokan Grade 2026/2027": prodi.gradeSekarang,
-                    "Patokan Grade 2025/2026": prodi.gradeLalu,
-                    "Mapel Pendukung": prodi.mapelPendukung.join(" | "),
-                  })),
+                  rows.map(({ prodi, ptn }) => {
+                    const fin = getFinance(prodi, ptn);
+                    return {
+                      PTN: ptn.nama,
+                      Singkatan: ptn.singkatan,
+                      Status_Kelembagaan: fin.campusStatusLabel ?? getCampusStatusLabel(ptn),
+                      Jenis: ptn.jenis,
+                      Provinsi: ptn.provinsi,
+                      Prodi: prodi.nama,
+                      Jenjang: prodi.jenjang ?? "S1",
+                      Rumpun: prodi.rumpun,
+                      "Kuota SNBP": prodi.kuotaSnbp,
+                      "Kuota SNBT": prodi.kuotaSnbt,
+                      "Kuota Mandiri": prodi.kuotaMandiri,
+                      "Peminat 2026/2027 (Sekarang)": prodi.peminatSekarang,
+                      "Peminat 2025/2026 (Lalu)": prodi.peminatLalu,
+                      "Tren Peminat (%)": `${prodi.trenPeminatPersen > 0 ? "+" : ""}${prodi.trenPeminatPersen}%`,
+                      "Keketatan 2026/2027": `${prodi.keketatanSekarang}:1`,
+                      "Keketatan 2025/2026": `${prodi.keketatanLalu}:1`,
+                      "Patokan Grade 2026/2027": prodi.gradeSekarang,
+                      "Patokan Grade 2025/2026": prodi.gradeLalu,
+                      "UKT Min (Rp)": fin.uktMin,
+                      "UKT Maks (Rp)": fin.uktMax,
+                      "IPI Mandiri Min (Rp)": fin.ipiMandiriMin ?? 0,
+                      "IPI Mandiri Maks (Rp)": fin.ipiMandiriMax ?? 0,
+                      "Terima KIP-K": fin.acceptsKipk ? "Ya" : "Tidak (APBN/Ikatan Dinas)",
+                      "Klaster Biaya Hidup KIP-K": fin.kipkLivingCluster ?? "",
+                      "Bantuan KIP-K/Bln (Rp)": fin.kipkLivingAllowanceMonthly ?? "",
+                      "Estimasi Biaya Hidup/Bln (Rp)": fin.estimatedMonthlyLivingCost,
+                      "Sumber Resmi": fin.skRektorRef ?? fin.dataSource,
+                      "Portal Biaya Resmi": fin.officialFeeUrl ?? normalizeWebsiteUrl(ptn.website),
+                      "Mapel Pendukung": prodi.mapelPendukung.join(" | "),
+                    };
+                  }),
                 )
               }
             >
@@ -715,64 +758,139 @@ function HalamanPTN() {
       {/* Tabel Pembiayaan Kampus atau Staging Live Sync */}
       {tabPtn === "pembiayaan" ? (
         <Panel
-          title="Estimasi Pembiayaan Kuliah (UKT, IPI Mandiri, Biaya Hidup & KIP-K)"
-          description={`${rows.length} prodi ditampilkan · Guru BK dapat menyesuaikan nominal sesuai edaran resmi kampus.`}
+          title="Pembiayaan Resmi Kampus (UKT, IPI Mandiri, Biaya Hidup & KIP-Kuliah)"
+          description={`${rows.length} prodi ditampilkan · Dihimpun dari SK Rektor PTN, KMA RI No. 368/2024 (PTKIN), Kepmendikbudristek No. 54/P/2024 (SSBOPT/BKT), Puslapdik KIP-K, & PDDikti Kemdiktisaintek.`}
         >
+          <div className="mb-3 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3 text-xs text-muted-foreground leading-relaxed">
+            <strong className="text-foreground">Acuan Multi-Sumber Resmi:</strong> Jalur <b>SNBP &amp; SNBT tidak memungut IPI/uang pangkal</b> (hanya UKT per semester sesuai kemampuan ekonomi). Khusus <b>Sekolah Kedinasan</b> dibiayai penuh APBN (UKT Rp0; hanya biaya seleksi awal SKD CAT BKN). Bantuan biaya hidup KIP-K Puslapdik dibagi dalam <b>5 klaster kota kampus (Rp800 rb – Rp1,4 jt/bln)</b> berbasis indeks kemahalan wilayah BPS. Klik <em>Portal Kampus</em> atau <em>PDDikti</em> untuk mengecek SK tarif per golongan terbaru.
+          </div>
           <div className="max-h-[70vh] overflow-auto rounded-xl border border-border">
-            <table className="w-full min-w-[920px] text-xs">
+            <table className="w-full min-w-[1060px] text-xs">
               <thead className="sticky top-0 bg-muted z-10 text-left">
                 <tr>
-                  <th className="p-2.5">PTN &amp; Kota</th>
+                  <th className="p-2.5">PTN &amp; Status</th>
                   <th className="p-2.5">Program Studi</th>
                   <th className="p-2.5">UKT Min – Maks / Sem</th>
-                  <th className="p-2.5">IPI Mandiri</th>
-                  <th className="p-2.5">Biaya Hidup / Bln</th>
-                  <th className="p-2.5">KIP-K</th>
-                  <th className="p-2.5">Sumber</th>
+                  <th className="p-2.5">IPI (Khusus Mandiri)</th>
+                  <th className="p-2.5">Biaya Hidup &amp; KIP-K</th>
+                  <th className="p-2.5">Rujukan Resmi &amp; Verifikasi</th>
                   {session?.role === "admin_bk" && <th className="p-2.5 text-right">Edit</th>}
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {paginatedRows.map(({ prodi, ptn }) => {
                   const fin = getFinance(prodi, ptn);
+                  const portalUrl = fin.officialFeeUrl ?? normalizeWebsiteUrl(ptn.website);
+                  const pddiktiUrl = fin.pddiktiSearchUrl ?? getPddiktiUrlForPtn(ptn);
                   return (
-                    <tr key={prodi.id} className="hover:bg-muted/30">
+                    <tr key={prodi.id} className="hover:bg-muted/30 align-top">
                       <td className="p-2.5">
                         <b>{ptn.singkatan}</b>
+                        <span className="block text-[11px] font-medium text-primary/80">
+                          {fin.campusStatusLabel ?? getCampusStatusLabel(ptn)}
+                        </span>
                         <span className="block text-muted-foreground">{ptn.provinsi}</span>
                       </td>
-                      <td className="p-2.5 font-medium">{prodi.nama}</td>
-                      <td className="p-2.5 tabular-nums">
-                        {formatRupiahJuta(fin.uktMin)} – <b>{formatRupiahJuta(fin.uktMax)}</b>
-                      </td>
-                      <td className="p-2.5 tabular-nums">
-                        {formatRupiahJuta(fin.ipiMandiriMin)} – {formatRupiahJuta(fin.ipiMandiriMax)}
-                      </td>
-                      <td className="p-2.5 tabular-nums">{formatRupiah(fin.estimatedMonthlyLivingCost)}</td>
                       <td className="p-2.5">
-                        <Pill tone={fin.acceptsKipk ? "success" : "muted"}>
-                          {fin.acceptsKipk ? "Terima KIP-K" : "Non-KIPK"}
-                        </Pill>
+                        <span className="font-semibold text-foreground">{prodi.nama}</span>
+                        <span className="block text-[11px] text-muted-foreground">
+                          {prodi.jenjang ?? "S1"} · Akreditasi {prodi.akreditasi}
+                        </span>
                       </td>
-                      <td className="p-2.5 text-muted-foreground">{fin.dataSource}</td>
+                      <td className="p-2.5 tabular-nums">
+                        <span className="font-semibold text-foreground">{formatUktRingkas(fin)}</span>
+                        {fin.golonganUktCount ? (
+                          <span className="block text-[11px] text-muted-foreground">
+                            {fin.golonganUktCount} golongan UKT
+                          </span>
+                        ) : (
+                          <span className="block text-[11px] text-emerald-700 dark:text-emerald-300">
+                            Ikatan Dinas APBN
+                          </span>
+                        )}
+                      </td>
+                      <td className="p-2.5 tabular-nums">
+                        <span>{formatIpiRingkas(fin)}</span>
+                        <span className="block text-[10.5px] text-muted-foreground">
+                          SNBP/SNBT: Rp 0
+                        </span>
+                      </td>
+                      <td className="p-2.5 tabular-nums space-y-1">
+                        <div>Est. Hidup: <b>{formatRupiah(fin.estimatedMonthlyLivingCost)}</b>/bln</div>
+                        {fin.acceptsKipk ? (
+                          <Pill tone="success">
+                            KIP-K Kl. {fin.kipkLivingCluster ?? 2} ({formatRupiah(fin.kipkLivingAllowanceMonthly ?? 950_000)}/bln)
+                          </Pill>
+                        ) : (
+                          <Pill tone="warning">APBN Ikatan Dinas</Pill>
+                        )}
+                      </td>
+                      <td className="p-2.5 space-y-1 max-w-[270px]">
+                        <div className="font-medium text-foreground">{labelSumberResmi(fin)}</div>
+                        <div className="text-[11px] text-muted-foreground leading-snug">
+                          {fin.skRektorRef ?? fin.dataSource}
+                        </div>
+                        {fin.bktNote && (
+                          <div className="text-[10.5px] text-muted-foreground/90 leading-snug">
+                            {fin.bktNote}
+                          </div>
+                        )}
+                        <div className="flex flex-wrap gap-2 pt-0.5 text-[11px]">
+                          <a
+                            href={portalUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-0.5 text-primary hover:underline font-medium"
+                          >
+                            Portal Kampus <ExternalLink className="size-2.5" />
+                          </a>
+                          <a
+                            href={pddiktiUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-0.5 text-sky-700 dark:text-sky-300 hover:underline font-medium"
+                          >
+                            PDDikti <ExternalLink className="size-2.5" />
+                          </a>
+                        </div>
+                      </td>
                       {session?.role === "admin_bk" && (
-                        <td className="p-2.5 text-right">
+                        <td className="p-2.5 text-right space-y-1">
                           <button
                             type="button"
                             onClick={() => {
-                              const nextUkt = window.prompt(`UKT Maksimal (Rupiah) untuk ${prodi.nama}:`, String(fin.uktMax));
+                              const nextUkt = window.prompt(`UKT Maksimal (Rupiah) untuk ${ptn.singkatan} · ${prodi.nama}:`, String(fin.uktMax));
                               if (nextUkt != null && Number.isFinite(Number(nextUkt))) {
                                 void simpanProdiFinance({
                                   ...fin,
                                   uktMax: Number(nextUkt),
+                                  verificationTier: "manual_bk",
                                   lastSyncedAt: new Date().toISOString(),
-                                  dataSource: "Pembaruan Manual BK",
+                                  dataSource: "Pembaruan Manual BK (SK Kampus)",
                                 });
                               }
                             }}
-                            className="rounded border px-2 py-0.5 hover:bg-muted"
+                            className="rounded border px-2 py-0.5 hover:bg-muted block ml-auto"
                           >
                             Edit UKT
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nextIpi = window.prompt(`IPI Maksimal Mandiri (Rupiah) untuk ${ptn.singkatan} · ${prodi.nama}:`, String(fin.ipiMandiriMax ?? 0));
+                              if (nextIpi != null && Number.isFinite(Number(nextIpi))) {
+                                void simpanProdiFinance({
+                                  ...fin,
+                                  ipiMandiriMax: Number(nextIpi),
+                                  verificationTier: "manual_bk",
+                                  lastSyncedAt: new Date().toISOString(),
+                                  dataSource: "Pembaruan Manual BK (SK Kampus)",
+                                });
+                              }
+                            }}
+                            className="rounded border px-2 py-0.5 hover:bg-muted block ml-auto"
+                          >
+                            Edit IPI
                           </button>
                         </td>
                       )}
@@ -785,34 +903,36 @@ function HalamanPTN() {
         </Panel>
       ) : tabPtn === "sync" && session?.role === "admin_bk" ? (
         <Panel
-          title="Staging Live Sync Queue (Verifikasi Admin BK Sebelum Publikasi)"
-          description="Menampung pembaruan kuota SNPMB, peminat, dan pembiayaan PTN agar tervalidasi BK sebelum menimpa katalog aktif."
+          title="Staging Live Sync Queue (Verifikasi Rujukan Resmi Sebelum Publikasi)"
+          description="Menampung pembaruan rujukan SK Rektor PTN, KMA 368/2024, Kepmendikbudristek 54/P/2024, dan KIP-K agar tervalidasi BK sebelum menimpa katalog aktif."
         >
           <div className="space-y-4 text-sm">
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 size="sm"
                 onClick={async () => {
-                  const sample = PRODI_LIST.slice(0, 5).map((p) => {
-                    const ptn = ptnById(p.ptnId);
+                  const targets = rows.slice(0, 8).map(({ prodi: p, ptn }) => {
+                    const fresh = getFinance(p, ptn);
                     return {
                       prodiId: p.id,
-                      ptnSingkatan: ptn?.singkatan ?? p.ptnId.toUpperCase(),
+                      ptnSingkatan: ptn.singkatan,
                       prodiNama: p.nama,
-                      kuotaBaru: p.kuotaSnbp + 2,
-                      peminatBaru: Math.round(p.peminatSekarang * 1.04),
-                      uktMaxBaru: getFinance(p, ptn!).uktMax,
-                      acceptsKipkBaru: true,
-                      dataSource: "Sinkronisasi Uji Portal SNPMB 2027",
+                      uktMaxBaru: fresh.uktMax,
+                      ipiMandiriMinBaru: fresh.ipiMandiriMin,
+                      ipiMandiriMaxBaru: fresh.ipiMandiriMax,
+                      acceptsKipkBaru: fresh.acceptsKipk,
+                      dataSource: fresh.dataSource,
+                      skRektorRef: fresh.skRektorRef,
                       stagedAt: new Date().toISOString(),
                       status: "pending" as const,
                     };
                   });
-                  await tambahStagingLiveSync(sample);
-                  setSyncMsg("5 usulan pembaruan PTN ditambahkan ke antrean staging.");
+                  if (targets.length === 0) return;
+                  await tambahStagingLiveSync(targets);
+                  setSyncMsg(`${targets.length} rujukan resmi pembiayaan PTN ditambahkan ke antrean staging untuk diverifikasi.`);
                 }}
               >
-                + Tarik Pembaruan ke Antrean Staging
+                + Muat Rujukan Resmi Filter Aktif ke Antrean Staging
               </Button>
               {syncMsg && <span className="text-xs text-emerald-700">{syncMsg}</span>}
             </div>
@@ -827,7 +947,7 @@ function HalamanPTN() {
                       <th className="p-2">PTN · Prodi</th>
                       <th className="p-2">Kuota Baru</th>
                       <th className="p-2">Peminat Baru</th>
-                      <th className="p-2">UKT Maks</th>
+                      <th className="p-2">UKT Maks / IPI</th>
                       <th className="p-2">Sumber &amp; Waktu</th>
                       <th className="p-2">Status</th>
                       <th className="p-2 text-right">Verifikasi BK</th>
@@ -839,9 +959,14 @@ function HalamanPTN() {
                         <td className="p-2 font-medium">{st.ptnSingkatan} · {st.prodiNama}</td>
                         <td className="p-2">{st.kuotaBaru ?? "—"}</td>
                         <td className="p-2">{st.peminatBaru?.toLocaleString() ?? "—"}</td>
-                        <td className="p-2">{st.uktMaxBaru ? formatRupiahJuta(st.uktMaxBaru) : "—"}</td>
+                        <td className="p-2">
+                          {st.uktMaxBaru != null ? formatRupiahJuta(st.uktMaxBaru) : "—"}
+                          {st.ipiMandiriMaxBaru != null && st.ipiMandiriMaxBaru > 0
+                            ? ` (IPI ≤ ${formatRupiahJuta(st.ipiMandiriMaxBaru)})`
+                            : ""}
+                        </td>
                         <td className="p-2 text-muted-foreground">
-                          {st.dataSource} · {new Date(st.stagedAt).toLocaleDateString("id-ID")}
+                          {st.skRektorRef ?? st.dataSource} · {new Date(st.stagedAt).toLocaleDateString("id-ID")}
                         </td>
                         <td className="p-2">
                           <Pill tone={st.status === "approved" ? "success" : st.status === "rejected" ? "danger" : "warning"}>
@@ -874,7 +999,10 @@ function HalamanPTN() {
                                     await simpanProdiFinance({
                                       ...baseFin,
                                       uktMax: st.uktMaxBaru ?? baseFin.uktMax,
+                                      ipiMandiriMin: st.ipiMandiriMinBaru ?? baseFin.ipiMandiriMin,
+                                      ipiMandiriMax: st.ipiMandiriMaxBaru ?? baseFin.ipiMandiriMax,
                                       acceptsKipk: st.acceptsKipkBaru ?? baseFin.acceptsKipk,
+                                      skRektorRef: st.skRektorRef ?? baseFin.skRektorRef,
                                       lastSyncedAt: new Date().toISOString(),
                                       dataSource: st.dataSource,
                                     });
@@ -999,6 +1127,10 @@ function HalamanPTN() {
                 const ketatLalu = prodi.keketatanLalu;
                 const deltaGrade = Number((prodi.gradeSekarang - prodi.gradeLalu).toFixed(1));
 
+                const finRow = getFinance(prodi, ptn);
+                const portalUrl = finRow.officialFeeUrl ?? normalizeWebsiteUrl(ptn.website);
+                const pddiktiUrl = finRow.pddiktiSearchUrl ?? getPddiktiUrlForPtn(ptn);
+
                 return (
                   <tr key={prodi.id} className="hover:bg-muted/40 transition-colors">
                     {/* PTN */}
@@ -1017,8 +1149,16 @@ function HalamanPTN() {
                         )}
                       </div>
                       <p className="text-xs text-muted-foreground">
-                        {ptn.provinsi} · {ptn.jenis}
+                        {ptn.provinsi} · {finRow.campusStatusLabel ?? ptn.jenis}
                       </p>
+                      <div className="mt-1 flex items-center gap-2 text-[10.5px]">
+                        <a href={portalUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                          Portal ↗
+                        </a>
+                        <a href={pddiktiUrl} target="_blank" rel="noopener noreferrer" className="text-sky-700 dark:text-sky-300 hover:underline">
+                          PDDikti ↗
+                        </a>
+                      </div>
                     </td>
 
                     {/* Prodi */}
@@ -1044,10 +1184,18 @@ function HalamanPTN() {
                         <span>•</span>
                         <span>Mandiri: {prodi.kuotaMandiri}</span>
                         <span>•</span>
-                        <span>UKT s/d {formatRupiahJuta(getFinance(prodi, ptn).uktMax)}</span>
-                        {getFinance(prodi, ptn).acceptsKipk && (
+                        <span title={finRow.skRektorRef ?? finRow.dataSource}>
+                          {finRow.verificationTier === "ikatan_dinas_apbn"
+                            ? "Gratis Kuliah (APBN)"
+                            : `UKT ${formatUktRingkas(finRow)}`}
+                        </span>
+                        {finRow.acceptsKipk ? (
                           <span className="rounded bg-emerald-500/15 px-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
-                            KIP-K
+                            KIP-K Kl.{finRow.kipkLivingCluster ?? 2}
+                          </span>
+                        ) : (
+                          <span className="rounded bg-amber-500/15 px-1 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
+                            Ikatan Dinas
                           </span>
                         )}
                       </div>

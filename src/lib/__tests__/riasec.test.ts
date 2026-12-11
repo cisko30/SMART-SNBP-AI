@@ -8,7 +8,16 @@ import { dariURL, keURL, terapkanFilter, tautanWA } from "../pemantauan-filter";
 import { bangunBaris, type SiswaSumber } from "../pemantauan-data";
 import { bangunLaporanRiset, buatPaketEksporRiset } from "../riset-engine";
 import { tebakKodeProdi } from "../prodi-riasec";
-import { validasiKomposisiSnbt, hitungPrioritasSubtesSnbt } from "../ptn-finance";
+import {
+  defaultFinanceOfProdi,
+  formatIpiRingkas,
+  formatUktRingkas,
+  getKipkAndLivingProfile,
+  hitungPrioritasSubtesSnbt,
+  resolveFinanceOfProdi,
+  validasiKomposisiSnbt,
+} from "../ptn-finance";
+import { PTN_LIST, PRODI_LIST, ptnById } from "../data";
 import { hitungExpectationGap } from "../v3-store";
 import type { PsikotesRecord, ParentAlignment, WellbeingCheckin, SnbtStrategyPlan, AlternativePathway, PtnProdiFinance } from "@/types/v3";
 
@@ -480,5 +489,70 @@ describe("SMART SNBP AI v3.0 & Riset Mendalam (RQ8-RQ10)", () => {
     });
     expect(dynamicRows[0].expectationGap).toBe("high_gap");
     expect(dynamicRows[0].careFlags).toContain("parent_gap");
+  });
+});
+
+describe("pembiayaan resmi PTN (SK Rektor, KMA 368/2024, SSBOPT 54/P/2024, KIP-K)", () => {
+  it("semua singkatan PTN unik dan 25 PTN-BH konsisten", () => {
+    const sing = PTN_LIST.map((p) => p.singkatan);
+    expect(new Set(sing).size).toBe(PTN_LIST.length);
+    expect(PTN_LIST.filter((p) => p.isPtnbh).length).toBe(25);
+    expect(ptnById("unsika")?.singkatan).toBe("UNSIKA");
+    expect(ptnById("ptn-123")?.singkatan).toBe("UINSU");
+    expect(ptnById("ptn-483")?.website).toBe("pmb.poltera.ac.id");
+  });
+
+  it("memuat tarif SK Rektor spesifik prodi & KIP-K klaster kota", () => {
+    const unpadKed = PRODI_LIST.find((p) => p.id === "unpad-pendidikan-dokter");
+    expect(unpadKed).toBeDefined();
+    const finUnpad = defaultFinanceOfProdi(unpadKed!, ptnById("unpad"));
+    expect(finUnpad.uktMax).toBe(20_500_000);
+    expect(finUnpad.ipiMandiriMin).toBe(195_000_000);
+    expect(finUnpad.kipkLivingCluster).toBe(4);
+    expect(finUnpad.kipkLivingAllowanceMonthly).toBe(1_250_000);
+    expect(finUnpad.officialFeeUrl).toContain("unpad.ac.id");
+    expect(finUnpad.pddiktiSearchUrl).toContain("pddikti.kemdiktisaintek.go.id");
+
+    const stanProdi = PRODI_LIST.find((p) => p.ptnId === "stan");
+    if (stanProdi) {
+      const finStan = defaultFinanceOfProdi(stanProdi, ptnById("stan"));
+      expect(finStan.uktMin).toBe(0);
+      expect(finStan.uktMax).toBe(0);
+      expect(finStan.acceptsKipk).toBe(false);
+      expect(formatUktRingkas(finStan)).toBe("Gratis Kuliah (APBN)");
+      expect(formatIpiRingkas(finStan)).toBe("Gratis (Ikatan Dinas)");
+    }
+
+    const polindraLiv = getKipkAndLivingProfile(ptnById("polindra"));
+    expect(polindraLiv.cluster).toBe(1);
+    expect(polindraLiv.kipkAllowanceMonthly).toBe(800_000);
+
+    const uiLiv = getKipkAndLivingProfile(ptnById("ui"));
+    expect(uiLiv.cluster).toBe(5);
+    expect(uiLiv.kipkAllowanceMonthly).toBe(1_400_000);
+
+    // Override Firestore lama tetap mewarisi officialFeeUrl & klaster KIP-K
+    const merged = resolveFinanceOfProdi(
+      new Map([
+        [
+          unpadKed!.id,
+          {
+            prodiId: unpadKed!.id,
+            uktMin: 500_000,
+            uktMax: 21_000_000,
+            acceptsKipk: true,
+            estimatedMonthlyLivingCost: 1_850_000,
+            riasecProfile: "ISR",
+            lastSyncedAt: "2026-12-12",
+            dataSource: "Pembaruan Manual BK",
+          },
+        ],
+      ]),
+      unpadKed!,
+      ptnById("unpad"),
+    );
+    expect(merged.uktMax).toBe(21_000_000);
+    expect(merged.skRektorRef).toContain("Unpad");
+    expect(merged.kipkLivingAllowanceMonthly).toBe(1_250_000);
   });
 });
