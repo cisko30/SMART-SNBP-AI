@@ -9,6 +9,8 @@ import { ALUMNI, SISWA, getSiswaVersion, subscribeSiswa } from "@/lib/data";
 import { dengarHasilSiswa, type RiasecHasilDoc } from "@/lib/riasec-firestore";
 import { tebakKodeProdi } from "@/lib/prodi-riasec";
 import { skorKongruensi } from "@/lib/riasec";
+import { formatRupiahJuta } from "@/lib/ptn-finance";
+import { tautanWA } from "@/lib/pemantauan-filter";
 import {
   dengarSemuaParentAlignment,
   dengarWellbeingBK,
@@ -54,6 +56,12 @@ function HalamanStudentCare() {
   const [msg, setMsg] = useState("");
   const [filterJalurAlumni, setFilterJalurAlumni] = useState("Semua");
   const [cocokRiasecAlumni, setCocokRiasecAlumni] = useState(false);
+
+  // State operasional Guru BK (input Check-In manual & Hub Orang Tua)
+  const [bkSiswaId, setBkSiswaId] = useState(() => SISWA[0]?.id ?? "");
+  const [bkShareSiswaId, setBkShareSiswaId] = useState(() => SISWA[0]?.id ?? "");
+  const [bkMsg, setBkMsg] = useState("");
+  const [copyStatus, setCopyStatus] = useState("");
 
   const siswaId = session?.siswaId ?? "";
 
@@ -137,6 +145,25 @@ function HalamanStudentCare() {
         ? "Check-In dan permintaan sesi konseling BK berhasil dikirim secara privat."
         : "Check-In harian tersimpan. Terima kasih telah menjaga kesehatan mentalmu!",
     );
+  }
+
+  async function kirimCheckinBK(e: React.FormEvent) {
+    e.preventDefault();
+    if (!bkSiswaId) return;
+    await simpanWellbeingCheckin({
+      siswaId: bkSiswaId,
+      moodLevel: mood,
+      primaryStressor: stressor,
+      selfEfficacyScore: efficacy,
+      requestedBookingTopic: bookingTopic || undefined,
+      preferredDurationMin: bookingTopic ? durasi : undefined,
+      bookingStatus: bookingTopic ? "requested" : "none",
+      createdAt: new Date().toISOString(),
+    });
+    const nama = siswaNamaMap.get(bkSiswaId)?.nama ?? bkSiswaId;
+    setBookingTopic("");
+    setBkMsg(`Pulse Check-In untuk ${nama} berhasil dicatat ke Radar & Antrean BK.`);
+    setTimeout(() => setBkMsg(""), 3500);
   }
 
   // Hitung Silent Struggle Radar BK
@@ -298,8 +325,25 @@ function HalamanStudentCare() {
 
         {isBK && (
           <>
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 text-xs space-y-1.5">
+              <p className="font-bold text-emerald-950 dark:text-emerald-200">
+                Alur Kerja Student Care &amp; Parent Alignment Hub:
+              </p>
+              <ul className="list-disc pl-4 space-y-0.5 text-muted-foreground">
+                <li>
+                  <b>Pulse Check-In &amp; Booking Sesi:</b> Masuk otomatis ketika siswa mengisi dari akun masing-masing, atau dicatat langsung oleh Guru BK saat konseling tatap muka/WhatsApp di form bawah.
+                </li>
+                <li>
+                  <b>Silent Struggle Radar (Privat BK):</b> Menandai otomatis siswa dengan mood <i>Lelah/Butuh Bicara</i> (1–2) atau keyakinan diri ≤ 2 (tersembunyi dari Wali Kelas).
+                </li>
+                <li>
+                  <b>Respon Parent Hub:</b> Orang tua mengisi formulir keselarasan tanpa login via tautan WhatsApp unik per siswa pada panel Hub Orang Tua di bawah.
+                </li>
+              </ul>
+            </div>
+
             <div className="grid gap-3 sm:grid-cols-4">
-              <StatCard label="Total Pulse Check-In" value={wbList.length} hint="Masuk dari siswa" />
+              <StatCard label="Total Pulse Check-In" value={wbList.length} hint="Masuk dari siswa / input BK" />
               <StatCard label="Silent Struggle Alert" value={silentRadar.length} tone={silentRadar.length > 0 ? "warning" : "success"} hint="Mood rendah / efikasi ≤2" />
               <StatCard label="Booking Sesi BK" value={bookingQueue.filter((b) => b.bookingStatus === "requested").length} hint="Menunggu dijadwalkan" />
               <StatCard label="Respon Parent Hub" value={parentMap.size} hint="Orang tua mengisi" />
@@ -311,7 +355,11 @@ function HalamanStudentCare() {
                 description="Siswa yang berulang kali melaporkan kondisi Lelah/Tertekan, Butuh Bicara, atau efikasi diri rendah."
               >
                 {silentRadar.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">Belum ada peringatan distres berulang.</p>
+                  <p className="text-xs text-muted-foreground">
+                    {wbList.length === 0
+                      ? "Belum ada data Pulse Check-In yang masuk."
+                      : `Belum ada peringatan distres (${wbList.length} check-in siswa saat ini terpantau stabil).`}
+                  </p>
                 ) : (
                   <ul className="space-y-2 text-xs">
                     {silentRadar.map((item) => (
@@ -328,6 +376,22 @@ function HalamanStudentCare() {
                       </li>
                     ))}
                   </ul>
+                )}
+                {wbList.length > 0 && (
+                  <div className="mt-3 border-t pt-2.5 space-y-1 text-xs">
+                    <p className="font-semibold text-muted-foreground">Check-In Terbaru Masuk ({wbList.length})</p>
+                    {wbList.slice(0, 4).map((w) => {
+                      const s = siswaNamaMap.get(w.siswaId);
+                      return (
+                        <div key={w.id} className="flex items-center justify-between rounded border px-2.5 py-1">
+                          <span>{s?.nama ?? w.siswaId} ({s?.kelas ?? "—"})</span>
+                          <span className="text-muted-foreground">
+                            Mood {w.moodLevel}/4 · Efikasi {w.selfEfficacyScore}/5
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
                 )}
               </Panel>
 
@@ -362,6 +426,199 @@ function HalamanStudentCare() {
                     })}
                   </ul>
                 )}
+              </Panel>
+            </div>
+
+            <div className="grid gap-4 lg:grid-cols-2">
+              <Panel
+                title="Parent Alignment Hub — Bagikan Tautan & Monitor Respon"
+                description="Pilih siswa untuk menyalin/mengirim tautan tanpa login kepada Orang Tua, dan pantau keselarasan harapan keluarga."
+              >
+                <div className="space-y-3 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      value={bkShareSiswaId}
+                      onChange={(e) => setBkShareSiswaId(e.target.value)}
+                      className="min-w-52 flex-1 rounded border bg-background px-2.5 py-1.5 text-xs"
+                    >
+                      {[...siswaNamaMap.values()].map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.nama} ({s.kelas})
+                        </option>
+                      ))}
+                    </select>
+                    <Link
+                      to="/parent-align"
+                      search={{ siswa: bkShareSiswaId }}
+                      className="rounded bg-primary px-3 py-1.5 font-semibold text-primary-foreground"
+                    >
+                      Buka Form ↗
+                    </Link>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        const url = `${typeof window !== "undefined" ? window.location.origin : ""}/parent-align?siswa=${bkShareSiswaId}`;
+                        navigator.clipboard?.writeText(url).catch(() => {});
+                        setCopyStatus("Tautan tersalin!");
+                        setTimeout(() => setCopyStatus(""), 2500);
+                      }}
+                    >
+                      Salin Link Hub Ortu
+                    </Button>
+                    {(() => {
+                      const s = siswaNamaMap.get(bkShareSiswaId);
+                      const origin = typeof window !== "undefined" ? window.location.origin : "https://smart-snbp-kaplongan.pages.dev";
+                      const waUrl = tautanWA(
+                        s?.waOrtu,
+                        `Assalamu'alaikum Bapak/Ibu Orang Tua dari ${s?.nama ?? "Ananda"}, mohon kesediaannya mengisi formulir keselarasan rencana studi (2 menit, tanpa login): ${origin}/parent-align?siswa=${bkShareSiswaId}`,
+                      );
+                      return waUrl ? (
+                        <a
+                          href={waUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center rounded-md border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 font-semibold text-emerald-800 dark:text-emerald-200 hover:bg-emerald-500/20"
+                        >
+                          Kirim ke WA Ortu ↗
+                        </a>
+                      ) : (
+                        <span className="self-center text-muted-foreground">No. WA Ortu belum diisi di data siswa</span>
+                      );
+                    })()}
+                    {copyStatus && <span className="self-center font-semibold text-emerald-700">{copyStatus}</span>}
+                  </div>
+
+                  <div className="border-t pt-2.5 space-y-1.5">
+                    <p className="font-semibold text-muted-foreground">
+                      Respon Orang Tua Masuk ({parentMap.size})
+                    </p>
+                    {parentMap.size === 0 ? (
+                      <p className="text-muted-foreground">Belum ada orang tua yang mengisi formulir.</p>
+                    ) : (
+                      <ul className="space-y-1.5 max-h-48 overflow-auto">
+                        {[...parentMap.values()].map((p) => {
+                          const s = siswaNamaMap.get(p.siswaId);
+                          return (
+                            <li key={p.siswaId} className="flex flex-wrap items-center justify-between gap-2 rounded border p-2">
+                              <div>
+                                <Link to="/siswa/$siswaId" params={{ siswaId: p.siswaId }} className="font-bold underline">
+                                  {s?.nama ?? p.siswaId} ({s?.kelas ?? "—"})
+                                </Link>
+                                <p className="text-muted-foreground">
+                                  Harapan: <b>{p.parentExpectedPath}</b> · Maks UKT {formatRupiahJuta(p.maxAffordableUkt)}
+                                  {p.hasKipkEligibility ? " · KIP-K" : ""}
+                                  {p.isFirstGenCollege ? " · First-Gen" : ""}
+                                </p>
+                              </div>
+                              <Pill
+                                tone={
+                                  p.expectationGapLevel === "aligned"
+                                    ? "success"
+                                    : p.expectationGapLevel === "moderate_gap"
+                                      ? "warning"
+                                      : "danger"
+                                }
+                              >
+                                {p.expectationGapLevel === "aligned"
+                                  ? "Selaras"
+                                  : p.expectationGapLevel === "moderate_gap"
+                                    ? "Diskusi Ringan"
+                                    : "Mediasi BK"}
+                              </Pill>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+              </Panel>
+
+              <Panel
+                title="Catat Check-In / Booking Konseling (Input Guru BK)"
+                description="Catat hasil observasi BK atau permintaan sesi siswa yang melapor langsung secara tatap muka/WhatsApp."
+              >
+                <form onSubmit={kirimCheckinBK} className="space-y-3 text-xs">
+                  <label className="block space-y-1">
+                    <span className="text-muted-foreground font-semibold">Pilih Siswa</span>
+                    <select
+                      value={bkSiswaId}
+                      onChange={(e) => setBkSiswaId(e.target.value)}
+                      className="w-full rounded border bg-background px-2.5 py-1.5"
+                    >
+                      {[...siswaNamaMap.values()].map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.nama} ({s.kelas})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {MOODS.map((m) => (
+                      <button
+                        key={m.level}
+                        type="button"
+                        onClick={() => setMood(m.level)}
+                        className={`rounded-lg border p-2 text-left font-medium ${
+                          mood === m.level ? "border-primary bg-primary/10 font-bold" : "hover:bg-muted"
+                        }`}
+                      >
+                        {m.level}. {m.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="space-y-1">
+                      <span className="text-muted-foreground">Stresor Utama</span>
+                      <select
+                        value={stressor}
+                        onChange={(e) => setStressor(e.target.value as typeof stressor)}
+                        className="w-full rounded border bg-background px-2 py-1.5"
+                      >
+                        <option value="jurusan">Menentukan Jurusan</option>
+                        <option value="akademik">Target Nilai / UTBK</option>
+                        <option value="keluarga">Harapan Keluarga / Ortu</option>
+                        <option value="biaya">Biaya Kuliah / KIP-K</option>
+                        <option value="lainnya">Lainnya</option>
+                      </select>
+                    </label>
+                    <label className="space-y-1">
+                      <span className="text-muted-foreground">Keyakinan Diri (1–5)</span>
+                      <select
+                        value={efficacy}
+                        onChange={(e) => setEfficacy(Number(e.target.value))}
+                        className="w-full rounded border bg-background px-2 py-1.5"
+                      >
+                        {[5, 4, 3, 2, 1].map((n) => (
+                          <option key={n} value={n}>{n} / 5</option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {TOPIK_AMAN.map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => setBookingTopic(bookingTopic === t ? "" : t)}
+                        className={`rounded-full border px-2.5 py-1 ${
+                          bookingTopic === t ? "bg-primary text-primary-foreground" : "hover:bg-muted"
+                        }`}
+                      >
+                        {t}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button type="submit" size="sm">Simpan ke Radar BK</Button>
+                    {bkMsg && <span role="status" className="font-medium text-emerald-700">{bkMsg}</span>}
+                  </div>
+                </form>
               </Panel>
             </div>
           </>

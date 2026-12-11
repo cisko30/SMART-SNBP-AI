@@ -1,5 +1,5 @@
 // Layer Store & Sinkronisasi Cloud/Local untuk Koleksi SMART SNBP AI v3.0
-import { getFirebaseClient } from "@/lib/firebase";
+import { getFirebaseClient, stripUndefined } from "@/lib/firebase";
 import {
   collection,
   doc,
@@ -196,6 +196,16 @@ function subscribeArray<T extends { id?: string }>(
   };
 }
 
+async function safeFirestoreWrite(label: string, fn: (db: Firestore) => Promise<unknown>) {
+  const db = dbOrNull();
+  if (!db) return;
+  try {
+    await fn(db);
+  } catch (err) {
+    console.warn(`[v3-store:${label}]`, err);
+  }
+}
+
 // ---------- 1. Psikotes Records ----------
 export function dengarSemuaPsikotesRecords(cb: (m: Map<string, PsikotesRecord>) => void): Unsubscribe {
   return subscribeRecordMap<PsikotesRecord>(KOLEKSI_V3.psikotes, LOCAL_KEYS.psikotes, "psikotes_v3", cb);
@@ -210,9 +220,9 @@ export async function simpanPsikotesRecord(rec: PsikotesRecord) {
   cur[rec.siswaId] = rec;
   writeLocal(LOCAL_KEYS.psikotes, "psikotes_v3", cur);
 
-  const db = dbOrNull();
-  if (!db) return;
-  await setDoc(doc(db, KOLEKSI_V3.psikotes, rec.siswaId), rec, { merge: true });
+  await safeFirestoreWrite("psikotes", (db) =>
+    setDoc(doc(db, KOLEKSI_V3.psikotes, rec.siswaId), stripUndefined(rec), { merge: true }),
+  );
 }
 
 export async function imporPsikotesRecordBatch(items: PsikotesRecord[]) {
@@ -220,27 +230,25 @@ export async function imporPsikotesRecordBatch(items: PsikotesRecord[]) {
   for (const r of items) cur[r.siswaId] = r;
   writeLocal(LOCAL_KEYS.psikotes, "psikotes_v3", cur);
 
-  const db = dbOrNull();
-  if (!db) return;
-  for (let i = 0; i < items.length; i += 400) {
-    const batch = writeBatch(db);
-    for (const r of items.slice(i, i + 400)) {
-      batch.set(doc(db, KOLEKSI_V3.psikotes, r.siswaId), r, { merge: true });
+  await safeFirestoreWrite("psikotes_batch", async (db) => {
+    for (let i = 0; i < items.length; i += 400) {
+      const batch = writeBatch(db);
+      for (const r of items.slice(i, i + 400)) {
+        batch.set(doc(db, KOLEKSI_V3.psikotes, r.siswaId), stripUndefined(r), { merge: true });
+      }
+      await batch.commit();
     }
-    await batch.commit();
-  }
+  });
 }
 
 // ---------- 2. Well-Being Check-Ins & Safe Counseling Booking (Strict BK-Only) ----------
 export async function simpanWellbeingCheckin(item: Omit<WellbeingCheckin, "id">) {
   const id = `wb-${item.siswaId}-${Date.now()}`;
-  const full: WellbeingCheckin = { ...item, id };
+  const full: WellbeingCheckin = stripUndefined({ ...item, id });
   const cur = readLocal<WellbeingCheckin[]>(LOCAL_KEYS.wellbeing, []);
   writeLocal(LOCAL_KEYS.wellbeing, "wellbeing", [full, ...cur]);
 
-  const db = dbOrNull();
-  if (!db) return full;
-  await setDoc(doc(db, KOLEKSI_V3.wellbeing, id), full);
+  await safeFirestoreWrite("wellbeing", (db) => setDoc(doc(db, KOLEKSI_V3.wellbeing, id), full));
   return full;
 }
 
@@ -254,9 +262,9 @@ export async function updateWellbeingBookingStatus(
     "wellbeing",
     cur.map((w) => (w.id === id ? { ...w, bookingStatus } : w)),
   );
-  const db = dbOrNull();
-  if (!db) return;
-  await updateDoc(doc(db, KOLEKSI_V3.wellbeing, id), { bookingStatus });
+  await safeFirestoreWrite("wellbeing_status", (db) =>
+    updateDoc(doc(db, KOLEKSI_V3.wellbeing, id), { bookingStatus }),
+  );
 }
 
 /** Hanya untuk Guru BK (strict isolation dari wali_kelas & siswa lain). */
@@ -348,13 +356,14 @@ export function dengarSemuaParentAlignment(cb: (m: Map<string, ParentAlignment>)
 }
 
 export async function simpanParentAlignment(item: ParentAlignment) {
+  const clean = stripUndefined(item);
   const cur = readLocal<Record<string, ParentAlignment>>(LOCAL_KEYS.parentAlignment, {});
-  cur[item.siswaId] = item;
+  cur[clean.siswaId] = clean;
   writeLocal(LOCAL_KEYS.parentAlignment, "parent_alignment", cur);
 
-  const db = dbOrNull();
-  if (!db) return;
-  await setDoc(doc(db, KOLEKSI_V3.parentAlignment, item.siswaId), item, { merge: true });
+  await safeFirestoreWrite("parent_alignment", (db) =>
+    setDoc(doc(db, KOLEKSI_V3.parentAlignment, clean.siswaId), clean, { merge: true }),
+  );
 }
 
 // ---------- 4. SNBT Strategy Plans & Alternative Pathways ----------
@@ -368,13 +377,14 @@ export function dengarSemuaSnbtPlans(cb: (m: Map<string, SnbtStrategyPlan>) => v
 }
 
 export async function simpanSnbtPlan(plan: SnbtStrategyPlan) {
+  const clean = stripUndefined(plan);
   const cur = readLocal<Record<string, SnbtStrategyPlan>>(LOCAL_KEYS.snbtPlans, {});
-  cur[plan.siswaId] = plan;
+  cur[clean.siswaId] = clean;
   writeLocal(LOCAL_KEYS.snbtPlans, "snbt_plans", cur);
 
-  const db = dbOrNull();
-  if (!db) return;
-  await setDoc(doc(db, KOLEKSI_V3.snbtPlans, plan.siswaId), plan, { merge: true });
+  await safeFirestoreWrite("snbt_plans", (db) =>
+    setDoc(doc(db, KOLEKSI_V3.snbtPlans, clean.siswaId), clean, { merge: true }),
+  );
 }
 
 export function dengarSemuaAlternativePathways(
@@ -389,13 +399,14 @@ export function dengarSemuaAlternativePathways(
 }
 
 export async function simpanAlternativePathway(item: AlternativePathway) {
+  const clean = stripUndefined(item);
   const cur = readLocal<Record<string, AlternativePathway>>(LOCAL_KEYS.alternativePathways, {});
-  cur[item.siswaId] = item;
+  cur[clean.siswaId] = clean;
   writeLocal(LOCAL_KEYS.alternativePathways, "alt_pathways", cur);
 
-  const db = dbOrNull();
-  if (!db) return;
-  await setDoc(doc(db, KOLEKSI_V3.alternativePathways, item.siswaId), item, { merge: true });
+  await safeFirestoreWrite("alt_pathways", (db) =>
+    setDoc(doc(db, KOLEKSI_V3.alternativePathways, clean.siswaId), clean, { merge: true }),
+  );
 }
 
 // ---------- 5. Campus Financing & Live Sync Staging Queue ----------
@@ -409,13 +420,14 @@ export function dengarSemuaProdiFinance(cb: (m: Map<string, PtnProdiFinance>) =>
 }
 
 export async function simpanProdiFinance(item: PtnProdiFinance) {
+  const clean = stripUndefined(item);
   const cur = readLocal<Record<string, PtnProdiFinance>>(LOCAL_KEYS.ptnFinance, {});
-  cur[item.prodiId] = item;
+  cur[clean.prodiId] = clean;
   writeLocal(LOCAL_KEYS.ptnFinance, "ptn_finance", cur);
 
-  const db = dbOrNull();
-  if (!db) return;
-  await setDoc(doc(db, KOLEKSI_V3.ptnFinance, item.prodiId), item, { merge: true });
+  await safeFirestoreWrite("ptn_finance", (db) =>
+    setDoc(doc(db, KOLEKSI_V3.ptnFinance, clean.prodiId), clean, { merge: true }),
+  );
 }
 
 export function dengarStagingLiveSync(cb: (items: LiveSyncStagingItem[]) => void): Unsubscribe {
@@ -428,15 +440,17 @@ export function dengarStagingLiveSync(cb: (items: LiveSyncStagingItem[]) => void
 }
 
 export async function tambahStagingLiveSync(items: Omit<LiveSyncStagingItem, "id">[]) {
-  const stamped = items.map((x, idx) => ({ ...x, id: `stg-${x.prodiId}-${Date.now()}-${idx}` }));
+  const stamped = items.map((x, idx) =>
+    stripUndefined({ ...x, id: `stg-${x.prodiId}-${Date.now()}-${idx}` }),
+  );
   const cur = readLocal<LiveSyncStagingItem[]>(LOCAL_KEYS.liveSyncStaging, []);
   writeLocal(LOCAL_KEYS.liveSyncStaging, "staging", [...stamped, ...cur]);
 
-  const db = dbOrNull();
-  if (!db) return stamped;
-  const batch = writeBatch(db);
-  for (const s of stamped) batch.set(doc(db, KOLEKSI_V3.liveSyncStaging, s.id), s);
-  await batch.commit();
+  await safeFirestoreWrite("staging", async (db) => {
+    const batch = writeBatch(db);
+    for (const s of stamped) batch.set(doc(db, KOLEKSI_V3.liveSyncStaging, s.id), s);
+    await batch.commit();
+  });
   return stamped;
 }
 
@@ -447,9 +461,9 @@ export async function setStatusStaging(id: string, status: LiveSyncStagingItem["
     "staging",
     cur.map((s) => (s.id === id ? { ...s, status } : s)),
   );
-  const db = dbOrNull();
-  if (!db) return;
-  await updateDoc(doc(db, KOLEKSI_V3.liveSyncStaging, id), { status });
+  await safeFirestoreWrite("staging_status", (db) =>
+    updateDoc(doc(db, KOLEKSI_V3.liveSyncStaging, id), { status }),
+  );
 }
 
 // ---------- 6. Counseling Logs & Monitoring Rooms v3 ----------
@@ -464,13 +478,13 @@ export function dengarCounselingLogs(cb: (items: CounselingLog[]) => void, isBK:
 }
 
 export async function simpanCounselingLog(item: Omit<CounselingLog, "id">) {
-  const full: CounselingLog = { ...item, id: `clog-${item.siswaId}-${Date.now()}` };
+  const full: CounselingLog = stripUndefined({ ...item, id: `clog-${item.siswaId}-${Date.now()}` });
   const cur = readLocal<CounselingLog[]>(LOCAL_KEYS.counselingLogs, []);
   writeLocal(LOCAL_KEYS.counselingLogs, "counseling_logs", [full, ...cur]);
 
-  const db = dbOrNull();
-  if (!db) return full;
-  await setDoc(doc(db, KOLEKSI_V3.counselingLogs, full.id), full);
+  await safeFirestoreWrite("counseling_logs", (db) =>
+    setDoc(doc(db, KOLEKSI_V3.counselingLogs, full.id), full),
+  );
   return full;
 }
 
@@ -485,12 +499,10 @@ export function dengarMonitoringRoomsV3(cb: (items: MonitoringRoom[]) => void, i
 }
 
 export async function simpanMonitoringRoomV3(room: Omit<MonitoringRoom, "id">) {
-  const full: MonitoringRoom = { ...room, id: `room-${Date.now()}` };
+  const full: MonitoringRoom = stripUndefined({ ...room, id: `room-${Date.now()}` });
   const cur = readLocal<MonitoringRoom[]>(LOCAL_KEYS.rooms, []);
   writeLocal(LOCAL_KEYS.rooms, "rooms_v3", [...cur, full]);
-  const db = dbOrNull();
-  if (!db) return full;
-  await setDoc(doc(db, KOLEKSI_V3.rooms, full.id), full);
+  await safeFirestoreWrite("rooms_v3", (db) => setDoc(doc(db, KOLEKSI_V3.rooms, full.id), full));
   return full;
 }
 
