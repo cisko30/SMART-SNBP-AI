@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import {
   ArrowDownRight,
@@ -761,8 +761,16 @@ function HalamanPTN() {
           title="Pembiayaan Resmi Kampus (UKT, IPI Mandiri, Biaya Hidup & KIP-Kuliah)"
           description={`${rows.length} prodi ditampilkan · Dihimpun dari SK Rektor PTN, KMA RI No. 368/2024 (PTKIN), Kepmendikbudristek No. 54/P/2024 (SSBOPT/BKT), Puslapdik KIP-K, & PDDikti Kemdiktisaintek.`}
         >
-          <div className="mb-3 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3 text-xs text-muted-foreground leading-relaxed">
-            <strong className="text-foreground">Acuan Multi-Sumber Resmi:</strong> Jalur <b>SNBP &amp; SNBT tidak memungut IPI/uang pangkal</b> (hanya UKT per semester sesuai kemampuan ekonomi). Khusus <b>Sekolah Kedinasan</b> dibiayai penuh APBN (UKT Rp0; hanya biaya seleksi awal SKD CAT BKN). Bantuan biaya hidup KIP-K Puslapdik dibagi dalam <b>5 klaster kota kampus (Rp800 rb – Rp1,4 jt/bln)</b> berbasis indeks kemahalan wilayah BPS. Klik <em>Portal Kampus</em> atau <em>PDDikti</em> untuk mengecek SK tarif per golongan terbaru.
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3 text-xs text-muted-foreground leading-relaxed">
+            <span>
+              <strong className="text-foreground">Acuan Multi-Sumber Resmi:</strong> Jalur <b>SNBP &amp; SNBT tidak memungut IPI/uang pangkal</b> (hanya UKT per semester sesuai kemampuan ekonomi). Khusus <b>Sekolah Kedinasan</b> dibiayai penuh APBN (UKT Rp0; hanya biaya seleksi awal SKD CAT BKN). Bantuan biaya hidup KIP-K Puslapdik dibagi dalam <b>5 klaster kota kampus (Rp800 rb – Rp1,4 jt/bln)</b> berbasis indeks kemahalan wilayah BPS.
+            </span>
+            <Link
+              to="/jalur-alternatif"
+              className="rounded-md border border-emerald-600/30 bg-background px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 shrink-0"
+            >
+              Direktori 18 Beasiswa Resmi →
+            </Link>
           </div>
           <div className="max-h-[70vh] overflow-auto rounded-xl border border-border">
             <table className="w-full min-w-[1060px] text-xs">

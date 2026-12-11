@@ -190,6 +190,14 @@ function HalamanParentAlign() {
               <p className="text-[10.5px] text-muted-foreground">
                 Rujukan: {finP1.skRektorRef ?? finP1.dataSource} (UKT disesuaikan kemampuan ekonomi/slip gaji saat daftar ulang).
               </p>
+              <p className="text-[10.5px] text-emerald-800 dark:text-emerald-300">
+                <b>Jaminan Pembiayaan Resmi yang Dapat Dipantau:</b>{" "}
+                {p1Ptn.jenis === "Kedinasan"
+                  ? "Sekolah Kedinasan gratis UKT (APBN & ikatan dinas CPNS)."
+                  : p1Ptn.jenis === "PTKIN"
+                    ? "KIP-K Kemenag (Rp6,6 jt/sem), BIB Kemenag–LPDP (Pesantren/NSPP), JFLS Pemprov Jabar (KTP Jabar, rapor ≥ 80), NU Scholarship."
+                    : "KIP-K Kemdiktisaintek (UKT + hidup s/d Rp1,4 jt/bln), JFLS Pemprov Jabar (KTP Jabar, rapor ≥ 80), Beasiswa Unggulan, atau Beasiswa BCA Sentul."}
+              </p>
             </div>
           )}
 

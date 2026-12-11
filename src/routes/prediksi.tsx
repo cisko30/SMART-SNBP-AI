@@ -1929,10 +1929,18 @@ function HalamanPrediksi() {
                     </b>
                   </div>
                 </div>
-                <p className="text-[10.5px] text-muted-foreground">
-                  Sumber: {finAktif.skRektorRef ?? finAktif.dataSource}
-                  {finAktif.bktNote ? ` · ${finAktif.bktNote}` : ""}
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[10.5px] text-muted-foreground">
+                    Sumber: {finAktif.skRektorRef ?? finAktif.dataSource}
+                    {finAktif.bktNote ? ` · ${finAktif.bktNote}` : ""}
+                  </p>
+                  <Link
+                    to="/jalur-alternatif"
+                    className="text-[10.5px] font-semibold text-emerald-700 dark:text-emerald-300 hover:underline shrink-0"
+                  >
+                    Cek 18 Beasiswa Resmi (KIP-K, JFLS, BIB, BCA, APERTI) →
+                  </Link>
+                </div>
               </div>
             );
           })()}

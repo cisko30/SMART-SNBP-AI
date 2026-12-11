@@ -771,7 +771,7 @@ export const OFFICIAL_PTN_PROFILES: Record<string, OfficialCampusProfile> = {
     skRektorRef: "KMA RI No. 368/2024 (UIN Sunan Gunung Djati Bandung)",
     golonganUktCount: 7,
     verificationTier: "sk_kampus_klaster",
-    bktNote: "SPAN/UM-PTKIN tanpa uang pangkal/IPI; penerima KIP-K Kemenag dipatok Rp2,4 jt/sem.",
+    bktNote: "SPAN/UM-PTKIN tanpa uang pangkal/IPI; KIP-K Kemenag Rp6,6 jt/sem (Rp2,4 jt UKT + Rp700 rb/bln hidup).",
     bands: {
       teknik_it: [400_000, 7_500_000, 0, 5_000_000],
       mipa_pertanian: [400_000, 6_500_000, 0, 5_000_000],
@@ -785,7 +785,7 @@ export const OFFICIAL_PTN_PROFILES: Record<string, OfficialCampusProfile> = {
     skRektorRef: "KMA RI No. 368/2024 (UIN Syarif Hidayatullah Jakarta)",
     golonganUktCount: 8,
     verificationTier: "sk_kampus_klaster",
-    bktNote: "SPAN/UM-PTKIN tanpa IPI; KIP-K Kemenag Rp2,4 jt/sem (Kedokteran tarif khusus).",
+    bktNote: "SPAN/UM-PTKIN tanpa IPI; KIP-K Kemenag Rp6,6 jt/sem (Rp2,4 jt UKT + Rp700 rb/bln hidup); Kedokteran tarif khusus.",
     bands: {
       kedokteran: [400_000, 42_000_000, 0, 75_000_000],
       kesehatan: [400_000, 11_000_000, 0, 15_000_000],
@@ -963,7 +963,7 @@ function ssboptFallbackBand(
       golonganUktCount: 7,
       dataSource: "KMA No. 368/2024 (PTKIN Kemenag)",
       verificationTier: "ssbopt_kma_nasional",
-      bktNote: "PTKIN Gol. I Rp0–400rb; SPAN/UM-PTKIN reguler tanpa IPI; KIP-K Kemenag Rp2,4 jt/sem.",
+      bktNote: "PTKIN Gol. I Rp0–400rb; SPAN/UM-PTKIN reguler tanpa IPI; KIP-K Kemenag Rp6,6 jt/sem (Rp2,4 jt UKT + Rp700 rb/bln hidup).",
     };
   }
 

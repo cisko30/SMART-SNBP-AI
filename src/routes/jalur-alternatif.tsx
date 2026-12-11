@@ -12,6 +12,12 @@ import { printReport } from "@/lib/export";
 import { NAMA_TIPE, type Tipe } from "@/lib/riasec";
 import { dengarHasilSiswa, type RiasecHasilDoc } from "@/lib/riasec-firestore";
 import {
+  BEASISWA_RESMI,
+  PTS_MITRA_RESMI,
+  rekomendasiBeasiswaUntukSiswa,
+  type BeasiswaResmi,
+} from "@/data/beasiswa-resmi";
+import {
   OFFICIAL_PTN_PROFILES,
   formatIpiRingkas,
   formatRupiah,
@@ -34,23 +40,7 @@ import type { AlternativePathway, AlternativePrimaryPath, ParentAlignment, Psiko
 
 export const Route = createFileRoute("/jalur-alternatif")({ component: HalamanJalurAlternatif });
 
-const BEASISWA_LIST = [
-  "KIP-Kuliah Pemerintah (PTN / PTS)",
-  "Beasiswa LP Ma'arif NU",
-  "Jabar Future Leaders Scholarship (JFLS)",
-  "Beasiswa Pemda Indramayu / Baznas",
-  "Beasiswa Unggulan Kemendikbudristek",
-  "Beasiswa Tahfidz & Prestasi Kampus",
-];
-
-const PTS_MITRA = [
-  { nama: "Telkom University (Bandung)", kluster: "Informatika, Teknik, Bisnis Digital", kipk: true },
-  { nama: "Universitas Muhammadiyah Yogyakarta (UMY)", kluster: "Kedokteran, Farmasi, HI, Teknik", kipk: true },
-  { nama: "Universitas Swadaya Gunung Jati (UGJ Cirebon)", kluster: "Kedokteran, Hukum, Manajemen", kipk: true },
-  { nama: "ITPB Akamigas Balongan (Indramayu)", kluster: "Perminyakan, K3, Teknik Lingkungan", kipk: true },
-  { nama: "Universitas Wiralodra (UNWIR Indramayu)", kluster: "Hukum, Manajemen, Kesehatan, Keguruan", kipk: true },
-  { nama: "STIKES Indramayu", kluster: "Keperawatan, Kesehatan Masyarakat", kipk: true },
-];
+type FilterBeasiswa = "semua" | "camaba" | "ongoing" | "pemerintah_nu" | "bumn_ln";
 
 function HalamanJalurAlternatif() {
   const { session } = useAuth();
@@ -87,6 +77,7 @@ function HalamanJalurAlternatif() {
   const [riasecDocs, setRiasecDocs] = useState<RiasecHasilDoc[]>([]);
   const [psiRec, setPsiRec] = useState<PsikotesRecord | undefined>();
   const [tab, setTab] = useState<"ptkin" | "mandiri" | "vokasi" | "pts" | "cv">("ptkin");
+  const [filterBeasiswa, setFilterBeasiswa] = useState<FilterBeasiswa>("semua");
   const [showCvPrint, setShowCvPrint] = useState(false);
 
   const [primaryPath, setPrimaryPath] = useState<AlternativePrimaryPath>("PTKIN");
@@ -147,6 +138,43 @@ function HalamanJalurAlternatif() {
   );
   const parentAlign = parentMap.get(siswaId);
   const snbtPlan = snbtMap.get(siswaId);
+
+  const beasiswaTerurut = useMemo(
+    () =>
+      rekomendasiBeasiswaUntukSiswa({
+        hasKipk: parentAlign?.hasKipkEligibility,
+        rataRapor: rekap?.skor ?? 0,
+        isPtkinTarget: primaryPath === "PTKIN",
+        isVokasiOrKerja: primaryPath === "VOKASI_KEDINASAN" || primaryPath === "KERJA_WIRAUSAHA",
+      }),
+    [parentAlign?.hasKipkEligibility, rekap?.skor, primaryPath],
+  );
+
+  const beasiswaFiltered = useMemo(() => {
+    return beasiswaTerurut.filter((b: BeasiswaResmi) => {
+      if (filterBeasiswa === "camaba") {
+        return b.tahap === "Kelas XII / Camaba" || b.tahap === "Persiapan PTN (Kelas XI–XII)" || b.tahap === "Mahasiswa Baru (Sem 1)";
+      }
+      if (filterBeasiswa === "ongoing") return b.tahap === "Mahasiswa Aktif (Sem 2–5)";
+      if (filterBeasiswa === "pemerintah_nu") {
+        return b.kategori === "Pemerintah Pusat" || b.kategori === "Pemda Jabar / Zakat / NU";
+      }
+      if (filterBeasiswa === "bumn_ln") {
+        return b.kategori === "BUMN & Korporasi" || b.kategori === "Luar Negeri";
+      }
+      return true;
+    });
+  }, [beasiswaTerurut, filterBeasiswa]);
+
+  const radarOpsi = useMemo(() => {
+    const names = BEASISWA_RESMI.map((b) => b.nama);
+    const extras = scholarships.filter((s) => !names.includes(s));
+    return [...names, ...extras];
+  }, [scholarships]);
+
+  function toggleBeasiswaRadar(nama: string) {
+    setScholarships((prev) => (prev.includes(nama) ? prev.filter((x) => x !== nama) : [...prev, nama]));
+  }
 
   async function simpanJalur() {
     await simpanAlternativePathway({
@@ -468,38 +496,179 @@ function HalamanJalurAlternatif() {
         )}
 
         {tab === "pts" && (
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Panel title="PTS Mitra & Rekomendasi Jejak Alumni">
-              <div className="space-y-2 text-xs">
-                {PTS_MITRA.map((pts) => (
-                  <div key={pts.nama} className="rounded-lg border p-2.5 flex justify-between items-center">
-                    <div>
-                      <p className="font-bold">{pts.nama}</p>
-                      <p className="text-muted-foreground">{pts.kluster}</p>
+          <div className="space-y-4">
+            <Panel
+              title="Direktori Beasiswa Resmi & Terpercaya Multi-Sumber (Jaminan Pendidikan & Karier)"
+              description="Dikurasi dari portal resmi kementerian (.go.id), Pemprov Jabar (JFLS), PBNU/LP Ma'arif, BAZNAS, BUMN/Perbankan (BCA & APERTI), serta pemerintah negara tujuan. Cek tahap pendaftaran agar tepat waktu."
+            >
+              <div className="mb-3 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-950 dark:text-amber-200 leading-relaxed">
+                <b>Verifikasi Keamanan &amp; Anti-Penipuan:</b> Seluruh beasiswa resmi di bawah <b>tidak pernah memungut biaya pengurusan pribadi / transfer ke rekening perorangan</b>. Pendaftaran wajib langsung lewat domain resmi instansi (<code>.go.id</code>, <code>.or.id</code>, <code>.ac.id</code>, atau portal korporasi resmi) serta perhatikan aturan larangan dobel beasiswa sejenis.
+              </div>
+
+              <div className="mb-4 flex flex-wrap gap-1.5 text-xs">
+                {([
+                  ["semua", `Semua (${BEASISWA_RESMI.length})`],
+                  ["camaba", "Untuk Kelas XII / Maba"],
+                  ["ongoing", "Mahasiswa Aktif (Sem 2–5)"],
+                  ["pemerintah_nu", "Pemerintah, Jabar & NU/BAZNAS"],
+                  ["bumn_ln", "BCA, BUMN, Swasta & Luar Negeri"],
+                ] as const).map(([k, lbl]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setFilterBeasiswa(k)}
+                    className={`rounded-lg border px-2.5 py-1.5 font-semibold transition-colors ${
+                      filterBeasiswa === k ? "bg-primary text-primary-foreground" : "bg-background hover:bg-muted"
+                    }`}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid gap-3 md:grid-cols-2 text-xs">
+                {beasiswaFiltered.map((b) => {
+                  const chosen = scholarships.includes(b.nama);
+                  return (
+                    <div
+                      key={b.id}
+                      className={`rounded-xl border p-3.5 space-y-2 transition-colors ${
+                        chosen ? "border-emerald-600/60 bg-emerald-500/5" : "bg-card"
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <p className="font-bold text-sm text-foreground">{b.nama}</p>
+                          <p className="text-[11px] text-muted-foreground">{b.penyelenggara}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => toggleBeasiswaRadar(b.nama)}
+                          className={`rounded-md border px-2 py-1 text-[11px] font-semibold shrink-0 ${
+                            chosen
+                              ? "border-emerald-600 bg-emerald-600 text-white"
+                              : "bg-background hover:bg-muted"
+                          }`}
+                        >
+                          {chosen ? "✓ Di Radar" : "+ Pilih Radar"}
+                        </button>
+                      </div>
+
+                      <div className="flex flex-wrap gap-1">
+                        <Pill tone="info">{b.tahap}</Pill>
+                        <Pill tone="success">{b.sifatJaminan}</Pill>
+                        <Pill tone={b.bisaDobel ? "primary" : "muted"}>
+                          {b.bisaDobel ? "Bisa Pendamping" : "Eksklusif (Non-Dobel)"}
+                        </Pill>
+                      </div>
+
+                      <p className="leading-relaxed text-foreground/90">{b.ringkasanManfaat}</p>
+
+                      <div className="rounded-lg bg-muted/40 p-2.5 space-y-1 text-[11px]">
+                        <p className="font-semibold text-foreground">Syarat Utama:</p>
+                        <ul className="list-disc pl-4 space-y-0.5 text-muted-foreground">
+                          {b.syaratUtama.map((s) => (
+                            <li key={s}>{s}</li>
+                          ))}
+                        </ul>
+                        <p className="pt-1 text-muted-foreground">
+                          <b>Dokumen Pokok:</b> {b.dokumenWajib.join(" · ")}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-[11px]">
+                        <span className="text-muted-foreground">
+                          <b>Jadwal Umum:</b> {b.estimasiJadwal}
+                        </span>
+                        <a
+                          href={b.portalResmiUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-semibold text-primary hover:underline shrink-0"
+                        >
+                          Portal Resmi ↗
+                        </a>
+                      </div>
+                      <p className="text-[10.5px] text-muted-foreground leading-snug">{b.catatanPenting}</p>
                     </div>
-                    {pts.kipk && <Pill tone="success">KIP-K PTS</Pill>}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </Panel>
-            <Panel title="Radar Target Beasiswa">
-              <div className="space-y-2 text-xs">
-                {BEASISWA_LIST.map((b) => (
-                  <label key={b} className="flex items-center gap-2 rounded border p-2 cursor-pointer hover:bg-muted/30">
-                    <input
-                      type="checkbox"
-                      checked={scholarships.includes(b)}
-                      onChange={(e) =>
-                        setScholarships(
-                          e.target.checked ? [...scholarships, b] : scholarships.filter((x) => x !== b),
-                        )
-                      }
-                    />
-                    <span>{b}</span>
-                  </label>
-                ))}
-              </div>
-            </Panel>
+
+            <div className="grid gap-4 lg:grid-cols-2">
+              <Panel
+                title="PTS Mitra Unggulan, BUMN & Jejak Alumni Kaplongan"
+                description="Seluruh PTS di bawah memiliki akreditasi resmi dan menerima jalur KIP-Kuliah maupun beasiswa yayasan/tahfidz/prestasi."
+              >
+                <div className="space-y-2.5 text-xs">
+                  {PTS_MITRA_RESMI.map((pts) => (
+                    <div key={pts.id} className="rounded-lg border p-3 space-y-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="font-bold text-sm">{pts.nama}</p>
+                          <p className="text-[11px] text-muted-foreground">{pts.kota}</p>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          {pts.terimaKipk && <Pill tone="success">Terima KIP-K</Pill>}
+                          <a
+                            href={pts.portalPmbUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="rounded border px-2 py-0.5 text-[11px] font-semibold text-primary hover:bg-muted"
+                          >
+                            PMB Resmi ↗
+                          </a>
+                        </div>
+                      </div>
+                      <p className="text-muted-foreground">
+                        <b>Prodi Utama:</b> {pts.klusterUnggulan}
+                      </p>
+                      <p className="text-muted-foreground">
+                        <b>Skema Beasiswa:</b> {pts.jalurBeasiswa.join(" · ")}
+                      </p>
+                      {pts.jejakAlumniKaplongan && (
+                        <p className="text-[10.5px] font-medium text-emerald-700 dark:text-emerald-300">
+                          ✓ {pts.jejakAlumniKaplongan}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </Panel>
+
+              <Panel
+                title="Radar Target Beasiswa Siswa"
+                description="Centang program beasiswa yang ditargetkan untuk disimpan ke rencana karir siswa & dipantau Guru BK (klik Simpan Rencana di atas)."
+              >
+                <div className="max-h-[420px] overflow-auto space-y-1.5 pr-1 text-xs">
+                  {radarOpsi.map((nama) => {
+                    const meta = BEASISWA_RESMI.find((x) => x.nama === nama);
+                    return (
+                      <label
+                        key={nama}
+                        className="flex items-start gap-2 rounded-lg border p-2.5 cursor-pointer hover:bg-muted/30"
+                      >
+                        <input
+                          type="checkbox"
+                          className="mt-0.5"
+                          checked={scholarships.includes(nama)}
+                          onChange={() => toggleBeasiswaRadar(nama)}
+                        />
+                        <div className="min-w-0">
+                          <span className="font-medium block">{nama}</span>
+                          {meta && (
+                            <span className="text-[10.5px] text-muted-foreground">
+                              {meta.tahap} · {meta.sifatJaminan}
+                            </span>
+                          )}
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+              </Panel>
+            </div>
           </div>
         )}
 

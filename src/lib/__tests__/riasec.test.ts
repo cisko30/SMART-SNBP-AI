@@ -18,6 +18,8 @@ import {
   validasiKomposisiSnbt,
 } from "../ptn-finance";
 import { PTN_LIST, PRODI_LIST, ptnById } from "../data";
+import { BEASISWA_RESMI, PTS_MITRA_RESMI, rekomendasiBeasiswaUntukSiswa } from "@/data/beasiswa-resmi";
+import { buildCycleJadwal } from "../jadwal";
 import { hitungExpectationGap } from "../v3-store";
 import type { PsikotesRecord, ParentAlignment, WellbeingCheckin, SnbtStrategyPlan, AlternativePathway, PtnProdiFinance } from "@/types/v3";
 
@@ -554,5 +556,28 @@ describe("pembiayaan resmi PTN (SK Rektor, KMA 368/2024, SSBOPT 54/P/2024, KIP-K
     expect(merged.uktMax).toBe(21_000_000);
     expect(merged.skRektorRef).toContain("Unpad");
     expect(merged.kipkLivingAllowanceMonthly).toBe(1_250_000);
+  });
+
+  it("direktori beasiswa resmi & PTS mitra lengkap, valid HTTPS, dan unik", () => {
+    expect(BEASISWA_RESMI.length).toBeGreaterThanOrEqual(16);
+    expect(new Set(BEASISWA_RESMI.map((b) => b.id)).size).toBe(BEASISWA_RESMI.length);
+    for (const b of BEASISWA_RESMI) {
+      expect(b.portalResmiUrl.startsWith("https://")).toBe(true);
+      expect(b.syaratUtama.length).toBeGreaterThanOrEqual(1);
+      expect(b.dokumenWajib.length).toBeGreaterThanOrEqual(2);
+    }
+
+    expect(PTS_MITRA_RESMI.length).toBeGreaterThanOrEqual(8);
+    for (const p of PTS_MITRA_RESMI) {
+      expect(p.portalPmbUrl.startsWith("https://")).toBe(true);
+      expect(p.jalurBeasiswa.length).toBeGreaterThanOrEqual(2);
+    }
+
+    const rec = rekomendasiBeasiswaUntukSiswa({ hasKipk: true, rataRapor: 85, isPtkinTarget: true });
+    expect(["kip-k-kemenag", "bib-kemenag-santri", "kip-k-kemdiktisaintek"]).toContain(rec[0].id);
+
+    const jadwal = buildCycleJadwal(new Date("2026-12-12"));
+    expect(jadwal.some((j) => j.kategori === "Beasiswa")).toBe(true);
+    expect(jadwal.some((j) => j.id.includes("kipk-kemenag"))).toBe(true);
   });
 });

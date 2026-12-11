@@ -56,6 +56,7 @@ const KATEGORI_TABS: ("Semua" | KategoriJadwal)[] = [
   "SNBT",
   "PTKIN",
   "KIP-K",
+  "Beasiswa",
   "Mandiri PTN",
   "PTS",
 ];
@@ -406,6 +407,7 @@ function HalamanJadwal() {
                   <option value="SNBT">SNBT</option>
                   <option value="PTKIN">PTKIN</option>
                   <option value="KIP-K">KIP-K</option>
+                  <option value="Beasiswa">Beasiswa Resmi</option>
                 </select>
               </label>
 
