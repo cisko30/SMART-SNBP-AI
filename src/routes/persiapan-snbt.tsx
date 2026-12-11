@@ -141,6 +141,17 @@ function HalamanPersiapanSnbt() {
 
   const overrides = kodeOverrides;
 
+  const prodiPickerOptions = useMemo(() => {
+    void syncVer;
+    return PRODI_LIST.slice(0, 600).map((p) => {
+      const ptn = ptnById(p.ptnId);
+      return {
+        id: p.id,
+        label: `[${deteksiJenjangProdi(p)}] ${ptn?.singkatan ?? p.ptnId.toUpperCase()} — ${p.nama} (Target ~${targetIrtOfProdi(p, ptn)} IRT)`,
+      };
+    });
+  }, [syncVer]);
+
   function buildChoiceFromProdiId(prodiId: string, order: 1 | 2 | 3 | 4): SnbtStrategyChoice | null {
     const pr = PRODI_LIST.find((p) => p.id === prodiId);
     if (!pr) return null;
@@ -281,14 +292,11 @@ function HalamanPersiapanSnbt() {
                 onChange={(e) => setPickerProdiId(e.target.value)}
                 className="min-w-72 flex-1 rounded-md border bg-background px-3 py-2 text-xs"
               >
-                {PRODI_LIST.slice(0, 600).map((p) => {
-                  const ptn = ptnById(p.ptnId);
-                  return (
-                    <option key={p.id} value={p.id}>
-                      [{deteksiJenjangProdi(p)}] {ptn?.singkatan ?? p.ptnId.toUpperCase()} — {p.nama} (Target ~{targetIrtOfProdi(p, ptn)} IRT)
-                    </option>
-                  );
-                })}
+                {prodiPickerOptions.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </option>
+                ))}
               </select>
               <Button type="button" size="sm" disabled={choices.length >= 4} onClick={tambahPilihan}>
                 + Tambah ke Pilihan ({choices.length}/4)

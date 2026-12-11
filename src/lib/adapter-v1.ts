@@ -309,10 +309,18 @@ export function useSiswaSumber(): {
       const p1Ptn = p1Prodi ? ptnById(p1Prodi.ptnId) : undefined;
       const p2Ptn = p2Prodi ? ptnById(p2Prodi.ptnId) : undefined;
 
-      const p1Pred = p1Prodi ? prediksi(r, p1Prodi, undefined, undefined, "1") : null;
-      const p2Pred = p2Prodi ? prediksi(r, p2Prodi, undefined, undefined, "2") : null;
       const portofolio =
         p1Prodi && p2Prodi ? evaluasiPortofolioSNBP(r, p1Prodi, p2Prodi) : null;
+      const p1Pred = portofolio
+        ? portofolio.pilihan1.hasil
+        : p1Prodi
+          ? prediksi(r, p1Prodi, undefined, undefined, "1")
+          : null;
+      const p2Pred = portofolio
+        ? portofolio.pilihan2.hasil
+        : p2Prodi
+          ? prediksi(r, p2Prodi, undefined, undefined, "2")
+          : null;
 
       const pilihan1: TargetProdiInfo | null =
         p1Prodi && p1Ptn && p1Pred

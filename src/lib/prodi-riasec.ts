@@ -30,7 +30,18 @@ const ATURAN: [RegExp, string][] = [
   [/perpustakaan|kearsipan/i, "CSA"],
 ];
 
+const prodiRiasecCache = new Map<string, string | null>();
+
 export function tebakKodeProdi(namaProdi: string): string | null {
-  for (const [re, kode] of ATURAN) if (re.test(namaProdi)) return kode;
-  return null;
+  const hit = prodiRiasecCache.get(namaProdi);
+  if (hit !== undefined) return hit;
+  let result: string | null = null;
+  for (const [re, kode] of ATURAN) {
+    if (re.test(namaProdi)) {
+      result = kode;
+      break;
+    }
+  }
+  prodiRiasecCache.set(namaProdi, result);
+  return result;
 }

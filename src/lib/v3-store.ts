@@ -62,11 +62,30 @@ const KEY_TO_CHANNEL: Record<string, string> = {
   [LOCAL_KEYS.liveSyncStaging]: "staging",
 };
 
+interface SharedV3Cache<T> {
+  initialized: boolean;
+  value: T;
+  subs: Set<(v: T) => void>;
+  unsubSnap: Unsubscribe | null;
+  boundDb: Firestore | null;
+  idleTimer: ReturnType<typeof setTimeout> | null;
+}
+
+const sharedRecordStores = new Map<string, SharedV3Cache<Map<string, unknown>>>();
+const sharedArrayStores = new Map<string, SharedV3Cache<unknown[]>>();
+
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (ev) => {
     if (!ev.key) return;
     const ch = KEY_TO_CHANNEL[ev.key];
-    if (ch) notifyV3(ch);
+    if (!ch) return;
+    for (const [k, st] of sharedRecordStores.entries()) {
+      if (k.startsWith(`${ev.key}|`)) st.initialized = false;
+    }
+    for (const [k, st] of sharedArrayStores.entries()) {
+      if (k.startsWith(`${ev.key}|`)) st.initialized = false;
+    }
+    notifyV3(ch);
   });
 }
 
@@ -115,6 +134,18 @@ function writeLocal(key: string, ch: string, val: unknown) {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(key, JSON.stringify(val));
+    for (const [k, st] of sharedRecordStores.entries()) {
+      if (k.startsWith(`${key}|`) && val && typeof val === "object" && !Array.isArray(val)) {
+        st.value = new Map(Object.entries(val as Record<string, unknown>));
+        st.initialized = true;
+      }
+    }
+    for (const [k, st] of sharedArrayStores.entries()) {
+      if (k.startsWith(`${key}|`) && Array.isArray(val)) {
+        st.value = val;
+        st.initialized = true;
+      }
+    }
     notifyV3(ch);
   } catch {
     // ignore quota errors
@@ -127,32 +158,81 @@ function subscribeRecordMap<T>(
   channel: string,
   cb: (m: Map<string, T>) => void,
 ): Unsubscribe {
-  const emitLocal = () => cb(new Map(Object.entries(readLocal<Record<string, T>>(localKey, {}))));
-  const uLocal = subChannel(channel, emitLocal);
-  const db = dbOrNull();
-  if (!db) {
-    emitLocal();
-    return uLocal;
+  const storeKey = `${localKey}|${koleksi}`;
+  let st = sharedRecordStores.get(storeKey) as SharedV3Cache<Map<string, T>> | undefined;
+  if (!st) {
+    st = {
+      initialized: false,
+      value: new Map<string, T>(),
+      subs: new Set(),
+      unsubSnap: null,
+      boundDb: null,
+      idleTimer: null,
+    };
+    sharedRecordStores.set(storeKey, st as SharedV3Cache<Map<string, unknown>>);
   }
-  const uSnap = onSnapshot(
-    collection(db, koleksi),
-    (s) => {
-      const merged = readLocal<Record<string, T>>(localKey, {});
-      s.docs.forEach((d) => {
-        merged[d.id] = d.data() as T;
-      });
-      if (typeof window !== "undefined") {
-        try {
-          window.localStorage.setItem(localKey, JSON.stringify(merged));
-        } catch {}
-      }
-      cb(new Map(Object.entries(merged)));
-    },
-    () => emitLocal(),
-  );
+  const cache = st;
+  if (!cache.initialized) {
+    cache.value = new Map(Object.entries(readLocal<Record<string, T>>(localKey, {})));
+    cache.initialized = true;
+  }
+  if (cache.idleTimer) {
+    clearTimeout(cache.idleTimer);
+    cache.idleTimer = null;
+  }
+
+  const publish = (next: Map<string, T>) => {
+    cache.value = next;
+    cache.subs.forEach((fn) => fn(next));
+  };
+
+  cache.subs.add(cb);
+  cb(cache.value);
+
+  const uLocal = subChannel(channel, () => {
+    if (!cache.initialized) {
+      cache.value = new Map(Object.entries(readLocal<Record<string, T>>(localKey, {})));
+      cache.initialized = true;
+    }
+    cache.subs.forEach((fn) => fn(cache.value));
+  });
+
+  const db = dbOrNull();
+  if (db && (!cache.unsubSnap || cache.boundDb !== db)) {
+    cache.unsubSnap?.();
+    cache.boundDb = db;
+    cache.unsubSnap = onSnapshot(
+      collection(db, koleksi),
+      (s) => {
+        if (s.docs.length === 0) return;
+        const next = new Map(cache.value);
+        s.docs.forEach((d) => {
+          next.set(d.id, d.data() as T);
+        });
+        if (!s.metadata.fromCache && typeof window !== "undefined") {
+          try {
+            window.localStorage.setItem(localKey, JSON.stringify(Object.fromEntries(next)));
+          } catch {}
+        }
+        publish(next);
+      },
+      (err) => console.warn(`[v3-store:${koleksi}]`, err),
+    );
+  }
+
   return () => {
     uLocal();
-    uSnap();
+    cache.subs.delete(cb);
+    if (cache.subs.size === 0 && cache.unsubSnap) {
+      cache.idleTimer = setTimeout(() => {
+        if (cache.subs.size === 0) {
+          cache.unsubSnap?.();
+          cache.unsubSnap = null;
+          cache.boundDb = null;
+        }
+        cache.idleTimer = null;
+      }, 20_000);
+    }
   };
 }
 
@@ -163,36 +243,75 @@ function subscribeArray<T extends { id?: string }>(
   cb: (items: T[]) => void,
   filterFn?: (x: T) => boolean,
 ): Unsubscribe {
-  const apply = (list: T[]) => cb(filterFn ? list.filter(filterFn) : list);
-  const emitLocal = () => apply(readLocal<T[]>(localKey, []));
-  const uLocal = subChannel(channel, emitLocal);
-  const db = dbOrNull();
-  if (!db) {
-    emitLocal();
-    return uLocal;
+  const storeKey = `${localKey}|${koleksi}`;
+  let st = sharedArrayStores.get(storeKey) as SharedV3Cache<T[]> | undefined;
+  if (!st) {
+    st = {
+      initialized: false,
+      value: [],
+      subs: new Set(),
+      unsubSnap: null,
+      boundDb: null,
+      idleTimer: null,
+    };
+    sharedArrayStores.set(storeKey, st as SharedV3Cache<unknown[]>);
   }
-  const uSnap = onSnapshot(
-    collection(db, koleksi),
-    (s) => {
-      const docs = s.docs.map((d) => ({ ...(d.data() as T), id: d.id }));
-      if (docs.length > 0 && !filterFn) {
-        if (typeof window !== "undefined") {
+  const cache = st;
+  if (!cache.initialized) {
+    cache.value = readLocal<T[]>(localKey, []);
+    cache.initialized = true;
+  }
+  if (cache.idleTimer) {
+    clearTimeout(cache.idleTimer);
+    cache.idleTimer = null;
+  }
+
+  const wrappedCb = (all: T[]) => cb(filterFn ? all.filter(filterFn) : all);
+  cache.subs.add(wrappedCb);
+  wrappedCb(cache.value);
+
+  const uLocal = subChannel(channel, () => {
+    if (!cache.initialized) {
+      cache.value = readLocal<T[]>(localKey, []);
+      cache.initialized = true;
+    }
+    cache.subs.forEach((fn) => fn(cache.value));
+  });
+
+  const db = dbOrNull();
+  if (db && (!cache.unsubSnap || cache.boundDb !== db)) {
+    cache.unsubSnap?.();
+    cache.boundDb = db;
+    cache.unsubSnap = onSnapshot(
+      collection(db, koleksi),
+      (s) => {
+        if (s.docs.length === 0) return;
+        const docs = s.docs.map((d) => ({ ...(d.data() as T), id: d.id }));
+        cache.value = docs;
+        if (!s.metadata.fromCache && typeof window !== "undefined") {
           try {
             window.localStorage.setItem(localKey, JSON.stringify(docs));
           } catch {}
         }
-        apply(docs);
-      } else if (docs.length > 0) {
-        apply(docs);
-      } else {
-        emitLocal();
-      }
-    },
-    () => emitLocal(),
-  );
+        cache.subs.forEach((fn) => fn(docs));
+      },
+      (err) => console.warn(`[v3-store:${koleksi}]`, err),
+    );
+  }
+
   return () => {
     uLocal();
-    uSnap();
+    cache.subs.delete(wrappedCb);
+    if (cache.subs.size === 0 && cache.unsubSnap) {
+      cache.idleTimer = setTimeout(() => {
+        if (cache.subs.size === 0) {
+          cache.unsubSnap?.();
+          cache.unsubSnap = null;
+          cache.boundDb = null;
+        }
+        cache.idleTimer = null;
+      }, 20_000);
+    }
   };
 }
 

@@ -140,26 +140,43 @@ export function toMillisSafe(
 }
 
 function reviverTimestamp(val: unknown): unknown {
+  if (val === null || typeof val !== "object") return val;
   if (Array.isArray(val)) return val.map(reviverTimestamp);
-  if (val && typeof val === "object") {
-    const o = val as Record<string, unknown>;
-    if (typeof o.__tsMs === "number") return Timestamp.fromMillis(o.__tsMs);
-    return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, reviverTimestamp(v)]));
+  const o = val as Record<string, unknown>;
+  if (typeof o.__tsMs === "number") return Timestamp.fromMillis(o.__tsMs);
+  for (const k of Object.keys(o)) {
+    const v = o[k];
+    if (v !== null && typeof v === "object") {
+      o[k] = reviverTimestamp(v);
+    }
   }
-  return val;
+  return o;
 }
 
 function replacerTimestamp(val: unknown): unknown {
+  if (val === null || typeof val !== "object") return val;
   if (val instanceof Timestamp) return { __tsMs: val.toMillis() };
-  if (Array.isArray(val)) return val.map(replacerTimestamp);
-  if (val && typeof val === "object") {
-    const o = val as Record<string, unknown>;
-    if (typeof o.toMillis === "function") {
-      return { __tsMs: (o as unknown as Timestamp).toMillis() };
-    }
-    return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, replacerTimestamp(v)]));
+  const maybeTs = val as { toMillis?: () => number };
+  if (typeof maybeTs.toMillis === "function") {
+    return { __tsMs: maybeTs.toMillis() };
   }
-  return val;
+  if (Array.isArray(val)) return val.map(replacerTimestamp);
+  const o = val as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const k of Object.keys(o)) {
+    out[k] = replacerTimestamp(o[k]);
+  }
+  return out;
+}
+
+function readRawJson<T>(key: string, fallback: T): T {
+  if (typeof window === "undefined") return fallback;
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
 }
 
 function readLocalJson<T>(key: string, fallback: T): T {
@@ -173,10 +190,10 @@ function readLocalJson<T>(key: string, fallback: T): T {
   }
 }
 
-function writeLocalJson(key: string, val: unknown) {
+function writeLocalJson(key: string, val: unknown, skipTsWalk = false) {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(key, JSON.stringify(replacerTimestamp(val)));
+    window.localStorage.setItem(key, JSON.stringify(skipTsWalk ? val : replacerTimestamp(val)));
   } catch {
     // ignore storage quota errors
   }
@@ -205,6 +222,72 @@ function notifyChannel(channel: string) {
   channelListeners.get(channel)?.forEach((fn) => fn());
 }
 
+interface SharedStream<T> {
+  initialized: boolean;
+  value: T;
+  subs: Set<(v: T) => void>;
+  unsubSnap: Unsubscribe | null;
+  boundDb: Firestore | null;
+  idleTimer: ReturnType<typeof setTimeout> | null;
+}
+
+function subscribeSharedStream<T>(
+  stream: SharedStream<T>,
+  loadInitial: () => T,
+  channel: string,
+  refreshFromMem: () => T,
+  attachFirestore: ((db: Firestore, publish: (next: T) => void) => Unsubscribe) | null,
+  cb: (v: T) => void,
+): Unsubscribe {
+  if (!stream.initialized) {
+    stream.value = loadInitial();
+    stream.initialized = true;
+  }
+  if (stream.idleTimer) {
+    clearTimeout(stream.idleTimer);
+    stream.idleTimer = null;
+  }
+  const publish = (next: T) => {
+    stream.value = next;
+    stream.subs.forEach((fn) => fn(next));
+  };
+
+  stream.subs.add(cb);
+  cb(stream.value);
+
+  const unsubLocal = addChannelListener(channel, () => publish(refreshFromMem()));
+  const db = dbOrNull();
+  if (db && attachFirestore && (!stream.unsubSnap || stream.boundDb !== db)) {
+    stream.unsubSnap?.();
+    stream.boundDb = db;
+    stream.unsubSnap = attachFirestore(db, publish);
+  }
+
+  return () => {
+    unsubLocal();
+    stream.subs.delete(cb);
+    if (stream.subs.size === 0 && stream.unsubSnap) {
+      stream.idleTimer = setTimeout(() => {
+        if (stream.subs.size === 0) {
+          stream.unsubSnap?.();
+          stream.unsubSnap = null;
+          stream.boundDb = null;
+        }
+        stream.idleTimer = null;
+      }, 20_000);
+    }
+  };
+}
+
+const hasilStream: SharedStream<RiasecHasilDoc[]> = { initialized: false, value: [], subs: new Set(), unsubSnap: null, boundDb: null, idleTimer: null };
+const sesiStream: SharedStream<RiasecSesi[]> = { initialized: false, value: [], subs: new Set(), unsubSnap: null, boundDb: null, idleTimer: null };
+const psikotesStream: SharedStream<Map<string, PsikotesDoc>> = { initialized: false, value: new Map(), subs: new Set(), unsubSnap: null, boundDb: null, idleTimer: null };
+const seleksiStream: SharedStream<Map<string, SeleksiStatusDoc>> = { initialized: false, value: new Map(), subs: new Set(), unsubSnap: null, boundDb: null, idleTimer: null };
+const konselingAllStream: SharedStream<KonselingDoc[]> = { initialized: false, value: [], subs: new Set(), unsubSnap: null, boundDb: null, idleTimer: null };
+const konselingUmumStream: SharedStream<KonselingDoc[]> = { initialized: false, value: [], subs: new Set(), unsubSnap: null, boundDb: null, idleTimer: null };
+const persetujuanStream: SharedStream<Map<string, PersetujuanDoc>> = { initialized: false, value: new Map(), subs: new Set(), unsubSnap: null, boundDb: null, idleTimer: null };
+const prodiKodeStream: SharedStream<Map<string, KodeProdiOverride>> = { initialized: false, value: new Map(), subs: new Set(), unsubSnap: null, boundDb: null, idleTimer: null };
+
 function readLocalHasil(): RiasecHasilDoc[] {
   const arr = readLocalJson<(RiasecHasilDoc & { tanggalMs?: number })[]>(LOCAL_HASIL_KEY, []);
   return arr.map((x) => ({
@@ -214,6 +297,8 @@ function readLocalHasil(): RiasecHasilDoc[] {
 }
 
 function writeLocalHasil(items: RiasecHasilDoc[]) {
+  hasilStream.value = items;
+  hasilStream.initialized = true;
   writeLocalJson(LOCAL_HASIL_KEY, items);
   notifyChannel("hasil");
 }
@@ -227,12 +312,20 @@ function writeLocalRecord<T>(key: string, channel: string, rec: Record<string, T
   notifyChannel(channel);
 }
 
+let prodiOverrideMemCache: Map<string, KodeProdiOverride> | null = null;
+
 export function getCachedProdiOverrides(): Map<string, KodeProdiOverride> {
-  return new Map(Object.entries(readLocalRecord<KodeProdiOverride>(LOCAL_PRODI_KEY)));
+  if (!prodiOverrideMemCache) {
+    prodiOverrideMemCache = new Map(Object.entries(readRawJson<Record<string, KodeProdiOverride>>(LOCAL_PRODI_KEY, {})));
+  }
+  return prodiOverrideMemCache;
 }
 
 function saveCachedProdiOverrides(m: Map<string, KodeProdiOverride>) {
-  writeLocalJson(LOCAL_PRODI_KEY, Object.fromEntries(m));
+  prodiOverrideMemCache = m;
+  prodiKodeStream.value = m;
+  prodiKodeStream.initialized = true;
+  writeLocalJson(LOCAL_PRODI_KEY, Object.fromEntries(m), true);
 }
 
 // ---------- RIASEC ----------
@@ -284,36 +377,28 @@ export function dengarHasilSiswa(siswaId: string, cb: (h: RiasecHasilDoc[]) => v
 
 /** Khusus admin_bk / wali_kelas (dibatasi rules & UI). */
 export function dengarSemuaHasil(cb: (h: RiasecHasilDoc[]) => void): Unsubscribe {
-  const emitLocal = () =>
-    cb(readLocalHasil().sort((a, b) => toMillisSafe(a.tanggal) - toMillisSafe(b.tanggal)));
-  const unsubLocal = addChannelListener("hasil", emitLocal);
-  const db = dbOrNull();
-  if (!db) {
-    emitLocal();
-    return unsubLocal;
-  }
-  const unsubSnap = onSnapshot(
-    collection(db, KOLEKSI.hasil),
-    (s) => {
-      const docs = s.docs
-        .map((d) => ({ id: d.id, ...(d.data() as RiasecHasilDoc) }))
-        .sort((a, b) => toMillisSafe(a.tanggal) - toMillisSafe(b.tanggal));
-      if (docs.length > 0) {
-        writeLocalJson(LOCAL_HASIL_KEY, docs);
-        cb(docs);
-      } else {
-        emitLocal();
-      }
-    },
-    (err) => {
-      console.warn("[dengarSemuaHasil]", err);
-      emitLocal();
-    },
+  const loadSorted = () =>
+    readLocalHasil().sort((a, b) => toMillisSafe(a.tanggal) - toMillisSafe(b.tanggal));
+  return subscribeSharedStream(
+    hasilStream,
+    loadSorted,
+    "hasil",
+    () => (hasilStream.value.length ? hasilStream.value : loadSorted()),
+    (db, publish) =>
+      onSnapshot(
+        collection(db, KOLEKSI.hasil),
+        (s) => {
+          if (s.docs.length === 0) return;
+          const docs = s.docs
+            .map((d) => ({ id: d.id, ...(d.data() as RiasecHasilDoc) }))
+            .sort((a, b) => toMillisSafe(a.tanggal) - toMillisSafe(b.tanggal));
+          if (!s.metadata.fromCache) writeLocalJson(LOCAL_HASIL_KEY, docs);
+          publish(docs);
+        },
+        (err) => console.warn("[dengarSemuaHasil]", err),
+      ),
+    cb,
   );
-  return () => {
-    unsubLocal();
-    unsubSnap();
-  };
 }
 
 export async function buatSesi(s: Omit<RiasecSesi, "id">) {
@@ -341,40 +426,30 @@ export async function tutupSesi(id: string) {
 }
 
 export function dengarSesi(cb: (s: RiasecSesi[]) => void): Unsubscribe {
-  const emitLocal = () =>
-    cb(
-      readLocalJson<RiasecSesi[]>(LOCAL_SESI_KEY, []).sort(
-        (a, b) => toMillisSafe(b.dibuka) - toMillisSafe(a.dibuka),
-      ),
+  const loadSorted = () =>
+    readLocalJson<RiasecSesi[]>(LOCAL_SESI_KEY, []).sort(
+      (a, b) => toMillisSafe(b.dibuka) - toMillisSafe(a.dibuka),
     );
-  const unsubLocal = addChannelListener("sesi", emitLocal);
-  const db = dbOrNull();
-  if (!db) {
-    emitLocal();
-    return unsubLocal;
-  }
-  const unsubSnap = onSnapshot(
-    collection(db, KOLEKSI.sesi),
-    (s) => {
-      const list = s.docs
-        .map((d) => ({ id: d.id, ...(d.data() as RiasecSesi) }))
-        .sort((a, b) => toMillisSafe(b.dibuka) - toMillisSafe(a.dibuka));
-      if (list.length > 0) {
-        writeLocalJson(LOCAL_SESI_KEY, list);
-        cb(list);
-      } else {
-        emitLocal();
-      }
-    },
-    (err) => {
-      console.warn("[dengarSesi]", err);
-      emitLocal();
-    },
+  return subscribeSharedStream(
+    sesiStream,
+    loadSorted,
+    "sesi",
+    loadSorted,
+    (db, publish) =>
+      onSnapshot(
+        collection(db, KOLEKSI.sesi),
+        (s) => {
+          if (s.docs.length === 0) return;
+          const list = s.docs
+            .map((d) => ({ id: d.id, ...(d.data() as RiasecSesi) }))
+            .sort((a, b) => toMillisSafe(b.dibuka) - toMillisSafe(a.dibuka));
+          if (!s.metadata.fromCache) writeLocalJson(LOCAL_SESI_KEY, list);
+          publish(list);
+        },
+        (err) => console.warn("[dengarSesi]", err),
+      ),
+    cb,
   );
-  return () => {
-    unsubLocal();
-    unsubSnap();
-  };
 }
 
 /** Impor hasil psikotes/RIASEC lembaga secara batch (maks. 450 tulis per batch). */
@@ -403,63 +478,50 @@ export async function imporBatch(
 }
 
 export function dengarPsikotes(cb: (m: Map<string, PsikotesDoc>) => void): Unsubscribe {
-  const emitLocal = () => cb(new Map(Object.entries(readLocalRecord<PsikotesDoc>(LOCAL_PSIKOTES_KEY))));
-  const unsubLocal = addChannelListener("psikotes", emitLocal);
-  const db = dbOrNull();
-  if (!db) {
-    emitLocal();
-    return unsubLocal;
-  }
-  const unsubSnap = onSnapshot(
-    collection(db, KOLEKSI.psikotes),
-    (s) => {
-      const merged = readLocalRecord<PsikotesDoc>(LOCAL_PSIKOTES_KEY);
-      s.docs.forEach((d) => {
-        merged[d.id] = d.data() as PsikotesDoc;
-      });
-      writeLocalJson(LOCAL_PSIKOTES_KEY, merged);
-      cb(new Map(Object.entries(merged)));
-    },
-    (err) => {
-      console.warn("[dengarPsikotes]", err);
-      emitLocal();
-    },
+  const loadMap = () => new Map(Object.entries(readLocalRecord<PsikotesDoc>(LOCAL_PSIKOTES_KEY)));
+  return subscribeSharedStream(
+    psikotesStream,
+    loadMap,
+    "psikotes",
+    loadMap,
+    (db, publish) =>
+      onSnapshot(
+        collection(db, KOLEKSI.psikotes),
+        (s) => {
+          if (s.docs.length === 0) return;
+          const next = new Map(psikotesStream.value);
+          s.docs.forEach((d) => next.set(d.id, d.data() as PsikotesDoc));
+          if (!s.metadata.fromCache) writeLocalJson(LOCAL_PSIKOTES_KEY, Object.fromEntries(next));
+          publish(next);
+        },
+        (err) => console.warn("[dengarPsikotes]", err),
+      ),
+    cb,
   );
-  return () => {
-    unsubLocal();
-    unsubSnap();
-  };
 }
 
 // ---------- Seleksi ----------
 export function dengarSeleksi(cb: (m: Map<string, SeleksiStatusDoc>) => void): Unsubscribe {
-  const emitLocal = () =>
-    cb(new Map(Object.entries(readLocalRecord<SeleksiStatusDoc>(LOCAL_SELEKSI_KEY))));
-  const unsubLocal = addChannelListener("seleksi", emitLocal);
-  const db = dbOrNull();
-  if (!db) {
-    emitLocal();
-    return unsubLocal;
-  }
-  const unsubSnap = onSnapshot(
-    collection(db, KOLEKSI.seleksi),
-    (s) => {
-      const merged = readLocalRecord<SeleksiStatusDoc>(LOCAL_SELEKSI_KEY);
-      s.docs.forEach((d) => {
-        merged[d.id] = d.data() as SeleksiStatusDoc;
-      });
-      writeLocalJson(LOCAL_SELEKSI_KEY, merged);
-      cb(new Map(Object.entries(merged)));
-    },
-    (err) => {
-      console.warn("[dengarSeleksi]", err);
-      emitLocal();
-    },
+  const loadMap = () => new Map(Object.entries(readLocalRecord<SeleksiStatusDoc>(LOCAL_SELEKSI_KEY)));
+  return subscribeSharedStream(
+    seleksiStream,
+    loadMap,
+    "seleksi",
+    loadMap,
+    (db, publish) =>
+      onSnapshot(
+        collection(db, KOLEKSI.seleksi),
+        (s) => {
+          if (s.docs.length === 0) return;
+          const next = new Map(seleksiStream.value);
+          s.docs.forEach((d) => next.set(d.id, d.data() as SeleksiStatusDoc));
+          if (!s.metadata.fromCache) writeLocalJson(LOCAL_SELEKSI_KEY, Object.fromEntries(next));
+          publish(next);
+        },
+        (err) => console.warn("[dengarSeleksi]", err),
+      ),
+    cb,
   );
-  return () => {
-    unsubLocal();
-    unsubSnap();
-  };
 }
 
 function updateSeleksiLocal(
@@ -749,34 +811,29 @@ export function dengarKonseling(cb: (k: KonselingDoc[]) => void, hanyaUmum = fal
     list
       .filter((k) => !hanyaUmum || k.kerahasiaan === "umum")
       .sort((a, b) => toMillisSafe(b.tanggal) - toMillisSafe(a.tanggal));
-
-  const emitLocal = () => cb(filterSort(readLocalJson<KonselingDoc[]>(LOCAL_KONSELING_KEY, [])));
-  const unsubLocal = addChannelListener("konseling", emitLocal);
-  const db = dbOrNull();
-  if (!db) {
-    emitLocal();
-    return unsubLocal;
-  }
-  const base = collection(db, KOLEKSI.konseling);
-  const q = hanyaUmum ? query(base, where("kerahasiaan", "==", "umum")) : base;
-  const unsubSnap = onSnapshot(
-    q,
-    (s) => {
-      const list = s.docs.map((d) => ({ id: d.id, ...(d.data() as KonselingDoc) }));
-      if (list.length > 0 && !hanyaUmum) {
-        writeLocalJson(LOCAL_KONSELING_KEY, list);
-      }
-      cb(list.length > 0 ? filterSort(list) : filterSort(readLocalJson<KonselingDoc[]>(LOCAL_KONSELING_KEY, [])));
+  const stream = hanyaUmum ? konselingUmumStream : konselingAllStream;
+  const loadList = () => filterSort(readLocalJson<KonselingDoc[]>(LOCAL_KONSELING_KEY, []));
+  return subscribeSharedStream(
+    stream,
+    loadList,
+    "konseling",
+    loadList,
+    (db, publish) => {
+      const base = collection(db, KOLEKSI.konseling);
+      const q = hanyaUmum ? query(base, where("kerahasiaan", "==", "umum")) : base;
+      return onSnapshot(
+        q,
+        (s) => {
+          if (s.docs.length === 0) return;
+          const list = s.docs.map((d) => ({ id: d.id, ...(d.data() as KonselingDoc) }));
+          if (!hanyaUmum && !s.metadata.fromCache) writeLocalJson(LOCAL_KONSELING_KEY, list);
+          publish(filterSort(list));
+        },
+        (err) => console.warn("[dengarKonseling]", err),
+      );
     },
-    (err) => {
-      console.warn("[dengarKonseling]", err);
-      emitLocal();
-    },
+    cb,
   );
-  return () => {
-    unsubLocal();
-    unsubSnap();
-  };
 }
 
 export async function simpanRuang(r: Omit<RuangTersimpanDoc, "id">) {
@@ -882,33 +939,26 @@ export async function ambilPersetujuan(siswaId: string) {
 }
 
 export function dengarPersetujuan(cb: (m: Map<string, PersetujuanDoc>) => void): Unsubscribe {
-  const emitLocal = () =>
-    cb(new Map(Object.entries(readLocalRecord<PersetujuanDoc>(LOCAL_PERSETUJUAN_KEY))));
-  const unsubLocal = addChannelListener("persetujuan", emitLocal);
-  const db = dbOrNull();
-  if (!db) {
-    emitLocal();
-    return unsubLocal;
-  }
-  const unsubSnap = onSnapshot(
-    collection(db, KOLEKSI.persetujuan),
-    (s) => {
-      const merged = readLocalRecord<PersetujuanDoc>(LOCAL_PERSETUJUAN_KEY);
-      s.docs.forEach((d) => {
-        merged[d.id] = d.data() as PersetujuanDoc;
-      });
-      writeLocalJson(LOCAL_PERSETUJUAN_KEY, merged);
-      cb(new Map(Object.entries(merged)));
-    },
-    (err) => {
-      console.warn("[dengarPersetujuan]", err);
-      emitLocal();
-    },
+  const loadMap = () => new Map(Object.entries(readLocalRecord<PersetujuanDoc>(LOCAL_PERSETUJUAN_KEY)));
+  return subscribeSharedStream(
+    persetujuanStream,
+    loadMap,
+    "persetujuan",
+    loadMap,
+    (db, publish) =>
+      onSnapshot(
+        collection(db, KOLEKSI.persetujuan),
+        (s) => {
+          if (s.docs.length === 0) return;
+          const next = new Map(persetujuanStream.value);
+          s.docs.forEach((d) => next.set(d.id, d.data() as PersetujuanDoc));
+          if (!s.metadata.fromCache) writeLocalJson(LOCAL_PERSETUJUAN_KEY, Object.fromEntries(next));
+          publish(next);
+        },
+        (err) => console.warn("[dengarPersetujuan]", err),
+      ),
+    cb,
   );
-  return () => {
-    unsubLocal();
-    unsubSnap();
-  };
 }
 
 export async function setKodeProdi(
@@ -916,7 +966,7 @@ export async function setKodeProdi(
   kodeRiasec: string,
   sumber: "otomatis" | "manual",
 ) {
-  const map = getCachedProdiOverrides();
+  const map = new Map(getCachedProdiOverrides());
   map.set(prodiId, { kodeRiasec, kodeRiasecSumber: sumber });
   saveCachedProdiOverrides(map);
   notifyChannel("prodi");
@@ -929,7 +979,7 @@ export async function setKodeProdi(
 export async function setKodeProdiBatch(
   entries: { prodiId: string; kodeRiasec: string; sumber: "otomatis" | "manual" }[],
 ) {
-  const map = getCachedProdiOverrides();
+  const map = new Map(getCachedProdiOverrides());
   for (const e of entries) {
     map.set(e.prodiId, { kodeRiasec: e.kodeRiasec, kodeRiasecSumber: e.sumber });
   }
@@ -952,36 +1002,34 @@ export async function setKodeProdiBatch(
 }
 
 export function dengarKodeProdi(cb: (m: Map<string, KodeProdiOverride>) => void): Unsubscribe {
-  const emitLocal = () => cb(getCachedProdiOverrides());
-  const unsubLocal = addChannelListener("prodi", emitLocal);
-  const db = dbOrNull();
-  if (!db) {
-    emitLocal();
-    return unsubLocal;
-  }
-  const unsubSnap = onSnapshot(
-    collection(db, KOLEKSI.prodi),
-    (s) => {
-      const merged = getCachedProdiOverrides();
-      s.docs.forEach((d) => {
-        const data = d.data() as Partial<KodeProdiOverride>;
-        if (data.kodeRiasec) {
-          merged.set(d.id, {
-            kodeRiasec: data.kodeRiasec,
-            kodeRiasecSumber: data.kodeRiasecSumber ?? "otomatis",
+  return subscribeSharedStream(
+    prodiKodeStream,
+    getCachedProdiOverrides,
+    "prodi",
+    getCachedProdiOverrides,
+    (db, publish) =>
+      onSnapshot(
+        collection(db, KOLEKSI.prodi),
+        (s) => {
+          if (s.docs.length === 0) return;
+          const next = new Map(getCachedProdiOverrides());
+          s.docs.forEach((d) => {
+            const data = d.data() as Partial<KodeProdiOverride>;
+            if (data.kodeRiasec) {
+              next.set(d.id, {
+                kodeRiasec: data.kodeRiasec,
+                kodeRiasecSumber: data.kodeRiasecSumber ?? "otomatis",
+              });
+            }
           });
-        }
-      });
-      saveCachedProdiOverrides(merged);
-      cb(merged);
-    },
-    (err) => {
-      console.warn("[dengarKodeProdi]", err);
-      emitLocal();
-    },
+          prodiOverrideMemCache = next;
+          if (!s.metadata.fromCache) {
+            writeLocalJson(LOCAL_PRODI_KEY, Object.fromEntries(next), true);
+          }
+          publish(next);
+        },
+        (err) => console.warn("[dengarKodeProdi]", err),
+      ),
+    cb,
   );
-  return () => {
-    unsubLocal();
-    unsubSnap();
-  };
 }

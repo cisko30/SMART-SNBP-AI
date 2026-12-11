@@ -12,6 +12,7 @@ import {
   type JurusanPTN,
   type Siswa,
   type PTN,
+  type AlumniItem,
 } from "./data";
 import { rataTKA } from "./tka";
 import { skorKongruensi } from "./riasec";
@@ -215,6 +216,7 @@ export function getRekap(persenEligible = 40): RekapSiswa[] {
 
 export function resetRekapCache() {
   cache.clear();
+  alumniCache.clear();
 }
 
 subscribeSiswa(() => {
@@ -270,21 +272,55 @@ function logistic(x: number) {
   return 1 / (1 + Math.exp(-x));
 }
 
-function hitungRekamAlumni(ptn: PTN | undefined, ptnId: string) {
+interface AlumniRekamSummary {
+  total: number;
+  snbpCount: number;
+  spanCount: number;
+  raporCount: number;
+  snbtCount: number;
+  mandiriCount: number;
+  snbpEquivalent: number;
+}
+
+const alumniCache = new Map<string, AlumniRekamSummary>();
+let alumniIndexedRef: AlumniItem[] | null = null;
+let alumniByKey = new Map<string, AlumniItem[]>();
+
+function ensureAlumniIndex() {
+  if (alumniIndexedRef === ALUMNI && alumniByKey.size > 0) return;
+  alumniIndexedRef = ALUMNI;
+  alumniByKey = new Map();
+  for (const a of ALUMNI) {
+    const k = a.ptn.toLowerCase().trim();
+    const arr = alumniByKey.get(k);
+    if (arr) arr.push(a);
+    else alumniByKey.set(k, [a]);
+  }
+}
+
+function hitungRekamAlumni(ptn: PTN | undefined, ptnId: string): AlumniRekamSummary {
   const s = (ptn?.singkatan ?? "").toLowerCase().trim();
   const n = (ptn?.nama ?? "").toLowerCase().trim();
   const idLow = ptnId.toLowerCase().trim();
-  const list = ALUMNI.filter((a) => {
-    const ap = a.ptn.toLowerCase().trim();
-    return (s && ap === s) || (n && ap === n) || ap === idLow;
-  });
+  const cacheKey = `${idLow}|${s}|${n}`;
+  const cached = alumniCache.get(cacheKey);
+  if (cached) return cached;
+
+  ensureAlumniIndex();
+  const seen = new Set<AlumniItem>();
+  for (const key of [s, n, idLow]) {
+    if (!key) continue;
+    for (const a of alumniByKey.get(key) ?? []) {
+      seen.add(a);
+    }
+  }
 
   let snbpCount = 0;
   let spanCount = 0;
   let snbtCount = 0;
   let mandiriCount = 0;
 
-  for (const a of list) {
+  for (const a of seen) {
     const j = a.jalur.toUpperCase();
     if (j.includes("SNBP")) snbpCount++;
     else if (j.includes("SPAN")) spanCount++;
@@ -294,9 +330,8 @@ function hitungRekamAlumni(ptn: PTN | undefined, ptnId: string) {
 
   // Jalur rapor (SNBP/SPAN) memberi bukti langsung Indeks Sekolah; SNBT/Mandiri hanya konteks sekunder.
   const snbpEquivalent = snbpCount * 1.0 + spanCount * 0.7 + snbtCount * 0.35 + mandiriCount * 0.1;
-  return {
-    list,
-    total: list.length,
+  const out: AlumniRekamSummary = {
+    total: seen.size,
     snbpCount,
     spanCount,
     raporCount: snbpCount + spanCount,
@@ -304,6 +339,8 @@ function hitungRekamAlumni(ptn: PTN | undefined, ptnId: string) {
     mandiriCount,
     snbpEquivalent,
   };
+  alumniCache.set(cacheKey, out);
+  return out;
 }
 
 export function kategoriOf(p: number): Kategori {
@@ -801,12 +838,20 @@ export const KLUSTER_PRODI: { nama: string; keywords: string[] }[] = [
   },
 ];
 
+const klusterCache = new Map<string, string>();
 export function klusterOf(prodiNama: string): string {
+  const hit = klusterCache.get(prodiNama);
+  if (hit !== undefined) return hit;
   const low = prodiNama.toLowerCase();
+  let res = "Umum";
   for (const k of KLUSTER_PRODI) {
-    if (k.keywords.some((w) => low.includes(w))) return k.nama;
+    if (k.keywords.some((w) => low.includes(w))) {
+      res = k.nama;
+      break;
+    }
   }
-  return "Umum";
+  klusterCache.set(prodiNama, res);
+  return res;
 }
 
 export interface RekomendasiAlternatif {
@@ -1278,14 +1323,19 @@ export interface RekomendasiKampusLain {
   isJabar: boolean;
 }
 
+const normNamaProdiCache = new Map<string, string>();
 function normalizeNamaProdi(nama: string): string {
-  return nama
+  const hit = normNamaProdiCache.get(nama);
+  if (hit !== undefined) return hit;
+  const out = nama
     .toLowerCase()
     .replace(/\([^)]*\)/g, " ")
     .replace(/\bkampus\b.*$/i, " ")
     .replace(/[^a-z0-9 ]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+  normNamaProdiCache.set(nama, out);
+  return out;
 }
 
 /**
@@ -1321,10 +1371,7 @@ export function rekomendasiKampusLain(
       const normTarget = normalizeNamaProdi(p.nama);
       const samaPersis = normTarget === normAsal;
       const hasil = prediksi(rekap, p, undefined, undefined, "2");
-      const ptnKey = ptn.singkatan.toLowerCase();
-      const jumlahAlumni = ALUMNI.filter(
-        (a) => (a.ptn.toLowerCase() === ptnKey || a.ptn.toLowerCase() === p.ptnId.toLowerCase()) && a.jalur === "SNBP",
-      ).length;
+      const jumlahAlumni = hitungRekamAlumni(ptn, p.ptnId).snbpCount;
       return {
         prodi: p,
         ptn,

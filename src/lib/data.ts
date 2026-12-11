@@ -327,8 +327,11 @@ let deletedIds: Set<string> = new Set();
 let siswaVersion = 0;
 const siswaListeners = new Set<() => void>();
 
+let ptnIndexMap: Map<string, PTN> | null = null;
+
 function notifySiswa() {
   siswaVersion += 1;
+  ptnIndexMap = null;
   siswaListeners.forEach((fn) => fn());
 }
 
@@ -1250,7 +1253,10 @@ export function getProdiByPtn(ptnId: string): JurusanPTN[] {
 }
 
 export function ptnById(id: string) {
-  return PTN_LIST.find((p) => p.id === id);
+  if (!ptnIndexMap) {
+    ptnIndexMap = new Map(PTN_LIST.map((p) => [p.id, p]));
+  }
+  return ptnIndexMap.get(id);
 }
 
 /**

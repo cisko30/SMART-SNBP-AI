@@ -322,7 +322,10 @@ function HalamanPTN() {
   const [halaman, setHalaman] = useState(1);
   const [perHalaman, setPerHalaman] = useState<number>(50);
 
-  const provinsiList = [...new Set(PTN_LIST.map((p) => p.provinsi))];
+  const provinsiList = useMemo(() => {
+    void masterVer;
+    return [...new Set(PTN_LIST.map((p) => p.provinsi))];
+  }, [masterVer]);
 
   // Reset ke halaman 1 saat filter berubah
   useEffect(() => {
@@ -334,23 +337,37 @@ function HalamanPTN() {
     return financeMap.get(p.id) ?? defaultFinanceOfProdi(p, ptn, k);
   };
 
-  // Aggregated Stats
+  // Aggregated Stats (sekali iterasi agar tidak mengulang loop ribuan prodi di setiap render)
   const stats = useMemo(() => {
     const totalProdi = masterVer >= 0 ? PRODI_LIST.length : 0;
-    const avgGradeSekarang =
-      PRODI_LIST.reduce((acc, p) => acc + p.gradeSekarang, 0) / (totalProdi || 1);
-    const avgGradeLalu =
-      PRODI_LIST.reduce((acc, p) => acc + p.gradeLalu, 0) / (totalProdi || 1);
-    const totalPeminatSekarang = PRODI_LIST.reduce((acc, p) => acc + p.peminatSekarang, 0);
-    const totalPeminatLalu = PRODI_LIST.reduce((acc, p) => acc + p.peminatLalu, 0);
-    const trenTotalPeminat = ((totalPeminatSekarang - totalPeminatLalu) / (totalPeminatLalu || 1)) * 100;
+    let sumGradeS = 0;
+    let sumGradeL = 0;
+    let sumPemS = 0;
+    let sumPemL = 0;
+    let saintekCount = 0;
+    let soshumCount = 0;
+    for (const p of PRODI_LIST) {
+      sumGradeS += p.gradeSekarang;
+      sumGradeL += p.gradeLalu;
+      sumPemS += p.peminatSekarang;
+      sumPemL += p.peminatLalu;
+      if (p.rumpun === "Saintek") saintekCount++;
+      else soshumCount++;
+    }
+    const avgGradeSekarang = sumGradeS / (totalProdi || 1);
+    const avgGradeLalu = sumGradeL / (totalProdi || 1);
+    const univCount = PTN_LIST.filter((p) => p.jenis === "Universitas").length;
+    const trenTotalPeminat = ((sumPemS - sumPemL) / (sumPemL || 1)) * 100;
 
     return {
       totalProdi,
+      saintekCount,
+      soshumCount,
+      univCount,
       avgGradeSekarang: avgGradeSekarang.toFixed(1),
       avgGradeLalu: avgGradeLalu.toFixed(1),
-      avgPeminatSekarang: Math.round(totalPeminatSekarang / (totalProdi || 1)),
-      avgPeminatLalu: Math.round(totalPeminatLalu / (totalProdi || 1)),
+      avgPeminatSekarang: Math.round(sumPemS / (totalProdi || 1)),
+      avgPeminatLalu: Math.round(sumPemL / (totalProdi || 1)),
       trenTotalPeminat: trenTotalPeminat.toFixed(1),
     };
   }, [masterVer]);
@@ -398,7 +415,7 @@ function HalamanPTN() {
         }
         return 0;
       });
-  }, [deferredQ, jenis, rumpun, provinsi, sortBy]);
+  }, [deferredQ, jenis, rumpun, provinsi, sortBy, masterVer, hanyaCocokRiasec, siswaKodeRiasec, wajibKipk, maksUktJuta, financeMap, kodeOverrides]);
 
   const totalProdi = rows.length;
   const totalHalaman = Math.max(1, Math.ceil(totalProdi / perHalaman));
@@ -520,13 +537,13 @@ function HalamanPTN() {
         <StatCard
           label="Total Kampus PTN"
           value={PTN_LIST.length}
-          hint={`${PTN_LIST.filter((p) => p.jenis === "Universitas").length} Universitas & Institut`}
+          hint={`${stats.univCount} Universitas & Institut`}
           icon={<GraduationCap className="size-4" />}
         />
         <StatCard
           label="Total Program Studi"
           value={PRODI_LIST.length}
-          hint={`${PRODI_LIST.filter((p) => p.rumpun === "Saintek").length} Saintek · ${PRODI_LIST.filter((p) => p.rumpun === "Soshum").length} Soshum`}
+          hint={`${stats.saintekCount} Saintek · ${stats.soshumCount} Soshum`}
           tone="info"
           icon={<Building2 className="size-4" />}
         />

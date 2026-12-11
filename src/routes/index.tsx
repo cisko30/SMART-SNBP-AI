@@ -109,21 +109,40 @@ function Dashboard() {
     IPS: round(avg(ips.map((r) => r.perSemester?.find((p) => p.semester === s)?.nilai ?? r.perSemester?.[s - 1]?.nilai ?? 0))),
   }));
 
-  // Peluang & sebaran: prodi rekomendasi terbaik tiap siswa eligible (pool prodi prioritas regional & mitra alumni)
+  // Peluang & sebaran: prodi rekomendasi terbaik tiap siswa eligible (pool prodi prioritas regional & mitra alumni terkurasi)
   const kandidatPool = useMemo(() => {
     void dataVer;
     const ptnPrioritas = new Set([
       "polindra", "unpad", "itb", "ipb", "upi", "uinsgd", "uinsiber", "polban", "unsil",
-      "unsoed", "undip", "uns", "ugm", "ui", "ub", "unair"
+      "unsoed", "undip", "uns", "ugm", "ui", "ub", "unair",
     ]);
-    const pool = PRODI_LIST.filter((p) => ptnPrioritas.has(p.ptnId.toLowerCase()));
-    return pool.length >= 40 ? pool : PRODI_LIST.slice(0, 100);
+    const pick = (rumpun: "Saintek" | "Soshum") => {
+      const candidates = PRODI_LIST.filter(
+        (p) => p.rumpun === rumpun && ptnPrioritas.has(p.ptnId.toLowerCase()),
+      );
+      const source = candidates.length >= 20 ? candidates : PRODI_LIST.filter((p) => p.rumpun === rumpun);
+      // Ambil maksimal 28 prodi representatif beragam PTN agar slider & muatan awal sangat responsif
+      const perPtn = new Map<string, number>();
+      const picked: typeof source = [];
+      for (const p of source) {
+        const cnt = perPtn.get(p.ptnId) ?? 0;
+        if (cnt >= 2) continue;
+        perPtn.set(p.ptnId, cnt + 1);
+        picked.push(p);
+        if (picked.length >= 28) break;
+      }
+      return picked;
+    };
+    return {
+      Saintek: pick("Saintek"),
+      Soshum: pick("Soshum"),
+    };
   }, [dataVer]);
 
   const rekomendasi = useMemo(() => {
     return eligible.slice(0, 30).map((r) => {
       const rumpun = r.siswa.jurusan === "IPA" ? "Saintek" : "Soshum";
-      const kandidat = kandidatPool.filter((p) => p.rumpun === rumpun);
+      const kandidat = kandidatPool[rumpun];
       let best = { prodi: kandidat[0] ?? PRODI_LIST[0], peluang: 0 };
       for (const p of kandidat) {
         const h = prediksi(r, p);
