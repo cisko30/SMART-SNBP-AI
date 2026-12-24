@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils";
 import {
   TKA_MAPEL_WAJIB,
   evaluasiKelengkapanTKASnbp,
+  getSubtesSiswaTKA,
   getTKA,
   getTKAVersion,
   getTkaPredikat,
@@ -218,23 +219,26 @@ function HalamanTKA() {
             </p>
           </div>
           {!isSiswa && (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => tambahMapelWajibTKA(jurusan as "IPA" | "IPS")}
-              disabled={TKA_MAPEL_WAJIB.every((w) =>
-                mapels.some((m) => m.toLowerCase() === w.toLowerCase()),
-              )}
-              className="shrink-0"
-            >
-              <Plus className="size-3.5 mr-1" />
-              {TKA_MAPEL_WAJIB.every((w) =>
-                mapels.some((m) => m.toLowerCase() === w.toLowerCase()),
-              )
-                ? `3 Mapel Wajib ${jurusan} Aktif`
-                : `Tambahkan 3 Mapel Wajib ${jurusan}`}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Pill tone="success">Portal Siswa: TKA Aktif Ditampilkan</Pill>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => tambahMapelWajibTKA(jurusan as "IPA" | "IPS")}
+                disabled={TKA_MAPEL_WAJIB.every((w) =>
+                  mapels.some((m) => m.toLowerCase() === w.toLowerCase()),
+                )}
+                className="shrink-0"
+              >
+                <Plus className="size-3.5 mr-1" />
+                {TKA_MAPEL_WAJIB.every((w) =>
+                  mapels.some((m) => m.toLowerCase() === w.toLowerCase()),
+                )
+                  ? `3 Mapel Wajib ${jurusan} Aktif`
+                  : `Tambahkan 3 Mapel Wajib ${jurusan}`}
+              </Button>
+            </div>
           )}
         </div>
       </div>
@@ -292,7 +296,7 @@ function HalamanTKA() {
                     ))}
                     <th className="px-3 py-2.5">Rata-rata</th>
                     <th className="px-3 py-2.5">Kelengkapan</th>
-                    <th className="px-3 py-2.5">Status</th>
+                    <th className="px-3 py-2.5">Status Eligible</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -363,7 +367,7 @@ function HalamanTKA() {
                           {showEligible ? (
                             <EligibleBadge status={r.eligible} />
                           ) : (
-                            <Pill tone="muted">Disembunyikan</Pill>
+                            <Pill tone="muted">Eligible Disembunyikan</Pill>
                           )}
                         </td>
 
@@ -595,7 +599,10 @@ function NilaiCell({
 
 function NilaiTKASiswaMandiri({ session }: { session: UserSession }) {
   const [ver, setVer] = useState(getTKAVersion());
-  useEffect(() => subscribeTKA(() => setVer(getTKAVersion())), []);
+  useEffect(() => {
+    loadTKA();
+    return subscribeTKA(() => setVer(getTKAVersion()));
+  }, []);
 
   const myRekap = useMemo(() => {
     return (
@@ -606,22 +613,13 @@ function NilaiTKASiswaMandiri({ session }: { session: UserSession }) {
 
   const s = myRekap.siswa;
   const jurusan = (s.jurusan || "IPA") as "IPA" | "IPS";
-  const mapels = useMemo(() => (ver >= 0 ? tkaMapelOf(jurusan) : []), [jurusan, ver]);
   const rowNilai = useMemo(() => (ver >= 0 ? getTKA(s.id) : {}), [s.id, ver]);
   const rata = useMemo(() => (ver >= 0 ? rataTKA(s.id, jurusan) : null), [s.id, jurusan, ver]);
 
-  const mapelsTampil = useMemo(() => {
-    const wajibSet = new Set(TKA_MAPEL_WAJIB.map((w) => w.toLowerCase()));
-    const diisi = Object.keys(rowNilai).filter((k) => typeof rowNilai[k] === "number");
-    if (diisi.length === 0) return mapels;
-    const hasil: string[] = [...TKA_MAPEL_WAJIB];
-    for (const m of [...mapels, ...diisi]) {
-      if (!wajibSet.has(m.toLowerCase()) && typeof rowNilai[m] === "number" && !hasil.includes(m)) {
-        hasil.push(m);
-      }
-    }
-    return hasil;
-  }, [mapels, rowNilai]);
+  const mapelsTampil = useMemo(
+    () => (ver >= 0 ? getSubtesSiswaTKA(s.id, jurusan) : []),
+    [s.id, jurusan, ver],
+  );
 
   const terisiCount = mapelsTampil.filter((m) => typeof rowNilai[m] === "number").length;
   const highest = mapelsTampil.reduce((max, m) => {

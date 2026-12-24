@@ -67,10 +67,12 @@ import {
   TKA_MAPEL_WAJIB,
   applyCloudTKA,
   evaluasiKelengkapanTKASnbp,
+  getSubtesSiswaTKA,
   getTKA,
   getTkaPredikat,
   mapelBelumTerisi,
   rataTKA,
+  tkaMapelOf,
   validasiNilaiTKA,
 } from "../tka";
 import { DKHTKA_2026_NILAI } from "@/data/tka-dkhtka-2026";
@@ -1045,5 +1047,13 @@ describe("dataset resmi TKA Kemendikdasmen DKHTKA 2026 (_0218_2412202681011.pdf)
     const baselineIrt = estimasiBaselineNonTo(90.6, 575.28);
     expect(baselineIrt.estimasiIrt).toBeGreaterThanOrEqual(410);
     expect(baselineIrt.estimasiIrt).toBeLessThanOrEqual(750);
+
+    expect(getSubtesSiswaTKA("S044", "IPA")).toEqual([
+      ...TKA_MAPEL_WAJIB,
+      "Kimia",
+      "Biologi",
+    ]);
+    expect(getSubtesSiswaTKA("S044", "IPA")).toHaveLength(5);
+    expect(getSubtesSiswaTKA("siswa-tidak-ada", "IPA")).toEqual(tkaMapelOf("IPA"));
   });
 });

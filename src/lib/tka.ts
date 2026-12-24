@@ -269,6 +269,22 @@ function getActiveConfiguredMapels(jurusan: Jurusan, row: Record<string, number>
   return [...primary, ...extra];
 }
 
+/** Mengembalikan urutan mata uji TKA seorang siswa: 3 Mapel Wajib + Mapel Pilihan yang diisi (atau default jurusan bila kosong). */
+export function getSubtesSiswaTKA(siswaId: string, jurusan: Jurusan): string[] {
+  const row = getTKA(siswaId);
+  const wajibSet = new Set(TKA_MAPEL_WAJIB.map((w) => w.toLowerCase()));
+  const diisi = Object.keys(row).filter((k) => typeof row[k] === "number");
+  const jurusanMapels = tkaMapelOf(jurusan);
+  if (diisi.length === 0) return jurusanMapels;
+  const hasil: string[] = [...TKA_MAPEL_WAJIB];
+  for (const m of [...jurusanMapels, ...diisi]) {
+    if (!wajibSet.has(m.toLowerCase()) && typeof row[m] === "number" && !hasil.includes(m)) {
+      hasil.push(m);
+    }
+  }
+  return hasil;
+}
+
 export function rataTKA(siswaId: string, jurusan: Jurusan) {
   const row = getTKA(siswaId);
   const subtes = getActiveConfiguredMapels(jurusan, row);

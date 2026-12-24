@@ -30,6 +30,7 @@ import {
 } from "recharts";
 import { AppShell } from "@/components/AppShell";
 import { ImportNilaiPanel } from "@/components/ImportNilaiPanel";
+import { TkaStudentCard } from "@/components/TkaStudentCard";
 import { EligibleBadge, PageHeader, Panel, Pill, StatCard } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -739,6 +740,9 @@ function TranskripNilaiSiswaMandiri({
           hint="Memenuhi Kriteria Ketuntasan Minimal"
         />
       </div>
+
+      {/* Ringkasan & Rincian Nilai TKA Resmi DKHTKA 2026 Siswa */}
+      <TkaStudentCard siswaId={s.id} jurusan={s.jurusan} className="mb-6" />
 
       {/* Grafik Tren Nilai Per Semester */}
       <Panel

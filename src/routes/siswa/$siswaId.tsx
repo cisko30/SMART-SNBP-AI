@@ -37,6 +37,7 @@ import {
 } from "recharts";
 import { AppShell } from "@/components/AppShell";
 import { EligibleBadge, KategoriBadge, PageHeader, Panel, Pill, StatCard } from "@/components/kit";
+import { TkaStudentCard } from "@/components/TkaStudentCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getRekap, getRekapVersion, prediksi, rataMapel, subscribeRekap } from "@/lib/analysis";
@@ -658,6 +659,8 @@ function DetailSiswa() {
               </table>
             </div>
           </Panel>
+
+          <TkaStudentCard siswaId={s.id} jurusan={s.jurusan} showLinkTka={isSiswa} />
 
           <div className="grid gap-5 lg:grid-cols-2">
             <Panel title="Rekomendasi Jurusan & PTN dari AI">
