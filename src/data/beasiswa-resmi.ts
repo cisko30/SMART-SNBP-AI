@@ -3,6 +3,9 @@
 // BUMN/korporasi resmi, PTS terakreditasi, serta pemerintah negara tujuan.
 // TIDAK mencantumkan program tidak resmi atau berbayar di muka (anti-penipuan).
 
+import { formatLocalISODate, getActiveCycleYears } from "@/lib/jadwal";
+import type { BeasiswaDynamicOverride, LivePortalProbeResult } from "@/types/v3";
+
 export type KategoriBeasiswa =
   | "Pemerintah Pusat"
   | "Pemda Jabar / Zakat / NU"
@@ -38,6 +41,21 @@ export interface BeasiswaResmi {
   portalResmiUrl: string;
   /** Kriteria kecocokan cepat untuk routing BK & siswa */
   cocokUntuk: string[];
+  /** Bulan pembukaan umum (1-12) untuk deteksi otomatis status siklus tahunan */
+  openMonths?: number[];
+}
+
+export interface ResolvedBeasiswa extends BeasiswaResmi {
+  siklusLabel: string;
+  statusTerbaru: "dibuka" | "segera" | "tutup" | "pantau";
+  statusBadgeLabel: string;
+  mulaiISO?: string;
+  selesaiISO?: string;
+  catatanPembaruan?: string;
+  sumberVerifikasi?: string;
+  updatedAt?: string;
+  portalProbe?: LivePortalProbeResult;
+  adaPembaruanCloud: boolean;
 }
 
 export interface PtsMitraResmi {
@@ -47,6 +65,8 @@ export interface PtsMitraResmi {
   klusterUnggulan: string;
   terimaKipk: boolean;
   jalurBeasiswa: string[];
+  jalurMasukResmi?: string[];
+  aturanKhusus?: string;
   jejakAlumniKaplongan?: string;
   portalPmbUrl: string;
 }
@@ -61,20 +81,20 @@ export const BEASISWA_RESMI: BeasiswaResmi[] = [
     tahap: "Kelas XII / Camaba",
     sifatJaminan: "Full Funding (UKT + Biaya Hidup)",
     ringkasanManfaat:
-      "Pembebasan penuh biaya pendaftaran UTBK/seleksi & UKT/SPP (maks. 8 sem S1/D4, 6 sem D3) + Bantuan Biaya Hidup 5 klaster BPS: Rp800 rb, Rp950 rb, Rp1,1 jt, Rp1,25 jt, hingga Rp1,4 jt per bulan.",
+      "Pembebasan penuh biaya pendaftaran UTBK (Rp200.000) & seleksi + UKT/SPP (maks. 8 sem S1/D4, 6 sem D3) + Bantuan Biaya Hidup 5 klaster BPS: Rp800 rb, Rp950 rb, Rp1,1 jt, Rp1,25 jt, hingga Rp1,4 jt per bulan.",
     syaratUtama: [
-      "Lulusan SMA/SMK/MA maksimal 2 tahun terakhir dan lulus seleksi masuk PTN/PTS terakreditasi.",
-      "Prioritas DTKS / P3KE / pemegang KIP Sekolah / KKS, atau pendapatan kotor gabungan orang tua maksimal Rp4.000.000/bulan (atau Rp750.000/anggota keluarga) dibuktikan SKTM.",
+      "Lulusan SMA/SMK/MA maksimal 2 tahun terakhir dan lulus seleksi masuk PTN/PTS pada prodi terakreditasi resmi.",
+      "Prioritas penerima terdata di DTSEN (Data Tunggal Sosial dan Ekonomi Nasional) maksimal Desil 4 BPS / pemegang KIP Sekolah / KKS, atau pendapatan kotor gabungan orang tua maksimal setara UMP / ≤ Rp4.000.000/bulan (atau Rp750.000/anggota keluarga) dengan SKTM & verifikasi kampus.",
     ],
     dokumenWajib: [
       "NISN, NPSN, NIK valid",
-      "Kartu KIP / KKS / Data DTKS atau Surat Keterangan Tidak Mampu (SKTM)",
+      "Status DTSEN Desil 1–4 / Kartu KIP / KKS atau SKTM",
       "Slip penghasilan orang tua & rekening listrik/foto rumah",
     ],
-    estimasiJadwal: "Februari – Oktober (sinkron SNBP, SNBT, Mandiri & PTS)",
+    estimasiJadwal: "Februari – Oktober (sinkron SNBP, SNBT, Mandiri PTN & Mandiri PTS)",
     bisaDobel: false,
     catatanPenting:
-      "Jaminan biaya paling luas bagi siswa kurang mampu yang lolos SNBP/SNBT/Mandiri PTN maupun PTS mitra. Tidak boleh didobel beasiswa APBN/APBD biaya kuliah lain.",
+      "Memiliki akun KIP-K belum otomatis menjadi penerima; wajib lolos seleksi PTN/PTS mitra dan lolos verifikasi ekonomi kampus. Tidak berlaku untuk dobel beasiswa APBN/APBD biaya kuliah lain.",
     portalResmiUrl: "https://kip-kuliah.kemdiktisaintek.go.id",
     cocokUntuk: ["Ekonomi / DTKS", "SNBP", "SNBT", "Mandiri", "PTS"],
   },
@@ -516,6 +536,8 @@ export const PTS_MITRA_RESMI: PtsMitraResmi[] = [
     klusterUnggulan: "Informatika, Rekayasa Perangkat Lunak, Teknik Telekomunikasi, Bisnis Digital, DKV",
     terimaKipk: true,
     jalurBeasiswa: ["APERTI BUMN (Full/Parsial 8 Sem)", "KIP-Kuliah PTS", "Jalur Prestasi Akademik (JPA)"],
+    jalurMasukResmi: ["Rapor S1–S5 (JPA Tanpa Tes)", "Skor UTBK-SNBT", "CBT / USM Daring"],
+    aturanKhusus: "Anggota APERTI BUMN (wajib pilih maks 1 PT anggota pada batch beasiswa APERTI).",
     jejakAlumniKaplongan: "Ada jejak alumni SMA NU Kaplongan",
     portalPmbUrl: "https://smb.telkomuniversity.ac.id",
   },
@@ -526,6 +548,8 @@ export const PTS_MITRA_RESMI: PtsMitraResmi[] = [
     klusterUnggulan: "Teknik Perminyakan, Teknik Geologi/Geofisika, Manajemen, Komunikasi, Teknik Lingkungan",
     terimaKipk: true,
     jalurBeasiswa: ["APERTI BUMN", "KIP-Kuliah PTS", "Beasiswa Ekonomi / Prestasi UPER"],
+    jalurMasukResmi: ["Rapor S1–S5 Tanpa Tes", "Nilai UTBK-SNBT", "Ujian Masuk CBT UPER"],
+    aturanKhusus: "Anggota APERTI BUMN (pilih hanya 1 PT anggota saat mendaftar beasiswa APERTI).",
     jejakAlumniKaplongan: "Ada jejak alumni SMA NU Kaplongan",
     portalPmbUrl: "https://pmb.universitaspertamina.ac.id",
   },
@@ -536,6 +560,8 @@ export const PTS_MITRA_RESMI: PtsMitraResmi[] = [
     klusterUnggulan: "Kedokteran, Farmasi, Keperawatan, Hubungan Internasional, Ilmu Pemerintahan, Teknik",
     terimaKipk: true,
     jalurBeasiswa: ["Beasiswa Hafizh (min. 5 juz bebas biaya studi)", "KIP-Kuliah PTS", "Beasiswa Prestasi Rapor/Lomba"],
+    jalurMasukResmi: ["PNUAN / Rapor Tanpa Tes", "Skor UTBK-SNBT", "CBT Khusus Kedokteran & Reguler"],
+    aturanKhusus: "Prodi Kedokteran (FK) wajib lulusan IPA/Sains murni, tes CBT sains, kesehatan, bebas buta warna & MMPI (standar LAM-PTKes).",
     jejakAlumniKaplongan: "Ada jejak alumni SMA NU Kaplongan",
     portalPmbUrl: "https://admisi.umy.ac.id",
   },
@@ -546,6 +572,8 @@ export const PTS_MITRA_RESMI: PtsMitraResmi[] = [
     klusterUnggulan: "Hukum, Ekonomi & Akuntansi, Psikologi, Informatika, Arsitektur, Farmasi, Kedokteran",
     terimaKipk: true,
     jalurBeasiswa: ["KIP-Kuliah UII (Bebas UKA/UKK + Hidup)", "Beasiswa Hafiz/Santri Pondok", "Beasiswa Atlet & Seni"],
+    jalurMasukResmi: ["PSB Rapor / Prestasi", "Skor UTBK-SNBT", "CBT Daring / Kampus"],
+    aturanKhusus: "Prodi Kedokteran wajib jurusan sains/IPA, ujian CBT khusus FK, tes kesehatan & psikotes.",
     jejakAlumniKaplongan: "Ada jejak alumni SMA NU Kaplongan",
     portalPmbUrl: "https://pmb.uii.ac.id",
   },
@@ -556,6 +584,8 @@ export const PTS_MITRA_RESMI: PtsMitraResmi[] = [
     klusterUnggulan: "Kedokteran, Hukum, Manajemen, Akuntansi, Pendidikan Matematika/Bahasa, Teknik Sipil",
     terimaKipk: true,
     jalurBeasiswa: ["Beasiswa Tahfidz Qur'an (10–30 Juz)", "Beasiswa Prestasi Yayasan YPSGJ", "KIP-Kuliah"],
+    jalurMasukResmi: ["PMDK Rapor S1–S5", "Skor UTBK-SNBT (Non-FK)", "CBT Mandiri Kampus"],
+    aturanKhusus: "FK UGJ mengikuti aturan ketat KKI/LAM-PTKes (peminatan IPA, CBT, bebas buta warna, MMPI & uji kesehatan).",
     jejakAlumniKaplongan: "Kampus mitra regional terdekat & banyak alumni",
     portalPmbUrl: "https://ugj.ac.id",
   },
@@ -566,6 +596,7 @@ export const PTS_MITRA_RESMI: PtsMitraResmi[] = [
     klusterUnggulan: "Teknik Perminyakan, Keselamatan & Kesehatan Kerja (K3), Fire & Safety, Teknik Lingkungan",
     terimaKipk: true,
     jalurBeasiswa: ["KIP-Kuliah Kemdiktisaintek", "Beasiswa Internal Yayasan & Prestasi Lokal"],
+    jalurMasukResmi: ["Jalur Rapor & Prestasi", "Tes Potensi Akademik / CBT"],
     jejakAlumniKaplongan: "Banyak alumni SMA NU Kaplongan di Indramayu",
     portalPmbUrl: "https://pmb.itpb.ac.id",
   },
@@ -576,6 +607,7 @@ export const PTS_MITRA_RESMI: PtsMitraResmi[] = [
     klusterUnggulan: "Hukum, Manajemen, Kesehatan Masyarakat, Keguruan/FKIP, Teknik, Pertanian",
     terimaKipk: true,
     jalurBeasiswa: ["KIP-Kuliah Kemdiktisaintek", "Beasiswa Ranking Kelas, Tahfidz, & Anak Guru"],
+    jalurMasukResmi: ["Jalur Rapor / Prestasi", "Skor UTBK", "Tes Masuk Reguler"],
     jejakAlumniKaplongan: "Banyak alumni SMA NU Kaplongan",
     portalPmbUrl: "https://pmb.unwir.ac.id",
   },
@@ -586,25 +618,140 @@ export const PTS_MITRA_RESMI: PtsMitraResmi[] = [
     klusterUnggulan: "Ilmu Keperawatan, Profesi Ners, Kebidanan, Kesehatan Masyarakat",
     terimaKipk: true,
     jalurBeasiswa: ["KIP-Kuliah Kesehatan", "Potongan Prestasi Rapor & Tahfidz"],
+    jalurMasukResmi: ["Jalur PMDP Rapor", "CBT & Tes Kesehatan/Tinggi Badan Keperawatan"],
     jejakAlumniKaplongan: "Banyak alumni jalur kesehatan di Indramayu",
     portalPmbUrl: "https://stikesindramayu.ac.id",
   },
 ];
 
+/** Bulan pembukaan umum (1–12) per beasiswa agar status siklus tahunan bergulir otomatis setiap tahun. */
+export const BEASISWA_OPEN_MONTHS: Record<string, number[]> = {
+  "kip-k-kemdiktisaintek": [2, 3, 4, 5, 6, 7, 8, 9, 10],
+  "kip-k-kemenag": [7, 8, 9],
+  "beasiswa-garuda": [1, 2, 3, 4, 5, 6, 11, 12],
+  "bib-kemenag-santri": [4, 5],
+  "beasiswa-unggulan-kemendikdasmen": [7, 8],
+  "jfls-jabar": [6, 7],
+  "baznas-santri-persiapan": [9, 10, 11, 12],
+  "nu-scholarship-pbnu": [3, 4, 5, 6],
+  "baznas-pemda-indramayu": [7, 8, 9],
+  "baznas-cendekia-bcb": [8, 9],
+  "beasiswa-bca-ppbp-ppti": [4, 5, 6, 7, 8, 9, 10],
+  "aperti-bumn": [5, 6],
+  "tanoto-teladan": [7, 8, 9],
+  "djarum-beasiswa-plus": [4, 5, 6],
+  "kse-dan-genbi-bi": [2, 3, 11],
+  "pertamina-sobat-bumi": [2, 3, 4],
+  "mext-gakubu-jepang": [4, 5],
+  "cgs-gks-turkiye-ln": [1, 2, 3, 4, 9, 10, 12],
+};
+
+function labelStatusBeasiswa(status: ResolvedBeasiswa["statusTerbaru"], isOverride: boolean): string {
+  switch (status) {
+    case "dibuka":
+      return isOverride ? "Dibuka Resmi (Terverifikasi)" : "Jadwal Buka Bulan Ini";
+    case "segera":
+      return "Segera Dibuka (≤1 Bulan)";
+    case "tutup":
+      return "Periode Lewat · Tunggu Siklus Baru";
+    default:
+      return "Masa Persiapan · Pantau Portal";
+  }
+}
+
 /**
- * Mengurutkan beasiswa resmi yang paling relevan bagi kondisi siswa & keluarga saat ini.
+ * Menggabungkan direktori dasar terverifikasi, penambahan beasiswa kustom, pembaruan real-time Firestore,
+ * serta hasil probe langsung portal resmi (.go.id / .or.id / .ac.id) menjadi daftar dinamis sesuai tanggal hari ini.
  */
-export function rekomendasiBeasiswaUntukSiswa(params: {
+export function resolveBeasiswaResmiList(params?: {
+  overrides?: Map<string, BeasiswaDynamicOverride> | Record<string, BeasiswaDynamicOverride>;
+  customItems?: BeasiswaResmi[];
+  probeMap?: Record<string, LivePortalProbeResult>;
+  now?: Date;
+}): ResolvedBeasiswa[] {
+  const now = params?.now ?? new Date();
+  const todayStr = formatLocalISODate(now);
+  const currentMonth = now.getMonth() + 1;
+  const nextMonth = currentMonth === 12 ? 1 : currentMonth + 1;
+  const { tahunPelajaran, startYear, endYear } = getActiveCycleYears(now);
+  const siklusLabel = `Siklus ${tahunPelajaran}`;
+
+  const ovMap =
+    params?.overrides instanceof Map
+      ? params.overrides
+      : new Map(Object.entries(params?.overrides ?? {}));
+
+  const combined = [...(params?.customItems ?? []), ...BEASISWA_RESMI];
+
+  return combined.map((base) => {
+    const ov = ovMap.get(base.id);
+    const probe = params?.probeMap?.[base.id];
+    const openMonths = base.openMonths ?? BEASISWA_OPEN_MONTHS[base.id] ?? [];
+
+    let statusTerbaru: ResolvedBeasiswa["statusTerbaru"] = "pantau";
+    let isExplicit = false;
+
+    if (ov?.mulaiISO && ov?.selesaiISO) {
+      isExplicit = true;
+      if (todayStr > ov.selesaiISO) statusTerbaru = "tutup";
+      else if (todayStr >= ov.mulaiISO) statusTerbaru = "dibuka";
+      else statusTerbaru = "segera";
+    } else if (ov?.statusPendaftaran) {
+      isExplicit = true;
+      statusTerbaru = ov.statusPendaftaran;
+    } else if (probe?.reachable && (probe.statusHint === "dibuka" || probe.statusHint === "segera")) {
+      statusTerbaru = probe.statusHint;
+    } else if (openMonths.includes(currentMonth)) {
+      statusTerbaru = "dibuka";
+    } else if (openMonths.includes(nextMonth)) {
+      statusTerbaru = "segera";
+    }
+
+    // Perbarui teks tahun statis agar otomatis menyesuaikan siklus aktif jika belum di-override manual
+    const jadwalAsli = ov?.estimasiJadwalBaru?.trim() || base.estimasiJadwal;
+    const jadwalDinamis = jadwalAsli.includes("202")
+      ? jadwalAsli
+      : `${jadwalAsli} · ${siklusLabel} (${startYear}/${endYear})`;
+
+    return {
+      ...base,
+      estimasiJadwal: jadwalDinamis,
+      ringkasanManfaat: ov?.ringkasanManfaatBaru?.trim() || base.ringkasanManfaat,
+      portalResmiUrl: ov?.portalResmiUrlBaru?.trim() || base.portalResmiUrl,
+      openMonths,
+      siklusLabel,
+      statusTerbaru,
+      statusBadgeLabel: labelStatusBeasiswa(statusTerbaru, isExplicit),
+      mulaiISO: ov?.mulaiISO,
+      selesaiISO: ov?.selesaiISO,
+      catatanPembaruan: ov?.catatanPembaruan,
+      sumberVerifikasi: ov?.sumberVerifikasi,
+      updatedAt: ov?.updatedAt,
+      portalProbe: probe,
+      adaPembaruanCloud: Boolean(ov),
+    };
+  });
+}
+
+/**
+ * Mengurutkan beasiswa resmi (mendukung list dinamis) yang paling relevan bagi kondisi siswa & keluarga saat ini.
+ */
+export function rekomendasiBeasiswaUntukSiswa<T extends BeasiswaResmi & { statusTerbaru?: ResolvedBeasiswa["statusTerbaru"] }>(params: {
   hasKipk?: boolean;
   rataRapor?: number;
   isPtkinTarget?: boolean;
   isVokasiOrKerja?: boolean;
   isLuarNegeri?: boolean;
-}): BeasiswaResmi[] {
-  const { hasKipk, rataRapor = 0, isPtkinTarget, isVokasiOrKerja, isLuarNegeri } = params;
-  return [...BEASISWA_RESMI].sort((a, b) => {
-    const score = (item: BeasiswaResmi) => {
+  list?: T[];
+}): T[] {
+  const { hasKipk, rataRapor = 0, isPtkinTarget, isVokasiOrKerja, isLuarNegeri, list } = params;
+  const source = (list ?? (BEASISWA_RESMI as T[]));
+  return [...source].sort((a, b) => {
+    const score = (item: T) => {
       let s = 0;
+      if (item.statusTerbaru === "dibuka") s += 3;
+      else if (item.statusTerbaru === "segera") s += 2;
+      else if (item.statusTerbaru === "tutup") s -= 4;
       if (item.tahap === "Kelas XII / Camaba" || item.tahap === "Persiapan PTN (Kelas XI–XII)") s += 3;
       if (hasKipk && item.cocokUntuk.includes("Ekonomi / DTKS")) s += 4;
       if (rataRapor >= 80 && item.cocokUntuk.includes("Prestasi / Nilai Tinggi")) s += 3;

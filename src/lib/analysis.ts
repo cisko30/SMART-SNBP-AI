@@ -14,10 +14,13 @@ import {
   type PTN,
   type AlumniItem,
 } from "./data";
-import { rataTKA } from "./tka";
+import { getTkaPredikat, rataTKA } from "./tka";
 import { skorKongruensi } from "./riasec";
 import { tebakKodeProdi } from "./prodi-riasec";
-import { getCachedProdiOverrides } from "./riasec-firestore";
+import { getCachedProdiOverrides, getManualSeleksiOverrides, subscribeSeleksiSync } from "./riasec-firestore";
+import { getProfilSekolah, subscribeProfil } from "./profil-sekolah";
+import { hitungTargetSemesterAktif, LABEL_SUBKELOMPOK } from "./seleksi";
+import { deteksiBidangPortofolio } from "@/data/regulasi-snpmb";
 
 function bonusKongruensiRiasec(
   kodeRiasecSiswa: string | null | undefined,
@@ -132,11 +135,18 @@ function buildRekap(persenEligible: number): RekapSiswa[] {
 
   // Pemeringkatan siswa eligible SNBP sesuai pedoman SNPMB: berdasarkan skor akademik rapor;
   // poin prestasi hanya sebagai pembanding (tie-breaker) apabila skor rapor sama persis.
+  const semCountsAktif = base
+    .filter((b) => b.siswa.aktif !== false)
+    .map((b) => SEMESTERS.filter((sem) => Object.keys(b.siswa.nilai[sem] ?? {}).length > 0).length);
+  const targetSemSekolah = hitungTargetSemesterAktif(semCountsAktif);
+  const manualOverrides = getManualSeleksiOverrides();
+
   const urut = [...base].sort((a, b) => {
     if (b.skor !== a.skor) return b.skor - a.skor;
     return b.poinPrestasi - a.poinPrestasi;
   });
-  const kuota = Math.round((urut.length * persenEligible) / 100);
+  const totalAktifKuota = urut.filter((x) => x.siswa.aktif !== false).length || urut.length;
+  const kuota = Math.round((totalAktifKuota * persenEligible) / 100);
   const kuotaCadangan = Math.round(kuota * 0.25);
 
   let eligibleTerisi = 0;
@@ -144,6 +154,12 @@ function buildRekap(persenEligible: number): RekapSiswa[] {
 
   const rekap: RekapSiswa[] = urut.map((r, i) => {
     const s = r.siswa;
+    const manual = manualOverrides.get(s.id);
+    const semTerisiCount = SEMESTERS.filter((sem) => Object.keys(s.nilai[sem] ?? {}).length > 0).length;
+    const biodataOk = Boolean(s.nisn.trim() && s.nama.trim() && s.kelas.trim());
+    const dataLengkap =
+      s.aktif !== false && semTerisiCount > 0 && biodataOk && semTerisiCount >= targetSemSekolah;
+
     // SP 1: siswa MASIH BISA masuk ke kuota eligible (dalam pembinaan)
     // SP 2 atau SP 3: sanksi berat yang mendiskualifikasi dari kuota eligible
     const hasSP2Atau3 = s.statusSP === "SP 2" || s.statusSP === "SP 3";
@@ -159,7 +175,27 @@ function buildRekap(persenEligible: number): RekapSiswa[] {
     let statusEligible: StatusEligible;
     let alasanStatus: string;
 
-    if (didiskualifikasi) {
+    if (manual?.dikoreksiManual) {
+      if (manual.subKelompok === "A" || manual.statusEligible === "Eligible") {
+        statusEligible = "Eligible";
+        eligibleTerisi++;
+        alasanStatus =
+          "Ditetapkan Eligible SNBP secara manual oleh Guru BK (tersinkron dengan Ruang Pemantauan).";
+      } else if (manual.subKelompok === "B2") {
+        statusEligible = "Diskualifikasi (Ada SP)";
+        alasanStatus =
+          "Ditetapkan Tidak Eligible (Kedisiplinan) oleh Guru BK di Ruang Pemantauan.";
+      } else {
+        statusEligible = "Belum Eligible";
+        alasanStatus = `Ditetapkan ${LABEL_SUBKELOMPOK[manual.subKelompok]} oleh Guru BK di Ruang Pemantauan.`;
+      }
+    } else if (s.aktif === false) {
+      statusEligible = "Belum Eligible";
+      alasanStatus = "Siswa berstatus nonaktif.";
+    } else if (!dataLengkap) {
+      statusEligible = "Belum Eligible";
+      alasanStatus = `Administrasi rapor/biodata belum lengkap (${semTerisiCount}/${targetSemSekolah} semester terisi).`;
+    } else if (didiskualifikasi) {
       statusEligible = "Diskualifikasi (Ada SP)";
       const detailSanksi = hasSP2Atau3 ? s.statusSP : "Pelanggaran Berat";
       alasanStatus = `Didiskualifikasi dari kuota eligible SNBP karena menerima ${detailSanksi}. Ketentuan sekolah: SP 2 dan SP 3 menggugurkan hak eligible.`;
@@ -209,21 +245,44 @@ function buildRekap(persenEligible: number): RekapSiswa[] {
 }
 
 const cache = new Map<number, RekapSiswa[]>();
-export function getRekap(persenEligible = 40): RekapSiswa[] {
-  if (!cache.has(persenEligible)) cache.set(persenEligible, buildRekap(persenEligible));
-  return cache.get(persenEligible)!;
+let rekapVersion = 0;
+const rekapListeners = new Set<() => void>();
+
+export function subscribeRekap(fn: () => void): () => void {
+  rekapListeners.add(fn);
+  return () => {
+    rekapListeners.delete(fn);
+  };
+}
+
+export function getRekapVersion(): number {
+  return rekapVersion;
+}
+
+export function getRekap(persenEligible?: number): RekapSiswa[] {
+  const persen = persenEligible ?? (getProfilSekolah().kuotaSnbpPersen || 40);
+  if (!cache.has(persen)) cache.set(persen, buildRekap(persen));
+  return cache.get(persen)!;
 }
 
 export function resetRekapCache() {
   cache.clear();
   alumniCache.clear();
+  rekapVersion += 1;
+  rekapListeners.forEach((fn) => fn());
 }
 
 subscribeSiswa(() => {
   resetRekapCache();
 });
+subscribeSeleksiSync(() => {
+  resetRekapCache();
+});
+subscribeProfil(() => {
+  resetRekapCache();
+});
 
-export function getRekapById(id: string, persen = 40) {
+export function getRekapById(id: string, persen?: number) {
   return getRekap(persen).find((r) => r.siswa.id === id);
 }
 
@@ -259,6 +318,7 @@ export interface HasilPrediksi {
   efekUrutan: EfekUrutanPilihan;
   passingGradeTarget: number;
   selisihGrade: number;
+  wajibPortofolio: string | null;
 }
 
 /** Hitung patokan nilai target terkalibrasi (menggabungkan rasio keketatan + Tier PTN). */
@@ -437,9 +497,17 @@ export function prediksi(
   const sem5Factor = hasSem5 ? 1.0 : 0.96;
   let tkaFactor = 0.96;
   if (rataTka !== null) {
-    if (rataTka >= 72) tkaFactor = Math.min(1.04, 1.0 + (rataTka - 75) * 0.002);
-    else if (rataTka < 60 && rekap.skor >= 88) tkaFactor = 0.85;
-    else tkaFactor = 0.9;
+    if (rataTka > 100) {
+      // Skala resmi DKHTKA 0-1000 (Kemendikdasmen: <400 Kurang, 400-599 Memadai, 600-729 Baik, >=730 Istimewa)
+      if (rataTka >= 600) tkaFactor = Math.min(1.04, 1.0 + (rataTka - 600) * 0.0002);
+      else if (rataTka >= 500) tkaFactor = 0.97 + ((rataTka - 500) / 100) * 0.03;
+      else if (rataTka >= 420) tkaFactor = 0.93 + ((rataTka - 420) / 80) * 0.04;
+      else tkaFactor = rekap.skor >= 88 ? 0.85 : 0.89;
+    } else {
+      if (rataTka >= 72) tkaFactor = Math.min(1.04, 1.0 + (rataTka - 75) * 0.002);
+      else if (rataTka < 60 && rekap.skor >= 88) tkaFactor = 0.85;
+      else tkaFactor = 0.9;
+    }
   }
 
   // Analisis Daya Serap & Posisi Urutan Pilihan (Pilihan 1 vs Pilihan 2)
@@ -544,16 +612,30 @@ export function prediksi(
       : "Kelengkapan Rapor: Nilai Semester 1-5 sudah lengkap terdata.",
     rataTka === null
       ? "Validasi TKA (Kemendikdasmen): Nilai TKA belum terdata. Dalam seleksi SNBP terbaru, TKA berperan memvalidasi objektivitas nilai rapor di tingkat PTN."
-      : `Validasi TKA Terdata: Rata-rata TKA siswa ${rataTka.toFixed(1)} (${rataTka >= 72 ? "mendukung validitas rapor" : "perlu penguatan agar tidak menurunkan validitas rapor"}).`,
+      : `Validasi TKA DKHTKA: Rata-rata TKA ${rataTka.toFixed(1)} — ${getTkaPredikat(rataTka)} (${
+          (rataTka > 100 ? rataTka >= 520 : rataTka >= 72)
+            ? "mendukung validitas rapor"
+            : (rataTka > 100 ? rataTka >= 420 : rataTka >= 60)
+              ? "kategori Memadai, perlu penguatan strategi PTN/SNBT"
+              : "perlu penguatan agar tidak menurunkan validitas rapor"
+        }).`,
     `Posisi Urutan SNBP: ${pilihanKe === "1" ? "Pilihan 1 (Utama)" : "Pilihan 2 (Cadangan)"} · ${penjelasanUrutan}`,
     "PENTING: Angka persentase adalah estimasi indeks kesesuaian data terbatas (bukan kepastian diterima), karena Indeks Sekolah PTN bersifat rahasia dan dinamis setiap tahun.",
   ];
 
+  const wajibPortofolio = deteksiBidangPortofolio(prodi.nama);
+  if (wajibPortofolio) {
+    narasi.push(
+      `Syarat Wajib Portofolio SNPMB: Prodi ${prodi.nama} termasuk bidang "${wajibPortofolio}", sehingga WAJIB mengunggah portofolio sesuai template resmi snpmb.id.`,
+    );
+  }
+
   const regulasi = [
-    "Kuota siswa eligible ditentukan akreditasi sekolah (Unggul/A: 40% terbaik). Siswa dengan SP 1 masih berhak masuk eligible (dalam pembinaan), sedangkan SP 2 dan SP 3 menggugurkan hak eligible.",
+    "Kuota sekolah SNBP: Akreditasi A 40% (dapat +5% menjadi 45% bila PDSS memakai e-Rapor), B 30%, C 20%. SP 1 masih berhak masuk kuota (dalam pembinaan), sedangkan SP 2 dan SP 3 menggugurkan hak eligible.",
+    "Pendaftar SNBP wajib memiliki nilai lengkap TKA (Permendikdasmen No. 9/2025: 3 mapel wajib + mapel pilihan) sebagai validator objektivitas nilai rapor lintas sekolah.",
     "Setiap siswa memilih maksimal 2 program studi; jika memilih 2 PTN, salah satunya WAJIB berada di provinsi yang sama dengan sekolah asal (Jawa Barat).",
-    "Penilaian SNBP minimal 50% dari rata-rata rapor seluruh mata pelajaran, ditambah mapel pendukung prodi, prestasi, indeks sekolah alumni, serta validasi TKA.",
-    "Siswa yang dinyatakan lulus SNBP tidak dapat mendaftar UTBK-SNBT maupun jalur Mandiri di PTN mana pun di Indonesia.",
+    "Penilaian SNBP minimal 50% rata-rata rapor seluruh mapel + maksimal 50% mapel pendukung prodi sesuai Kepmendikdasmen No. 102/M/2025 (pengganti 345/M/2022), prestasi, serta portofolio (wajib untuk 11 bidang Seni/Olahraga).",
+    "Sanksi Lolos SNBP: Diblokir sistem dari UTBK-SNBT & Jalur Mandiri seluruh PTN (termasuk Sekolah Kedinasan berbasis skor UTBK). Pendaftaran PTS tidak diblokir, namun wajib undur diri resmi bila pindah agar status PDDikti tidak ganda.",
     "Pilihan 1 diprioritaskan penuh pada seleksi tahap 1; Pilihan 2 hanya dipertimbangkan jika prodi bersangkutan masih memiliki sisa kuota belum terpenuhi.",
   ];
 
@@ -636,6 +718,7 @@ export function prediksi(
     efekUrutan,
     passingGradeTarget,
     selisihGrade,
+    wajibPortofolio,
   };
 }
 
@@ -766,7 +849,13 @@ export function evaluasiPortofolioSNBP(
   }
 
   if (!p1Hasil.hasSem5 || p1Hasil.rataTka === null) {
-    rekomendasiStrategisBK.push(`Kelengkapan Data Terbatas (Keyakinan Data ${Math.min(p1Hasil.confidence, p2Hasil.confidence)}%): ${!p1Hasil.hasSem5 ? "Rapor Semester 5 belum diinput" : "Semester 5 lengkap"}${p1Hasil.rataTka === null ? " & Nilai TKA Validator belum diisi" : ""}. Hasil dapat bergeser setelah data lengkap.`);
+    rekomendasiStrategisBK.push(`Kelengkapan Data Terbatas (Keyakinan Data ${Math.min(p1Hasil.confidence, p2Hasil.confidence)}%): ${!p1Hasil.hasSem5 ? "Rapor Semester 5 belum diinput" : "Semester 5 lengkap"}${p1Hasil.rataTka === null ? " & Nilai TKA Validator (wajib SNBP) belum diisi" : ""}. Hasil dapat bergeser setelah data lengkap.`);
+  }
+  if (p1Hasil.wajibPortofolio || p2Hasil.wajibPortofolio) {
+    const bidang = [p1Hasil.wajibPortofolio, p2Hasil.wajibPortofolio].filter(Boolean).join(" & ");
+    rekomendasiStrategisBK.push(
+      `Wajib Unggah Portofolio SNPMB (${bidang}): Siapkan berkas karya/rekaman sesuai template resmi snpmb.id sebelum finalisasi pendaftaran.`,
+    );
   }
 
   return {
@@ -920,9 +1009,7 @@ const PTN_PRIORITAS_KAPLONGAN = new Set([
 ]);
 
 function isProdiPortofolioKhusus(nama: string): boolean {
-  return /olahraga|jasmani|kepelatihan|seni rupa|seni musik|seni tari|sendratasik|teater|pedalangan|karawitan|kriya|film dan televisi/i.test(
-    nama,
-  );
+  return deteksiBidangPortofolio(nama) !== null;
 }
 
 /**

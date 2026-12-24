@@ -247,6 +247,15 @@ function HalamanJadwal() {
         />
       </div>
 
+      <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-sky-500/30 bg-sky-500/5 p-3 text-xs text-muted-foreground">
+        <Info className="mt-0.5 size-4 shrink-0 text-sky-600" />
+        <span>
+          <strong className="text-foreground">Acuan Waktu Resmi SNPMB &amp; Kuota Sekolah:</strong> Seluruh
+          tahapan jadwal SNBP &amp; UTBK-SNBT resmi di <code>snpmb.id</code> <b>dimulai dan diakhiri pukul 15.00 WIB</b>.
+          Sekolah pengisi PDSS berbasis <b>e-Rapor</b> memperoleh tambahan kuota <b>+5%</b>, sementara pengumuman SPAN-PTKIN/UM-PTKIN dan gelombang PMB PTS diperbarui mengikuti jadwal instansi terkait.
+        </span>
+      </div>
+
       {/* Filter & Pencarian */}
       <Panel className="mb-5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">

@@ -201,6 +201,7 @@ export function jumlahFilterAktif(f: FilterPemantauan) {
 
 /** Ruang bawaan (9 Preset Smart Rooms PRD v3.0 Module D). */
 export const RUANG_BAWAAN: { id: string; nama: string; filter: FilterPemantauan }[] = [
+  { id: "semua-eligible", nama: "Semua Eligible SNBP", filter: { tingkat: ["XII"], subKelompok: ["A"] } },
   { id: "validasi-eligible", nama: "Validasi Eligible SNBP", filter: { tingkat: ["XII"], subKelompok: ["A"], kongruensi: ["Rendah", "Belum ada"] } },
   { id: "start-awal-snbt", nama: "Start Awal SNBT", filter: { tingkat: ["XII"], subKelompok: ["B1", "B2", "B3"], jalur: ["SNBT"] } },
   { id: "transisi-cepat", nama: "Transisi Cepat Pasca-SNBP", filter: { tahap: ["Tidak Lolos SNBP"] } },

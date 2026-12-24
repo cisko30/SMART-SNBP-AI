@@ -1,9 +1,18 @@
 // /jalur-alternatif — 5 Jalur Terstruktur Pasca-SNBP & 1-Click Auto CV Builder (A4 PDF) (v3.0).
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
+import { Loader2, Plus, RefreshCw, Sparkles } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { PageHeader, Panel, Pill } from "@/components/kit";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useAuth } from "@/lib/auth";
 import { PRODI_LIST, PTN_LIST, SISWA, getSiswaVersion, ptnById, subscribeSiswa, useProfilSekolah } from "@/lib/data";
 import { getNilaiVersion, subscribeNilai } from "@/lib/import-nilai";
@@ -15,8 +24,26 @@ import {
   BEASISWA_RESMI,
   PTS_MITRA_RESMI,
   rekomendasiBeasiswaUntukSiswa,
+  resolveBeasiswaResmiList,
   type BeasiswaResmi,
+  type ResolvedBeasiswa,
 } from "@/data/beasiswa-resmi";
+import {
+  ATURAN_PTN_PTKIN_PTS,
+  MATRIKS_LINTAS_JALUR_LULUS_SNBP,
+} from "@/data/regulasi-snpmb";
+import {
+  dengarBeasiswaUpdates,
+  dengarLiveProbeCache,
+  jalankanProbePortalResmi,
+  maybeAutoRefreshLiveUpdates,
+  parseScholarshipAnnouncementLocally,
+  simpanBeasiswaCustom,
+  simpanBeasiswaOverride,
+  type BeasiswaUpdateBundle,
+} from "@/lib/live-sync";
+import { mintaEkstrakPengumumanResmiAI } from "@/lib/gemini";
+import { addCustomJadwal } from "@/lib/jadwal";
 import {
   OFFICIAL_PTN_PROFILES,
   formatIpiRingkas,
@@ -36,11 +63,19 @@ import {
   dengarSemuaSnbtPlans,
   simpanAlternativePathway,
 } from "@/lib/v3-store";
-import type { AlternativePathway, AlternativePrimaryPath, ParentAlignment, PsikotesRecord, PtnProdiFinance, SnbtStrategyPlan } from "@/types/v3";
+import type {
+  AlternativePathway,
+  AlternativePrimaryPath,
+  LiveProbeCacheDoc,
+  ParentAlignment,
+  PsikotesRecord,
+  PtnProdiFinance,
+  SnbtStrategyPlan,
+} from "@/types/v3";
 
 export const Route = createFileRoute("/jalur-alternatif")({ component: HalamanJalurAlternatif });
 
-type FilterBeasiswa = "semua" | "camaba" | "ongoing" | "pemerintah_nu" | "bumn_ln";
+type FilterBeasiswa = "semua" | "buka_segera" | "camaba" | "ongoing" | "pemerintah_nu" | "bumn_ln";
 
 function HalamanJalurAlternatif() {
   const { session } = useAuth();
@@ -87,12 +122,59 @@ function HalamanJalurAlternatif() {
   const [notes, setNotes] = useState("");
   const [msg, setMsg] = useState("");
 
+  const canManageUpdates = session?.role === "admin_bk" || session?.role === "wali_kelas";
+  const [beasiswaBundle, setBeasiswaBundle] = useState<BeasiswaUpdateBundle>({
+    overrides: {},
+    customItems: [],
+    updatedAt: "",
+  });
+  const [probeCache, setProbeCache] = useState<LiveProbeCacheDoc>({
+    uktResults: {},
+    beasiswaResults: {},
+    autoIntervalHours: 24,
+    updatedAt: "",
+  });
+  const [probingBeasiswa, setProbingBeasiswa] = useState(false);
+  const [beasiswaSyncMsg, setBeasiswaSyncMsg] = useState("");
+  const [editingBeasiswa, setEditingBeasiswa] = useState<ResolvedBeasiswa | null>(null);
+  const [addingBeasiswaOpen, setAddingBeasiswaOpen] = useState(false);
+
+  // State modal pembaruan beasiswa
+  const [rawAnnText, setRawAnnText] = useState("");
+  const [extractingBeaAi, setExtractingBeaAi] = useState(false);
+  const [ovStatus, setOvStatus] = useState<"dibuka" | "segera" | "tutup" | "pantau">("dibuka");
+  const [ovJadwal, setOvJadwal] = useState("");
+  const [ovMulai, setOvMulai] = useState("");
+  const [ovSelesai, setOvSelesai] = useState("");
+  const [ovManfaat, setOvManfaat] = useState("");
+  const [ovPortal, setOvPortal] = useState("");
+  const [ovCatatan, setOvCatatan] = useState("");
+  const [syncToKalender, setSyncToKalender] = useState(true);
+
+  // State modal tambah beasiswa baru
+  const [newNama, setNewNama] = useState("");
+  const [newPenyelenggara, setNewPenyelenggara] = useState("");
+  const [newKategori, setNewKategori] = useState<BeasiswaResmi["kategori"]>("Pemerintah Pusat");
+  const [newTahap, setNewTahap] = useState<BeasiswaResmi["tahap"]>("Kelas XII / Camaba");
+  const [newSifat, setNewSifat] = useState<BeasiswaResmi["sifatJaminan"]>("Full Funding (UKT + Biaya Hidup)");
+  const [newManfaat, setNewManfaat] = useState("");
+  const [newJadwal, setNewJadwal] = useState("");
+  const [newPortal, setNewPortal] = useState("https://");
+
   useEffect(() => dengarSemuaAlternativePathways(setAltMap), []);
   useEffect(() => dengarSemuaProdiFinance(setFinanceMap), []);
   useEffect(() => dengarSemuaParentAlignment(setParentMap), []);
   useEffect(() => dengarSemuaSnbtPlans(setSnbtMap), []);
-  useEffect(() => (rekap ? dengarHasilSiswa(rekap.siswa.id, setRiasecDocs) : undefined), [rekap?.siswa.id]);
-  useEffect(() => (rekap ? dengarPsikotesSiswa(rekap.siswa.id, setPsiRec) : undefined), [rekap?.siswa.id]);
+  useEffect(() => dengarBeasiswaUpdates(setBeasiswaBundle), []);
+  useEffect(() => dengarLiveProbeCache(setProbeCache), []);
+  useEffect(() => {
+    if (canManageUpdates && tab === "pts") {
+      void maybeAutoRefreshLiveUpdates("beasiswa");
+    }
+  }, [canManageUpdates, tab]);
+  const activeAltSiswaId = rekap?.siswa.id;
+  useEffect(() => (activeAltSiswaId ? dengarHasilSiswa(activeAltSiswaId, setRiasecDocs) : undefined), [activeAltSiswaId]);
+  useEffect(() => (activeAltSiswaId ? dengarPsikotesSiswa(activeAltSiswaId, setPsiRec) : undefined), [activeAltSiswaId]);
 
   useEffect(() => {
     const a = altMap.get(siswaId);
@@ -139,6 +221,16 @@ function HalamanJalurAlternatif() {
   const parentAlign = parentMap.get(siswaId);
   const snbtPlan = snbtMap.get(siswaId);
 
+  const beasiswaDinamis = useMemo(
+    () =>
+      resolveBeasiswaResmiList({
+        overrides: beasiswaBundle.overrides,
+        customItems: beasiswaBundle.customItems,
+        probeMap: probeCache.beasiswaResults,
+      }),
+    [beasiswaBundle, probeCache.beasiswaResults],
+  );
+
   const beasiswaTerurut = useMemo(
     () =>
       rekomendasiBeasiswaUntukSiswa({
@@ -146,12 +238,16 @@ function HalamanJalurAlternatif() {
         rataRapor: rekap?.skor ?? 0,
         isPtkinTarget: primaryPath === "PTKIN",
         isVokasiOrKerja: primaryPath === "VOKASI_KEDINASAN" || primaryPath === "KERJA_WIRAUSAHA",
+        list: beasiswaDinamis,
       }),
-    [parentAlign?.hasKipkEligibility, rekap?.skor, primaryPath],
+    [parentAlign?.hasKipkEligibility, rekap?.skor, primaryPath, beasiswaDinamis],
   );
 
   const beasiswaFiltered = useMemo(() => {
-    return beasiswaTerurut.filter((b: BeasiswaResmi) => {
+    return beasiswaTerurut.filter((b: ResolvedBeasiswa) => {
+      if (filterBeasiswa === "buka_segera") {
+        return b.statusTerbaru === "dibuka" || b.statusTerbaru === "segera";
+      }
       if (filterBeasiswa === "camaba") {
         return b.tahap === "Kelas XII / Camaba" || b.tahap === "Persiapan PTN (Kelas XI–XII)" || b.tahap === "Mahasiswa Baru (Sem 1)";
       }
@@ -167,10 +263,85 @@ function HalamanJalurAlternatif() {
   }, [beasiswaTerurut, filterBeasiswa]);
 
   const radarOpsi = useMemo(() => {
-    const names = BEASISWA_RESMI.map((b) => b.nama);
+    const names = beasiswaDinamis.map((b) => b.nama);
     const extras = scholarships.filter((s) => !names.includes(s));
     return [...names, ...extras];
-  }, [scholarships]);
+  }, [scholarships, beasiswaDinamis]);
+
+  function bukaEditorBeasiswa(b: ResolvedBeasiswa) {
+    setEditingBeasiswa(b);
+    setRawAnnText("");
+    setOvStatus(b.statusTerbaru);
+    setOvJadwal(b.estimasiJadwal);
+    setOvMulai(b.mulaiISO ?? "");
+    setOvSelesai(b.selesaiISO ?? "");
+    setOvManfaat(b.ringkasanManfaat);
+    setOvPortal(b.portalResmiUrl);
+    setOvCatatan(b.catatanPembaruan ?? "");
+    setSyncToKalender(Boolean(b.mulaiISO && b.selesaiISO));
+  }
+
+  async function simpanPembaruanBeasiswa() {
+    if (!editingBeasiswa) return;
+    await simpanBeasiswaOverride({
+      id: editingBeasiswa.id,
+      statusPendaftaran: ovStatus,
+      estimasiJadwalBaru: ovJadwal.trim() || undefined,
+      mulaiISO: ovMulai.trim() || undefined,
+      selesaiISO: ovSelesai.trim() || undefined,
+      ringkasanManfaatBaru: ovManfaat.trim() || undefined,
+      portalResmiUrlBaru: ovPortal.trim().startsWith("https://") ? ovPortal.trim() : undefined,
+      catatanPembaruan: ovCatatan.trim() || undefined,
+      sumberVerifikasi: "Pembaruan Terverifikasi BK",
+      updatedBy: session?.nama ?? session?.username ?? "Guru BK",
+      updatedAt: new Date().toISOString(),
+    });
+    if (syncToKalender && ovMulai && ovSelesai) {
+      addCustomJadwal({
+        kategori: "Beasiswa",
+        judul: editingBeasiswa.nama,
+        periodeLabel: ovJadwal.trim() || `${ovMulai} – ${ovSelesai}`,
+        mulaiISO: ovMulai,
+        selesaiISO: ovSelesai,
+        penting: true,
+        penyelenggara: editingBeasiswa.penyelenggara,
+        sasaran: editingBeasiswa.tahap,
+        catatan: ovCatatan.trim() || editingBeasiswa.ringkasanManfaat,
+        portalUrl: ovPortal.trim() || editingBeasiswa.portalResmiUrl,
+      });
+    }
+    setBeasiswaSyncMsg(`Informasi ${editingBeasiswa.nama} diperbarui ke Firestore secara real-time.`);
+    setEditingBeasiswa(null);
+  }
+
+  async function simpanBeasiswaBaru() {
+    if (!newNama.trim() || !newPortal.trim().startsWith("https://")) {
+      setBeasiswaSyncMsg("Nama beasiswa dan portal resmi HTTPS wajib diisi.");
+      return;
+    }
+    const id = `custom-bea-${Date.now()}`;
+    await simpanBeasiswaCustom({
+      id,
+      nama: newNama.trim(),
+      penyelenggara: newPenyelenggara.trim() || "Instansi Resmi",
+      kategori: newKategori,
+      tahap: newTahap,
+      sifatJaminan: newSifat,
+      ringkasanManfaat: newManfaat.trim() || "Sesuai pengumuman resmi penyelenggara.",
+      syaratUtama: ["Memenuhi persyaratan resmi pada portal instansi penyelenggara."],
+      dokumenWajib: ["Identitas (KTP/KK), rapor/SKL, & dokumen sesuai pengumuman resmi"],
+      estimasiJadwal: newJadwal.trim() || "Mengikuti pengumuman resmi siklus berjalan",
+      bisaDobel: false,
+      catatanPenting: "Ditambahkan langsung oleh Guru BK dari rujukan portal resmi.",
+      portalResmiUrl: newPortal.trim(),
+      cocokUntuk: ["Prestasi / Nilai Tinggi", "Ekonomi / DTKS"],
+    });
+    setBeasiswaSyncMsg(`Beasiswa resmi baru "${newNama.trim()}" dipublikasikan ke seluruh perangkat.`);
+    setAddingBeasiswaOpen(false);
+    setNewNama("");
+    setNewManfaat("");
+    setNewJadwal("");
+  }
 
   function toggleBeasiswaRadar(nama: string) {
     setScholarships((prev) => (prev.includes(nama) ? prev.filter((x) => x !== nama) : [...prev, nama]));
@@ -393,6 +564,18 @@ function HalamanJalurAlternatif() {
               ) : undefined
             }
           >
+            <div className="mb-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs space-y-1">
+              <p className="font-bold text-foreground">
+                Aturan Resmi SPAN-PTKIN &amp; UM-PTKIN Terbaru (Kemenag RI)
+              </p>
+              <p className="text-muted-foreground leading-relaxed">
+                • <b>SPAN-PTKIN:</b> Bebas biaya daftar, memilih <b>maksimal 3 PTKIN</b> dengan <b>minimal 1 prodi</b>{" "}
+                per PTKIN (menggantikan aturan lama 2 PTKIN &times; 2 prodi). Bila lolos bersamaan dengan SNBP, wajib
+                memilih salah satu agar tidak mengganggu status PDDikti &amp; indeks sekolah.<br />
+                • <b>UM-PTKIN &amp; KIP-K Kemenag:</b> Ujian tulis SSE untuk lulusan 3 tahun terakhir (maks. 3 prodi).
+                Pendaftaran KIP-K Kemenag dikelola terpisah di <code>kip-kuliah.kemenag.go.id</code>.
+              </p>
+            </div>
             <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 text-xs">
               {ptkinProdis.map(({ p, ptn }) => {
                 const fin = resolveFinanceOfProdi(financeMap, p, ptn);
@@ -424,6 +607,18 @@ function HalamanJalurAlternatif() {
             title="Seleksi Mandiri PTN Ramah Biaya (IPI Terjangkau / KIP-K)"
             description="Menampilkan jalur mandiri dengan IPI awal terjangkau (≤ Rp 15 jt) atau kampus sistem UKT murni tanpa uang pangkal, didukung rujukan SK Rektor & KIP-K."
           >
+            <div className="mb-3 grid gap-2.5 md:grid-cols-3 text-xs">
+              {ATURAN_PTN_PTKIN_PTS.filter((r) => r.kategori === "PTN" || r.kategori === "KIP-K").map((rule) => (
+                <div key={rule.id} className="rounded-xl border border-sky-500/25 bg-sky-500/5 p-3 space-y-1">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="font-bold text-foreground">{rule.judul}</span>
+                    <Pill tone={rule.kategori === "KIP-K" ? "success" : "info"}>{rule.kategori}</Pill>
+                  </div>
+                  <p className="text-muted-foreground leading-snug">{rule.aturanInti}</p>
+                  <p className="text-[11px] font-medium text-primary/90">{rule.implikasiSiswa}</p>
+                </div>
+              ))}
+            </div>
             <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 text-xs">
               {mandiriRamah.map(({ p, ptn, fin }) => (
                 <div key={p.id} className="rounded-lg border p-3 space-y-1">
@@ -456,6 +651,22 @@ function HalamanJalurAlternatif() {
               <input type="checkbox" checked={physicalOk} onChange={(e) => setPhysicalOk(e.target.checked)} />
               Saya sudah memeriksa syarat fisik Kedinasan (tinggi badan, bebas buta warna, kesamaptaan &amp; latihan SKD TWK/TIU/TKP)
             </label>
+            <div className="mb-4 rounded-xl border border-border/80 bg-muted/20 p-3 text-xs space-y-2">
+              <p className="font-bold text-foreground">
+                Matriks Aturan Lintas Jalur SNPMB (Jika Dinyatakan Lulus SNBP)
+              </p>
+              <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-3">
+                {MATRIKS_LINTAS_JALUR_LULUS_SNBP.map((m) => (
+                  <div key={m.jalur} className="rounded-lg border bg-background p-2.5 space-y-1">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-semibold text-foreground">{m.jalur}</span>
+                      <Pill tone={m.tone}>{m.statusSetelahLolosSnbp}</Pill>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground leading-snug">{m.penjelasan}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
             <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 text-xs">
               {vokasiKedinasan.map((ptn) => {
                 const prof = OFFICIAL_PTN_PROFILES[ptn.id];
@@ -498,16 +709,65 @@ function HalamanJalurAlternatif() {
         {tab === "pts" && (
           <div className="space-y-4">
             <Panel
-              title="Direktori Beasiswa Resmi & Terpercaya Multi-Sumber (Jaminan Pendidikan & Karier)"
-              description="Dikurasi dari portal resmi kementerian (.go.id), Pemprov Jabar (JFLS), PBNU/LP Ma'arif, BAZNAS, BUMN/Perbankan (BCA & APERTI), serta pemerintah negara tujuan. Cek tahap pendaftaran agar tepat waktu."
+              title="Direktori Beasiswa Resmi & Terpercaya Multi-Sumber (Auto-Update Siklus & Portal Live)"
+              description="Dikurasi dari portal resmi kementerian (.go.id), Pemprov Jabar (JFLS), PBNU/LP Ma'arif, BAZNAS, BUMN/Perbankan (BCA & APERTI), serta pemerintah negara tujuan. Status siklus bergulir otomatis dan pembaruan tersinkron real-time."
             >
               <div className="mb-3 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-950 dark:text-amber-200 leading-relaxed">
                 <b>Verifikasi Keamanan &amp; Anti-Penipuan:</b> Seluruh beasiswa resmi di bawah <b>tidak pernah memungut biaya pengurusan pribadi / transfer ke rekening perorangan</b>. Pendaftaran wajib langsung lewat domain resmi instansi (<code>.go.id</code>, <code>.or.id</code>, <code>.ac.id</code>, atau portal korporasi resmi) serta perhatikan aturan larangan dobel beasiswa sejenis.
               </div>
 
+              {/* Panel Status Cek Portal Resmi Otomatis (Live Edge + Firestore) */}
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/20 p-3 text-xs">
+                <div className="space-y-0.5">
+                  <p className="font-semibold text-foreground">
+                    Pemantauan Siklus &amp; Portal Beasiswa Resmi ({beasiswaDinamis[0]?.siklusLabel ?? "Siklus Aktif"})
+                  </p>
+                  <p className="text-muted-foreground">
+                    Terakhir cek otomatis portal resmi:{" "}
+                    <b>
+                      {probeCache.lastAutoBeasiswaCheckAt
+                        ? new Date(probeCache.lastAutoBeasiswaCheckAt).toLocaleString("id-ID")
+                        : "Dicek otomatis per 24 jam"}
+                    </b>{" "}
+                    · {Object.keys(probeCache.beasiswaResults).length} portal dipantau · Jadwal tutup/lewat otomatis diperbarui setiap hari.
+                  </p>
+                  {beasiswaSyncMsg && (
+                    <p className="font-medium text-emerald-700 dark:text-emerald-300">{beasiswaSyncMsg}</p>
+                  )}
+                </div>
+                {canManageUpdates && (
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={probingBeasiswa}
+                      onClick={async () => {
+                        setProbingBeasiswa(true);
+                        const ids = beasiswaFiltered.slice(0, 8).map((x) => x.id);
+                        const res = await jalankanProbePortalResmi({
+                          kind: "beasiswa",
+                          targetIds: ids.length ? ids : undefined,
+                          batchSize: 8,
+                        });
+                        setBeasiswaSyncMsg(res.message);
+                        setProbingBeasiswa(false);
+                      }}
+                    >
+                      {probingBeasiswa ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : <RefreshCw className="mr-1.5 size-3.5" />}
+                      Cek Portal Resmi (Live)
+                    </Button>
+                    <Button type="button" size="sm" onClick={() => setAddingBeasiswaOpen(true)}>
+                      <Plus className="mr-1 size-3.5" /> Tambah Beasiswa Baru
+                    </Button>
+                  </div>
+                )}
+              </div>
+
               <div className="mb-4 flex flex-wrap gap-1.5 text-xs">
                 {([
-                  ["semua", `Semua (${BEASISWA_RESMI.length})`],
+                  ["semua", `Semua (${beasiswaDinamis.length})`],
+                  ["buka_segera", "Sedang / Segera Dibuka"],
                   ["camaba", "Untuk Kelas XII / Maba"],
                   ["ongoing", "Mahasiswa Aktif (Sem 2–5)"],
                   ["pemerintah_nu", "Pemerintah, Jabar & NU/BAZNAS"],
@@ -529,6 +789,7 @@ function HalamanJalurAlternatif() {
               <div className="grid gap-3 md:grid-cols-2 text-xs">
                 {beasiswaFiltered.map((b) => {
                   const chosen = scholarships.includes(b.nama);
+                  const probe = b.portalProbe;
                   return (
                     <div
                       key={b.id}
@@ -541,20 +802,44 @@ function HalamanJalurAlternatif() {
                           <p className="font-bold text-sm text-foreground">{b.nama}</p>
                           <p className="text-[11px] text-muted-foreground">{b.penyelenggara}</p>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => toggleBeasiswaRadar(b.nama)}
-                          className={`rounded-md border px-2 py-1 text-[11px] font-semibold shrink-0 ${
-                            chosen
-                              ? "border-emerald-600 bg-emerald-600 text-white"
-                              : "bg-background hover:bg-muted"
-                          }`}
-                        >
-                          {chosen ? "✓ Di Radar" : "+ Pilih Radar"}
-                        </button>
+                        <div className="flex items-center gap-1 shrink-0">
+                          {canManageUpdates && (
+                            <button
+                              type="button"
+                              onClick={() => bukaEditorBeasiswa(b)}
+                              className="rounded-md border px-2 py-1 text-[11px] font-medium hover:bg-muted"
+                            >
+                              Perbarui
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => toggleBeasiswaRadar(b.nama)}
+                            className={`rounded-md border px-2 py-1 text-[11px] font-semibold shrink-0 ${
+                              chosen
+                                ? "border-emerald-600 bg-emerald-600 text-white"
+                                : "bg-background hover:bg-muted"
+                            }`}
+                          >
+                            {chosen ? "✓ Di Radar" : "+ Pilih Radar"}
+                          </button>
+                        </div>
                       </div>
 
                       <div className="flex flex-wrap gap-1">
+                        <Pill
+                          tone={
+                            b.statusTerbaru === "dibuka"
+                              ? "success"
+                              : b.statusTerbaru === "segera"
+                                ? "warning"
+                                : b.statusTerbaru === "tutup"
+                                  ? "danger"
+                                  : "info"
+                          }
+                        >
+                          {b.statusBadgeLabel}
+                        </Pill>
                         <Pill tone="info">{b.tahap}</Pill>
                         <Pill tone="success">{b.sifatJaminan}</Pill>
                         <Pill tone={b.bisaDobel ? "primary" : "muted"}>
@@ -563,6 +848,11 @@ function HalamanJalurAlternatif() {
                       </div>
 
                       <p className="leading-relaxed text-foreground/90">{b.ringkasanManfaat}</p>
+                      {b.catatanPembaruan && (
+                        <p className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] text-emerald-950 dark:text-emerald-200">
+                          <b>Update Terbaru BK:</b> {b.catatanPembaruan}
+                        </p>
+                      )}
 
                       <div className="rounded-lg bg-muted/40 p-2.5 space-y-1 text-[11px]">
                         <p className="font-semibold text-foreground">Syarat Utama:</p>
@@ -578,16 +868,25 @@ function HalamanJalurAlternatif() {
 
                       <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-[11px]">
                         <span className="text-muted-foreground">
-                          <b>Jadwal Umum:</b> {b.estimasiJadwal}
+                          <b>Jadwal ({b.siklusLabel}):</b> {b.estimasiJadwal}
                         </span>
-                        <a
-                          href={b.portalResmiUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="font-semibold text-primary hover:underline shrink-0"
-                        >
-                          Portal Resmi ↗
-                        </a>
+                        <span className="flex items-center gap-2">
+                          {probe && (
+                            <span className="text-[10px] text-muted-foreground">
+                              {probe.reachable
+                                ? `Portal Live (${probe.detectedYears.slice(0, 2).join(", ") || "Aktif"})`
+                                : "Cek Manual"}
+                            </span>
+                          )}
+                          <a
+                            href={b.portalResmiUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-semibold text-primary hover:underline shrink-0"
+                          >
+                            Portal Resmi ↗
+                          </a>
+                        </span>
                       </div>
                       <p className="text-[10.5px] text-muted-foreground leading-snug">{b.catatanPenting}</p>
                     </div>
@@ -601,6 +900,19 @@ function HalamanJalurAlternatif() {
                 title="PTS Mitra Unggulan, BUMN & Jejak Alumni Kaplongan"
                 description="Seluruh PTS di bawah memiliki akreditasi resmi dan menerima jalur KIP-Kuliah maupun beasiswa yayasan/tahfidz/prestasi."
               >
+                <div className="mb-3 rounded-xl border border-sky-500/25 bg-sky-500/5 p-3 text-[11px] space-y-1.5">
+                  <p className="font-bold text-xs text-foreground">
+                    Aturan Seleksi Perguruan Tinggi Swasta (PTS / LLDIKTI), APERTI BUMN, &amp; FK PTS
+                  </p>
+                  {ATURAN_PTN_PTKIN_PTS.filter((r) => r.kategori === "PTS").map((rule) => (
+                    <p key={rule.id} className="text-muted-foreground leading-snug">
+                      <b>{rule.judul}:</b> {rule.aturanInti}
+                    </p>
+                  ))}
+                  <p className="text-emerald-800 dark:text-emerald-300 font-medium">
+                    • <b>Status Lulus SNBP vs PTS:</b> Larangan SNPMB tidak memblokir pendaftaran ke PTS, namun peserta yang sudah daftar ulang di PTN SNBP lalu memilih pindah ke PTS wajib mengurus pengunduran diri resmi PTN agar NIM tidak ganda di PDDikti.
+                  </p>
+                </div>
                 <div className="space-y-2.5 text-xs">
                   {PTS_MITRA_RESMI.map((pts) => (
                     <div key={pts.id} className="rounded-lg border p-3 space-y-1">
@@ -627,6 +939,16 @@ function HalamanJalurAlternatif() {
                       <p className="text-muted-foreground">
                         <b>Skema Beasiswa:</b> {pts.jalurBeasiswa.join(" · ")}
                       </p>
+                      {pts.jalurMasukResmi && pts.jalurMasukResmi.length > 0 && (
+                        <p className="text-muted-foreground">
+                          <b>Jalur Masuk PTS:</b> {pts.jalurMasukResmi.join(" · ")}
+                        </p>
+                      )}
+                      {pts.aturanKhusus && (
+                        <p className="text-[10.5px] text-amber-800 dark:text-amber-300">
+                          <b>Aturan Khusus:</b> {pts.aturanKhusus}
+                        </p>
+                      )}
                       {pts.jejakAlumniKaplongan && (
                         <p className="text-[10.5px] font-medium text-emerald-700 dark:text-emerald-300">
                           ✓ {pts.jejakAlumniKaplongan}
@@ -690,6 +1012,188 @@ function HalamanJalurAlternatif() {
           </Panel>
         )}
       </div>
+
+      {/* Modal Pembaruan Informasi Beasiswa Resmi (Real-Time Firestore) */}
+      <Dialog open={Boolean(editingBeasiswa)} onOpenChange={(o) => { if (!o) setEditingBeasiswa(null); }}>
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Perbarui Informasi Beasiswa Resmi</DialogTitle>
+            <DialogDescription>
+              {editingBeasiswa?.nama} — Perubahan langsung disinkronkan ke semua siswa &amp; wali kelas via Cloud Firestore.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 text-xs">
+            <div className="rounded-lg border bg-muted/30 p-2.5 space-y-2">
+              <p className="font-semibold">Ekstrak Otomatis dari Pengumuman Resmi (Lokal / Gemini AI)</p>
+              <textarea
+                rows={3}
+                value={rawAnnText}
+                onChange={(e) => setRawAnnText(e.target.value)}
+                placeholder="Tempel pengumuman resmi terbaru dari situs .go.id/.or.id (misal: Pendaftaran dibuka 20 - 24 Agustus 2027, bantuan UKT penuh + Rp 1,4 jt/bln...)"
+                className="w-full rounded-md border bg-background p-2"
+              />
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={!rawAnnText.trim() || extractingBeaAi}
+                onClick={async () => {
+                  setExtractingBeaAi(true);
+                  const local = parseScholarshipAnnouncementLocally(rawAnnText);
+                  const ai = await mintaEkstrakPengumumanResmiAI({ rawText: rawAnnText, mode: "beasiswa" });
+                  const statusAi = ai?.statusPendaftaran;
+                  if (statusAi === "dibuka" || statusAi === "segera" || statusAi === "tutup" || statusAi === "pantau") {
+                    setOvStatus(statusAi);
+                  } else if (local.statusPendaftaran) {
+                    setOvStatus(local.statusPendaftaran);
+                  }
+                  if (typeof ai?.estimasiJadwalBaru === "string" && ai.estimasiJadwalBaru) setOvJadwal(ai.estimasiJadwalBaru);
+                  else if (local.estimasiJadwalBaru) setOvJadwal(local.estimasiJadwalBaru);
+                  if (typeof ai?.mulaiISO === "string" && ai.mulaiISO) setOvMulai(ai.mulaiISO);
+                  else if (local.mulaiISO) setOvMulai(local.mulaiISO);
+                  if (typeof ai?.selesaiISO === "string" && ai.selesaiISO) setOvSelesai(ai.selesaiISO);
+                  else if (local.selesaiISO) setOvSelesai(local.selesaiISO);
+                  if (typeof ai?.ringkasanManfaatBaru === "string" && ai.ringkasanManfaatBaru) setOvManfaat(ai.ringkasanManfaatBaru);
+                  else if (local.ringkasanManfaatBaru) setOvManfaat(local.ringkasanManfaatBaru);
+                  if (typeof ai?.portalUrl === "string" && ai.portalUrl.startsWith("https://")) setOvPortal(ai.portalUrl);
+                  else if (local.portalUrl) setOvPortal(local.portalUrl);
+                  setExtractingBeaAi(false);
+                }}
+              >
+                {extractingBeaAi ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : <Sparkles className="mr-1.5 size-3.5" />}
+                Ekstrak Jadwal &amp; Nominal Otomatis
+              </Button>
+            </div>
+
+            <div className="grid gap-2 sm:grid-cols-2">
+              <label className="space-y-1">
+                <span className="font-semibold text-muted-foreground">Status Pendaftaran Terbaru</span>
+                <select
+                  value={ovStatus}
+                  onChange={(e) => setOvStatus(e.target.value as typeof ovStatus)}
+                  className="w-full rounded-md border bg-background px-2.5 py-2"
+                >
+                  <option value="dibuka">Dibuka Resmi</option>
+                  <option value="segera">Segera Dibuka</option>
+                  <option value="pantau">Masa Persiapan / Pantau</option>
+                  <option value="tutup">Ditutup / Selesai</option>
+                </select>
+              </label>
+              <label className="space-y-1">
+                <span className="font-semibold text-muted-foreground">Label Periode Terbaru</span>
+                <input
+                  value={ovJadwal}
+                  onChange={(e) => setOvJadwal(e.target.value)}
+                  placeholder="misal: 20 – 24 Agustus 2027"
+                  className="w-full rounded-md border bg-background px-2.5 py-2"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="font-semibold text-muted-foreground">Tanggal Mulai (Opsional)</span>
+                <input type="date" value={ovMulai} onChange={(e) => setOvMulai(e.target.value)} className="w-full rounded-md border bg-background px-2.5 py-2" />
+              </label>
+              <label className="space-y-1">
+                <span className="font-semibold text-muted-foreground">Tanggal Tutup (Opsional)</span>
+                <input type="date" value={ovSelesai} onChange={(e) => setOvSelesai(e.target.value)} className="w-full rounded-md border bg-background px-2.5 py-2" />
+              </label>
+            </div>
+
+            <label className="block space-y-1">
+              <span className="font-semibold text-muted-foreground">Ringkasan Manfaat Terbaru</span>
+              <textarea rows={2} value={ovManfaat} onChange={(e) => setOvManfaat(e.target.value)} className="w-full rounded-md border bg-background p-2" />
+            </label>
+            <label className="block space-y-1">
+              <span className="font-semibold text-muted-foreground">URL Portal Resmi</span>
+              <input value={ovPortal} onChange={(e) => setOvPortal(e.target.value)} className="w-full rounded-md border bg-background px-2.5 py-2" />
+            </label>
+            <label className="block space-y-1">
+              <span className="font-semibold text-muted-foreground">Catatan Pembaruan BK / Sumber</span>
+              <input
+                value={ovCatatan}
+                onChange={(e) => setOvCatatan(e.target.value)}
+                placeholder="misal: Gelombang I 2027 dibuka per pengumuman resmi Puslapdik"
+                className="w-full rounded-md border bg-background px-2.5 py-2"
+              />
+            </label>
+            <label className="flex items-center gap-2 font-medium">
+              <input type="checkbox" checked={syncToKalender} onChange={(e) => setSyncToKalender(e.target.checked)} />
+              Sinkronkan tanggal buka–tutup ke Kalender Jadwal (/jadwal)
+            </label>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setEditingBeasiswa(null)}>Batal</Button>
+            <Button type="button" onClick={simpanPembaruanBeasiswa}>Simpan &amp; Publikasikan</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Tambah Beasiswa Resmi Baru */}
+      <Dialog open={addingBeasiswaOpen} onOpenChange={setAddingBeasiswaOpen}>
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Tambah Program Beasiswa Resmi Baru</DialogTitle>
+            <DialogDescription>
+              Hanya tambahkan beasiswa terverifikasi dari domain resmi instansi (.go.id / .or.id / .ac.id / korporasi resmi).
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 text-xs">
+            <label className="block space-y-1">
+              <span className="font-semibold text-muted-foreground">Nama Beasiswa</span>
+              <input value={newNama} onChange={(e) => setNewNama(e.target.value)} placeholder="misal: Beasiswa Pemkab Indramayu 2027" className="w-full rounded-md border bg-background px-2.5 py-2" />
+            </label>
+            <label className="block space-y-1">
+              <span className="font-semibold text-muted-foreground">Penyelenggara Resmi</span>
+              <input value={newPenyelenggara} onChange={(e) => setNewPenyelenggara(e.target.value)} placeholder="misal: Pemkab Indramayu / BAZNAS" className="w-full rounded-md border bg-background px-2.5 py-2" />
+            </label>
+            <div className="grid gap-2 sm:grid-cols-3">
+              <label className="space-y-1">
+                <span className="font-semibold text-muted-foreground">Kategori</span>
+                <select value={newKategori} onChange={(e) => setNewKategori(e.target.value as BeasiswaResmi["kategori"])} className="w-full rounded-md border bg-background px-2 py-2">
+                  <option value="Pemerintah Pusat">Pemerintah Pusat</option>
+                  <option value="Pemda Jabar / Zakat / NU">Pemda Jabar / Zakat / NU</option>
+                  <option value="BUMN & Korporasi">BUMN &amp; Korporasi</option>
+                  <option value="Luar Negeri">Luar Negeri</option>
+                </select>
+              </label>
+              <label className="space-y-1">
+                <span className="font-semibold text-muted-foreground">Tahap</span>
+                <select value={newTahap} onChange={(e) => setNewTahap(e.target.value as BeasiswaResmi["tahap"])} className="w-full rounded-md border bg-background px-2 py-2">
+                  <option value="Kelas XII / Camaba">Kelas XII / Camaba</option>
+                  <option value="Persiapan PTN (Kelas XI–XII)">Persiapan PTN (XI–XII)</option>
+                  <option value="Mahasiswa Baru (Sem 1)">Maba (Sem 1)</option>
+                  <option value="Mahasiswa Aktif (Sem 2–5)">Aktif (Sem 2–5)</option>
+                </select>
+              </label>
+              <label className="space-y-1">
+                <span className="font-semibold text-muted-foreground">Jaminan</span>
+                <select value={newSifat} onChange={(e) => setNewSifat(e.target.value as BeasiswaResmi["sifatJaminan"])} className="w-full rounded-md border bg-background px-2 py-2">
+                  <option value="Full Funding (UKT + Biaya Hidup)">Full Funding</option>
+                  <option value="Ikatan Kerja + Kuliah Gratis">Ikatan Kerja</option>
+                  <option value="Full UKT / SPP + Tunjangan">Full UKT + Tunjangan</option>
+                  <option value="Subsidi UKT / Dana Stimulan">Subsidi UKT</option>
+                  <option value="Dana Persiapan PTN + Bimbel">Dana Persiapan</option>
+                </select>
+              </label>
+            </div>
+            <label className="block space-y-1">
+              <span className="font-semibold text-muted-foreground">Ringkasan Manfaat</span>
+              <textarea rows={2} value={newManfaat} onChange={(e) => setNewManfaat(e.target.value)} placeholder="Subsidi UKT / biaya hidup sesuai juknis resmi..." className="w-full rounded-md border bg-background p-2" />
+            </label>
+            <label className="block space-y-1">
+              <span className="font-semibold text-muted-foreground">Jadwal Pembukaan</span>
+              <input value={newJadwal} onChange={(e) => setNewJadwal(e.target.value)} placeholder="misal: Mei – Juli 2027" className="w-full rounded-md border bg-background px-2.5 py-2" />
+            </label>
+            <label className="block space-y-1">
+              <span className="font-semibold text-muted-foreground">Portal Resmi (wajib HTTPS)</span>
+              <input value={newPortal} onChange={(e) => setNewPortal(e.target.value)} placeholder="https://..." className="w-full rounded-md border bg-background px-2.5 py-2" />
+            </label>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setAddingBeasiswaOpen(false)}>Batal</Button>
+            <Button type="button" onClick={simpanBeasiswaBaru}>Simpan Beasiswa Resmi</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AppShell>
   );
 }

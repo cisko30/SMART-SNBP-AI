@@ -70,7 +70,7 @@ export function LoginScreen() {
         initFirebaseSync(),
         !hasCloudPasswordsSynced() ? syncStudentPasswordsFromCloud() : Promise.resolve(true),
       ]),
-      new Promise((resolve) => setTimeout(resolve, 1800)),
+      new Promise((resolve) => setTimeout(resolve, 3200)),
     ]);
 
     const res = authenticateUnified(username, password);
@@ -354,7 +354,7 @@ export function LoginScreen() {
               <div className="rounded-lg border border-border/60 bg-background p-3">
                 <p className="font-semibold text-foreground">📞 Hubungi Layanan BK Sekolah:</p>
                 <p className="mt-1 text-[11px]">
-                  Jika akun Anda terkunci atau masih tidak bisa masuk, silakan hubungi Guru BK ({profil.guruBK || "Ibu Zulaikha, S.Pd., Kons."}) atau staf IT sekolah:
+                  Jika akun Anda terkunci atau masih tidak bisa masuk, silakan hubungi Guru BK ({profil.guruBK || "Fatimah"}) atau staf IT sekolah:
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2 text-[11px]">
                   <a

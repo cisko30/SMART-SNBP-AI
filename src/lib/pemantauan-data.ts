@@ -158,20 +158,30 @@ export function bangunBaris(
       ? SUBTES.reduce((m, k) => (toTerakhir[k] < toTerakhir[m] ? k : m), SUBTES[0])
       : null;
 
+    const isManualOverride = Boolean(sel?.dikoreksiManual);
     const fallbackSubKelompok: SubKelompok = s.usulanSubKelompok ?? "C";
-    const subKelompok: SubKelompok = sel?.subKelompok ?? fallbackSubKelompok;
+    const subKelompok: SubKelompok = isManualOverride
+      ? sel!.subKelompok
+      : (s.usulanSubKelompok ?? sel?.subKelompok ?? fallbackSubKelompok);
     const fallbackTahap: TahapSeleksi =
-      fallbackSubKelompok === "A"
+      subKelompok === "A"
         ? "Eligible"
-        : fallbackSubKelompok === "C"
+        : subKelompok === "C"
           ? "Belum Ditentukan"
           : "Tidak Eligible";
-    const tahap: TahapSeleksi = sel?.tahapSeleksi ?? fallbackTahap;
-    const sumberStatus: BarisPemantauan["sumberStatus"] = sel
-      ? sel.dikoreksiManual
-        ? "manual"
-        : "tersimpan"
-      : "proyeksi";
+    const tahapTetap =
+      sel?.tahapSeleksi &&
+      !["Belum Ditentukan", "Eligible", "Tidak Eligible"].includes(sel.tahapSeleksi);
+    const tahap: TahapSeleksi = isManualOverride
+      ? (sel!.tahapSeleksi ?? fallbackTahap)
+      : tahapTetap
+        ? sel!.tahapSeleksi
+        : fallbackTahap;
+    const sumberStatus: BarisPemantauan["sumberStatus"] = isManualOverride
+      ? "manual"
+      : sel && sel.subKelompok === subKelompok
+        ? "tersimpan"
+        : "proyeksi";
     const jalurRencana = sel?.jalurRencana ?? (s.pemetaanSnbp ? ["SNBP"] : []);
 
     const risiko = hitungRisiko(

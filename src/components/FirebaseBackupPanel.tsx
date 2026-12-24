@@ -27,11 +27,14 @@ import {
   saveRuntimeFirebaseConfig,
 } from "@/lib/firebase";
 import {
+  auditFirestoreCollections,
+  ensureFirebaseActive,
   getSyncStatus,
   reinitFirebaseSync,
   seedAllToFirebase,
   subscribeSyncStatus,
   testFirebaseConnection,
+  type CollectionHealthItem,
   type SyncInfo,
 } from "@/lib/firebase-sync";
 import {
@@ -62,6 +65,47 @@ export function FirebaseBackupPanel() {
     text: string;
     linkUrl?: string;
   } | null>(null);
+  const [auditItems, setAuditItems] = useState<CollectionHealthItem[] | null>(null);
+
+  const handleReconnect = async () => {
+    setBusyAction("reconnect");
+    setFeedback(null);
+    try {
+      const ok = await ensureFirebaseActive(true);
+      setFeedback({
+        tone: ok ? "success" : "error",
+        text: ok
+          ? "Koneksi Firebase Realtime aktif kembali dan listener disegarkan."
+          : "Gagal mengaktifkan kembali koneksi Firebase. Periksa jaringan atau konfigurasi project.",
+      });
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleAuditCollections = async () => {
+    setBusyAction("audit");
+    setFeedback(null);
+    try {
+      const items = await auditFirestoreCollections();
+      setAuditItems(items);
+      const nonNative = items.filter((item) => !item.ok);
+      setFeedback({
+        tone: nonNative.length === 0 ? "success" : "info",
+        text:
+          nonNative.length === 0
+            ? `Semua ${items.length} koleksi Firestore (v1/v2/v3) terhubung langsung.`
+            : `${items.length - nonNative.length}/${items.length} koleksi native aktif; ${nonNative.length} koleksi memakai jalur mirror aman di master_data.`,
+      });
+    } catch (error) {
+      setFeedback({
+        tone: "error",
+        text: error instanceof Error ? error.message : "Gagal memeriksa status koleksi Firestore.",
+      });
+    } finally {
+      setBusyAction(null);
+    }
+  };
 
   // Konfigurasi Firebase runtime (jika tidak memakai .env)
   const [showConfigForm, setShowConfigForm] = useState(!projectInfo.configured);
@@ -291,7 +335,7 @@ export function FirebaseBackupPanel() {
                 tone={
                   syncInfo.state === "synced"
                     ? "success"
-                    : syncInfo.state === "syncing"
+                    : syncInfo.state === "syncing" || syncInfo.state === "idle"
                       ? "warning"
                       : syncInfo.state === "error"
                         ? "danger"
@@ -302,11 +346,13 @@ export function FirebaseBackupPanel() {
                   ? "Realtime Aktif"
                   : syncInfo.state === "syncing"
                     ? "Menyinkronkan"
-                    : syncInfo.state === "offline"
-                      ? "Offline Cache"
-                      : syncInfo.state === "unconfigured"
-                        ? "Belum Dikonfigurasi"
-                        : "Mode Lokal"}
+                    : syncInfo.state === "idle"
+                      ? "Menghubungkan..."
+                      : syncInfo.state === "error"
+                        ? "Gangguan Koneksi (Auto-Retry)"
+                        : syncInfo.state === "offline"
+                          ? "Offline Cache"
+                          : "Belum Dikonfigurasi"}
               </Pill>
             </div>
             <p className="mt-1.5 text-[11px] text-muted-foreground truncate">
@@ -395,12 +441,81 @@ export function FirebaseBackupPanel() {
             type="button"
             variant="outline"
             size="sm"
+            onClick={handleReconnect}
+            disabled={busyAction !== null}
+          >
+            {busyAction === "reconnect" ? (
+              <Loader2 className="mr-1.5 size-4 animate-spin" />
+            ) : (
+              <RefreshCw className="mr-1.5 size-4" />
+            )}
+            Rekonek Database
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleAuditCollections}
+            disabled={busyAction !== null}
+          >
+            {busyAction === "audit" ? (
+              <Loader2 className="mr-1.5 size-4 animate-spin" />
+            ) : (
+              <Settings2 className="mr-1.5 size-4" />
+            )}
+            Audit Koleksi (v1/v2/v3)
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
             onClick={() => setShowConfigForm((v) => !v)}
           >
             <Settings2 className="mr-1.5 size-4" />
             {showConfigForm ? "Tutup Pengaturan Config" : "Atur Config Firebase"}
           </Button>
         </div>
+
+        {auditItems && (
+          <div className="mt-4 rounded-xl border border-border/80 bg-muted/20 p-3 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-semibold text-foreground">
+                  Status Akses Koleksi Firestore ({auditItems.filter((i) => i.ok).length}/{auditItems.length} Native Aktif)
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  Jika koleksi v2/v3 bertanda Mirror Aktif (permission-denied), sinkronisasi tetap berjalan via dokumen mirror di{" "}
+                  <code>master_data</code>. Untuk akses native, salin isi <code>firestore.rules</code> ke Firebase Console &rarr; Firestore Database &rarr; Rules.
+                </p>
+              </div>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setAuditItems(null)}>
+                Tutup
+              </Button>
+            </div>
+            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+              {auditItems.map((item) => (
+                <div
+                  key={item.koleksi}
+                  className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-background px-2.5 py-1.5 text-[11px]"
+                >
+                  <div className="min-w-0">
+                    <span className="font-mono font-medium text-foreground">{item.koleksi}</span>
+                    <span className="ml-1.5 uppercase text-[10px] text-muted-foreground">{item.tier}</span>
+                  </div>
+                  <Pill tone={item.ok ? "success" : item.reason === "permission-denied" ? "warning" : "danger"}>
+                    {item.ok
+                      ? "Native OK"
+                      : item.reason === "permission-denied"
+                        ? "Mirror Aktif (master_data)"
+                        : item.reason || "Error"}
+                  </Pill>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {showConfigForm && (
           <div className="mt-4 rounded-xl border border-border bg-muted/20 p-4 space-y-3">

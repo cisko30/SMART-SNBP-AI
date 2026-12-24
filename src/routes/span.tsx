@@ -90,6 +90,29 @@ function SPANPage() {
         />
       </div>
 
+      <div className="mt-5 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 text-xs space-y-1.5 leading-relaxed">
+        <p className="font-bold text-foreground">
+          Ketentuan Terbaru SPAN-PTKIN, UM-PTKIN, &amp; KIP-Kuliah Kemenag
+        </p>
+        <p className="text-muted-foreground">
+          <b>1. Pemilihan Kampus &amp; Prodi SPAN-PTKIN:</b> Pendaftar memilih <b>maksimal 3 PTKIN</b> dengan{" "}
+          <b>minimal 1 program studi</b> di setiap PTKIN sesuai prioritas (gratis biaya pendaftaran, tanpa ujian tulis).
+          <br />
+          <b>2. Lintas Jalur SNBP &amp; KIP-K Kemenag:</b> Pendaftaran awal SPAN-PTKIN terpisah dari SNBP, namun jika lolos
+          keduanya <b>wajib memilih satu</b> sebelum daftar ulang agar status PDDikti &amp; indeks sekolah tetap aman.
+          Bantuan KIP-Kuliah UIN/IAIN/STAIN didaftarkan terpisah lewat{" "}
+          <a
+            href="https://kip-kuliah.kemenag.go.id"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-semibold text-primary hover:underline"
+          >
+            kip-kuliah.kemenag.go.id ↗
+          </a>
+          .
+        </p>
+      </div>
+
       <PemetaanPanel
         className="mt-5"
         jalur="SPAN"

@@ -5,9 +5,11 @@ import { useEffect, useMemo, useState } from "react";
 import {
   evaluasiPortofolioSNBP,
   getRekap,
+  getRekapVersion,
   klusterOf,
   prediksi,
   rataMapel,
+  subscribeRekap,
   type Kategori,
 } from "./analysis";
 import { useAuth } from "./auth";
@@ -28,7 +30,7 @@ import type { SiswaSumber, TargetProdiInfo } from "./pemantauan-data";
 import { getPemetaanVersion, isPeserta, loadPemetaan, subscribePemetaan } from "./pemetaan";
 import { tebakKodeProdi } from "./prodi-riasec";
 import { dengarKodeProdi, getCachedProdiOverrides, type KodeProdiOverride } from "./riasec-firestore";
-import type { SubKelompok } from "./seleksi";
+import { hitungTargetSemesterAktif, type SubKelompok } from "./seleksi";
 import { getTKA, getTKAVersion, loadTKA, rataTKA, subscribeTKA } from "./tka";
 import { getTO, getTOVersion, loadTO, subscribeTO } from "./tryout";
 
@@ -131,7 +133,7 @@ export function savePilihanTargetSiswa(siswaId: string, patch: PilihanTargetSisw
     window.localStorage.setItem(TARGET_STORAGE_KEY, JSON.stringify(map));
     notifyTargetListeners();
     import("./firebase-sync")
-      .then((m) => m.pushCloudSync("pilihan_target", map))
+      .then((m) => m.pushSinglePilihanTarget(siswaId, nextEntry))
       .catch(() => {});
   } catch {
     // ignore storage errors
@@ -211,7 +213,8 @@ export function useSiswaSumber(): {
       getTOVersion() +
       getTKAVersion() +
       getPemetaanVersion() +
-      getTargetPilihanVersion(),
+      getTargetPilihanVersion() +
+      getRekapVersion(),
   );
   const [prodiOverrides, setProdiOverrides] = useState<Map<string, KodeProdiOverride>>(
     () => getCachedProdiOverrides(),
@@ -229,7 +232,8 @@ export function useSiswaSumber(): {
           getTOVersion() +
           getTKAVersion() +
           getPemetaanVersion() +
-          getTargetPilihanVersion(),
+          getTargetPilihanVersion() +
+          getRekapVersion(),
       );
     const u1 = subscribeSiswa(bump);
     const u2 = subscribeNilai(bump);
@@ -239,6 +243,7 @@ export function useSiswaSumber(): {
     const u6 = subscribeProfil(bump);
     const u7 = subscribeTargetPilihan(bump);
     const u8 = dengarKodeProdi((m) => setProdiOverrides(new Map(m)));
+    const u9 = subscribeRekap(bump);
     return () => {
       u1();
       u2();
@@ -248,6 +253,7 @@ export function useSiswaSumber(): {
       u6();
       u7();
       u8();
+      u9();
     };
   }, []);
 
@@ -270,11 +276,10 @@ export function useSiswaSumber(): {
     const kodeOfProdi = (prodiId: string, nama: string) =>
       prodiOverrides.get(prodiId)?.kodeRiasec ?? tebakKodeProdi(nama);
 
-    const maxSemSekolah = Math.max(
-      1,
-      ...rekapAll.map(
-        (x) => SEMESTERS.filter((sem) => Object.keys(x.siswa.nilai[sem] ?? {}).length > 0).length,
-      ),
+    const targetSemSekolah = hitungTargetSemesterAktif(
+      rekapAll
+        .filter((x) => x.siswa.aktif !== false)
+        .map((x) => SEMESTERS.filter((sem) => Object.keys(x.siswa.nilai[sem] ?? {}).length > 0).length),
     );
 
     return rekapAll.map((r) => {
@@ -283,7 +288,8 @@ export function useSiswaSumber(): {
       const adaNilai = semTerisiList.length > 0;
       const rataRapor = adaNilai ? r.skor : null;
       const biodataOk = Boolean(s.nisn.trim() && s.nama.trim() && s.kelas.trim());
-      const dataLengkap = adaNilai && biodataOk && semTerisiList.length >= maxSemSekolah;
+      const dataLengkap =
+        s.aktif !== false && adaNilai && biodataOk && semTerisiList.length >= targetSemSekolah;
 
       const perSemester: Record<number, number> = {};
       for (const ps of r.perSemester) {
@@ -377,7 +383,7 @@ export function useSiswaSumber(): {
       const tkaRataVal = rataTKA(s.id, s.jurusan);
 
       let usulanSubKelompok: SubKelompok = "B1";
-      if (!dataLengkap || !adaNilai) usulanSubKelompok = "B3";
+      if (!dataLengkap || !adaNilai || s.aktif === false) usulanSubKelompok = "B3";
       else if (r.eligible === "Diskualifikasi (Ada SP)") usulanSubKelompok = "B2";
       else if (r.eligible === "Eligible") usulanSubKelompok = "A";
       else usulanSubKelompok = "B1";

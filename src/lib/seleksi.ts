@@ -44,23 +44,42 @@ export const bolehPindah = (dari: TahapSeleksi, ke: TahapSeleksi) => TRANSISI[da
 export interface SiswaUntukEligible {
   siswaId: string;
   jurusan: "IPA" | "IPS";
-  rataRapor: number | null; // rata-rata semester 1–5
+  rataRapor: number | null; // rata-rata semester terisi
+  poinPrestasi?: number;
   statusSP: StatusSP;
-  dataLengkap: boolean; // nilai 5 semester & biodata PDSS lengkap
+  jumlahPelanggaran?: number;
+  dataLengkap: boolean; // nilai semester target & biodata PDSS lengkap
   aktif: boolean;
 }
 
 export interface OpsiKuota {
-  persen: number; // 40 untuk akreditasi A
+  persen: number; // 40 untuk akreditasi A (45 jika optimalisasi e-Rapor)
   mode: "sekolah" | "perJurusan"; // perJurusan = kuota dibagi proporsional jumlah siswa per jurusan
   ditetapkan: boolean; // false = semua C
+  sp1TetapEligible?: boolean; // aturan sekolah: SP 1 masih boleh masuk kuota, SP 2/3 diskualifikasi
+  pembulatan?: "floor" | "round";
 }
 
 export interface HasilEligible { siswaId: string; subKelompok: SubKelompok; peringkat: number | null; status: StatusEligible }
 
 /**
+ * Menghitung jumlah semester target standar angkatan berdasarkan mayoritas (>= 50%) siswa aktif
+ * agar pengisian awal 1-2 siswa di semester baru tidak membatalkan kelengkapan administrasi siswa lain.
+ */
+export function hitungTargetSemesterAktif(semesterCountsPerSiswa: number[]): number {
+  const aktifCounts = semesterCountsPerSiswa.filter((c) => c > 0);
+  if (aktifCounts.length === 0) return 1;
+  const maxSem = Math.max(...aktifCounts);
+  for (let target = maxSem; target >= 1; target--) {
+    const memenuhi = aktifCounts.filter((c) => c >= target).length;
+    if (memenuhi * 2 >= aktifCounts.length) return target;
+  }
+  return maxSem;
+}
+
+/**
  * Menetapkan status Eligible berdasarkan kuota persen dari jumlah siswa aktif.
- * Siswa ber-SP atau data tidak lengkap dikeluarkan dari antrean, lalu kursinya diisi peringkat berikutnya.
+ * Siswa ber-SP berat atau data tidak lengkap dikeluarkan dari antrean, lalu kursinya diisi peringkat berikutnya.
  * Hasil ini adalah usulan sistem; Guru BK tetap dapat mengoreksi (PRD 13.4).
  */
 export function hitungEligible(siswa: SiswaUntukEligible[], opsi: OpsiKuota): HasilEligible[] {
@@ -70,14 +89,24 @@ export function hitungEligible(siswa: SiswaUntukEligible[], opsi: OpsiKuota): Ha
     opsi.mode === "sekolah" ? { semua: aktif } : { IPA: aktif.filter((s) => s.jurusan === "IPA"), IPS: aktif.filter((s) => s.jurusan === "IPS") };
   const hasil: HasilEligible[] = [];
   for (const anggota of Object.values(grup)) {
-    const kuota = Math.floor((anggota.length * opsi.persen) / 100);
-    const urut = [...anggota].sort((a, b) => (b.rataRapor ?? -1) - (a.rataRapor ?? -1));
+    const rawKuota = (anggota.length * opsi.persen) / 100;
+    const kuota = opsi.pembulatan === "round" ? Math.round(rawKuota) : Math.floor(rawKuota);
+    const urut = [...anggota].sort((a, b) => {
+      const diff = (b.rataRapor ?? -1) - (a.rataRapor ?? -1);
+      if (diff !== 0) return diff;
+      return (b.poinPrestasi ?? 0) - (a.poinPrestasi ?? 0);
+    });
     let terisi = 0;
     urut.forEach((s, i) => {
       const peringkat = i + 1;
+      const diskualifikasiDisiplin = opsi.sp1TetapEligible
+        ? s.statusSP === "SP 2" ||
+          s.statusSP === "SP 3" ||
+          (typeof s.jumlahPelanggaran === "number" && s.jumlahPelanggaran >= 50)
+        : s.statusSP !== "Tidak Ada";
       let sub: SubKelompok;
       if (!s.dataLengkap || s.rataRapor == null) sub = "B3";
-      else if (s.statusSP !== "Tidak Ada") sub = "B2";
+      else if (diskualifikasiDisiplin) sub = "B2";
       else if (terisi < kuota) { sub = "A"; terisi++; }
       else sub = "B1";
       hasil.push({ siswaId: s.siswaId, subKelompok: sub, peringkat, status: sub === "A" ? "Eligible" : "Tidak Eligible" });

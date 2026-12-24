@@ -39,7 +39,7 @@ import { AppShell } from "@/components/AppShell";
 import { EligibleBadge, KategoriBadge, PageHeader, Panel, Pill, StatCard } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { getRekap, prediksi, rataMapel } from "@/lib/analysis";
+import { getRekap, getRekapVersion, prediksi, rataMapel, subscribeRekap } from "@/lib/analysis";
 import { useAuth } from "@/lib/auth";
 import {
   PRODI_LIST,
@@ -154,14 +154,17 @@ function DetailSiswa() {
   const [syncVer, setSyncVer] = useState(() => getSiswaVersion() + getNilaiVersion());
 
   useEffect(() => {
-    const bump = () => setSyncVer((v) => v + 1 + getSiswaVersion() + getNilaiVersion());
+    const bump = () =>
+      setSyncVer((v) => v + 1 + getSiswaVersion() + getNilaiVersion() + getRekapVersion());
     const u1 = subscribeSiswa(bump);
     const u2 = subscribeNilai(bump);
     const u3 = subscribeTargetPilihan(bump);
+    const u4 = subscribeRekap(bump);
     return () => {
       u1();
       u2();
       u3();
+      u4();
     };
   }, []);
 

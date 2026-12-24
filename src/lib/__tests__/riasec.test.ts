@@ -1,8 +1,10 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { hitungSkor, skorKongruensi, kategoriKongruensi, hitungKonsistensi, cekKualitas, ringkasProfil, TIPE } from "../riasec";
 import { BUTIR_RIASEC, acakButir } from "../riasec-items";
 import { mannWhitney, chiSquare, spearman, fisher2x2, kruskalWallis, sensor, simpanganBaku, kuartil, pearsonUji, benjaminiHochberg, regresiLinear, cronbachAlpha } from "../riset-stats";
-import { hitungEligible } from "../seleksi";
+import { hitungEligible, hitungTargetSemesterAktif } from "../seleksi";
+import { getRekap } from "../analysis";
+import { getManualSeleksiOverrides, koreksiEligibleMassal, resetKoreksiEligibleManual } from "../riasec-firestore";
 import { hitungRisiko } from "../risiko";
 import { dariURL, keURL, terapkanFilter, tautanWA } from "../pemantauan-filter";
 import { bangunBaris, type SiswaSumber } from "../pemantauan-data";
@@ -17,10 +19,63 @@ import {
   resolveFinanceOfProdi,
   validasiKomposisiSnbt,
 } from "../ptn-finance";
-import { PTN_LIST, PRODI_LIST, ptnById } from "../data";
-import { BEASISWA_RESMI, PTS_MITRA_RESMI, rekomendasiBeasiswaUntukSiswa } from "@/data/beasiswa-resmi";
+import { PTN_LIST, PRODI_LIST, SISWA, ptnById } from "../data";
+import {
+  BEASISWA_RESMI,
+  PTS_MITRA_RESMI,
+  rekomendasiBeasiswaUntukSiswa,
+  resolveBeasiswaResmiList,
+} from "@/data/beasiswa-resmi";
 import { buildCycleJadwal } from "../jadwal";
+import {
+  isCacheStale,
+  parseFeeAnnouncementLocally,
+  parseScholarshipAnnouncementLocally,
+} from "../live-sync";
+import { extractOfficialHtmlTelemetry } from "../live-probe-server";
+import {
+  PUSAT_UTBK_JABAR,
+  STUDY_SPRINT_ROADMAPS,
+  UTBK_ADMIN_STEPS,
+  UTBK_SUBTEST_SPECS,
+  UTBK_TOTAL_MENIT,
+  UTBK_TOTAL_SOAL,
+  estimasiBaselineNonTo,
+  hitungDistribusiWaktuMingguan,
+  rekomendasikanStrategi4Pilihan,
+} from "@/data/snbt-strategy";
 import { hitungExpectationGap } from "../v3-store";
+import {
+  isCollectionBlocked,
+  isPermissionDeniedError,
+  markCollectionBlocked,
+} from "../firestore-resilient";
+import {
+  auditFirestoreCollections,
+  ensureFirebaseActive,
+  getSyncStatus,
+  subscribeSyncStatus,
+} from "../firebase-sync";
+import {
+  ATURAN_PTN_PTKIN_PTS,
+  ATURAN_RESMI_SNPMB_2027,
+  MATRIKS_LINTAS_JALUR_LULUS_SNBP,
+  PORTOFOLIO_BIDANG_LIST,
+  deteksiBidangPortofolio,
+} from "@/data/regulasi-snpmb";
+import {
+  TKA_MAPEL_WAJIB,
+  applyCloudTKA,
+  evaluasiKelengkapanTKASnbp,
+  getTKA,
+  getTkaPredikat,
+  mapelBelumTerisi,
+  rataTKA,
+  validasiNilaiTKA,
+} from "../tka";
+import { DKHTKA_2026_NILAI } from "@/data/tka-dkhtka-2026";
+import { authenticateUnified, isRouteAllowed, setSession } from "../auth";
+import { checkRateLimit, detectMaliciousPayload } from "../security";
 import type { PsikotesRecord, ParentAlignment, WellbeingCheckin, SnbtStrategyPlan, AlternativePathway, PtnProdiFinance } from "@/types/v3";
 
 const isi = (f: (tipe: string, i: number) => number) => Object.fromEntries(BUTIR_RIASEC.map((b, i) => [b.id, f(b.tipe, i)]));
@@ -579,5 +634,416 @@ describe("pembiayaan resmi PTN (SK Rektor, KMA 368/2024, SSBOPT 54/P/2024, KIP-K
     const jadwal = buildCycleJadwal(new Date("2026-12-12"));
     expect(jadwal.some((j) => j.kategori === "Beasiswa")).toBe(true);
     expect(jadwal.some((j) => j.id.includes("kipk-kemenag"))).toBe(true);
+  });
+
+  it("strategi & regulasi UTBK-SNBT (160 soal, 195 menit, aturan 3-4 pilihan, & auto-piramida)", () => {
+    expect(UTBK_SUBTEST_SPECS).toHaveLength(7);
+    expect(UTBK_TOTAL_SOAL).toBe(160);
+    expect(UTBK_TOTAL_MENIT).toBe(195);
+    expect(STUDY_SPRINT_ROADMAPS.regular_12w).toHaveLength(4);
+    expect(STUDY_SPRINT_ROADMAPS.emergency_4w).toHaveLength(4);
+    expect(UTBK_ADMIN_STEPS).toHaveLength(6);
+    expect(PUSAT_UTBK_JABAR.length).toBeGreaterThanOrEqual(4);
+
+    // 3 pilihan D4 semua tanpa D3 wajib ditolak
+    const invalid3D4 = validasiKomposisiSnbt([
+      { order: 1, prodiId: "a", jenjang: "D4", riasecCongruence: 80, targetIrtScore: 560, requiresPortfolio: false, acceptsKipk: true },
+      { order: 2, prodiId: "b", jenjang: "D4", riasecCongruence: 75, targetIrtScore: 540, requiresPortfolio: false, acceptsKipk: true },
+      { order: 3, prodiId: "c", jenjang: "D4", riasecCongruence: 70, targetIrtScore: 520, requiresPortfolio: false, acceptsKipk: true },
+    ]);
+    expect(invalid3D4.valid).toBe(false);
+
+    // 4 pilihan tanpa S1 (hanya Vokasi) wajib ditolak
+    const invalid4Vokasi = validasiKomposisiSnbt([
+      { order: 1, prodiId: "a", jenjang: "D4", riasecCongruence: 80, targetIrtScore: 560, requiresPortfolio: false, acceptsKipk: true },
+      { order: 2, prodiId: "b", jenjang: "D4", riasecCongruence: 75, targetIrtScore: 540, requiresPortfolio: false, acceptsKipk: true },
+      { order: 3, prodiId: "c", jenjang: "D3", riasecCongruence: 70, targetIrtScore: 520, requiresPortfolio: false, acceptsKipk: true },
+      { order: 4, prodiId: "d", jenjang: "D3", riasecCongruence: 70, targetIrtScore: 500, requiresPortfolio: false, acceptsKipk: true },
+    ]);
+    expect(invalid4Vokasi.valid).toBe(false);
+
+    // Urutan terbalik (Pilihan 2 lebih sulit >20 poin dari Pilihan 1) memunculkan saranSlot
+    const inverted = validasiKomposisiSnbt([
+      { order: 1, prodiId: "a", jenjang: "S1", riasecCongruence: 80, targetIrtScore: 580, requiresPortfolio: false, acceptsKipk: true },
+      { order: 2, prodiId: "b", jenjang: "S1", riasecCongruence: 80, targetIrtScore: 680, requiresPortfolio: false, acceptsKipk: true },
+    ]);
+    expect(inverted.valid).toBe(true);
+    expect(inverted.saranSlot.some((s) => s.includes("Urutan terbalik"))).toBe(true);
+
+    const baseline = estimasiBaselineNonTo(88.2, null);
+    expect(baseline.estimasiIrt).toBeGreaterThanOrEqual(480);
+    const dist = hitungDistribusiWaktuMingguan("regular_12w", ["PM", "PK", "PU"]);
+    expect(dist.porsiPrioritasPersen + dist.porsiPemeliharaanPersen + dist.porsiSimulasiErrorLogPersen).toBe(100);
+
+    const autoChoices = rekomendasikanStrategi4Pilihan({
+      jurusanSiswa: "IPA",
+      kodeRiasec: "IRC",
+      proyeksiSkorIrt: 600,
+      kodeOverrides: new Map(),
+      financeMap: new Map(),
+    });
+    expect(autoChoices.length).toBe(4);
+    expect(validasiKomposisiSnbt(autoChoices).valid).toBe(true);
+  });
+
+  it("auto-update siklus beasiswa, parser pengumuman SK UKT/beasiswa, dan telemetri portal HTML resmi", () => {
+    // 1. Resolusi siklus tahunan dinamis & override tanggal beasiswa
+    const juni2027 = resolveBeasiswaResmiList({
+      now: new Date("2027-06-15"),
+      overrides: {
+        "beasiswa-unggulan-kemendikdasmen": {
+          id: "beasiswa-unggulan-kemendikdasmen",
+          mulaiISO: "2027-08-20",
+          selesaiISO: "2027-08-24",
+          estimasiJadwalBaru: "20 – 24 Agustus 2027",
+          updatedAt: "2027-06-15T08:00:00Z",
+        },
+      },
+    });
+    expect(juni2027[0].siklusLabel).toBe("Siklus 2026/2027");
+    const jfls = juni2027.find((b) => b.id === "jfls-jabar");
+    expect(jfls?.statusTerbaru).toBe("dibuka");
+    const bu = juni2027.find((b) => b.id === "beasiswa-unggulan-kemendikdasmen");
+    expect(bu?.statusTerbaru).toBe("segera");
+    expect(bu?.adaPembaruanCloud).toBe(true);
+
+    // 2. Siklus otomatis bergulir ke 2027/2028 saat memasuki November 2027
+    const nov2027 = resolveBeasiswaResmiList({ now: new Date("2027-11-05") });
+    expect(nov2027[0].siklusLabel).toBe("Siklus 2027/2028");
+
+    // 3. Parser pengumuman UKT SK Rektor & pengumuman beasiswa lokal
+    const parsedUkt = parseFeeAnnouncementLocally(
+      "Berdasarkan SK Rektor No. 45/2027, UKT Teknik Informatika Rp 500.000 s.d. Rp 12,5 jt/semester. IPI Mandiri Rp 0 (tanpa uang pangkal). Menerima KIP-Kuliah.",
+    );
+    expect(parsedUkt.uktMin).toBe(500_000);
+    expect(parsedUkt.uktMax).toBe(12_500_000);
+    expect(parsedUkt.ipiMax).toBe(0);
+    expect(parsedUkt.acceptsKipk).toBe(true);
+    expect(parsedUkt.skRektorRef).toContain("SK Rektor No. 45/2027");
+
+    const parsedBea = parseScholarshipAnnouncementLocally(
+      "Pendaftaran dibuka 20 - 24 Agustus 2027 di https://beasiswaunggulan.kemendikdasmen.go.id dengan tunjangan Rp 1,4 jt/bulan.",
+    );
+    expect(parsedBea.statusPendaftaran).toBe("dibuka");
+    expect(parsedBea.mulaiISO).toBe("2027-08-20");
+    expect(parsedBea.selesaiISO).toBe("2027-08-24");
+    expect(parsedBea.portalUrl).toBe("https://beasiswaunggulan.kemendikdasmen.go.id");
+
+    // 4. HTML Edge Probe telemetry extraction & staleness check
+    const tele = extractOfficialHtmlTelemetry(
+      { id: "itb", kind: "ukt", nama: "ITB", portalUrl: "https://admission.itb.ac.id/info/biaya-pendidikan/" },
+      "<html><head><title>Biaya Pendidikan ITB 2026/2027</title></head><body><script>evil()</script><h1>Pendaftaran Dibuka</h1><p>UKT Rp 500.000 - Rp 12.500.000 sesuai SK Rektor 2026.</p></body></html>",
+      200,
+      "https://admission.itb.ac.id/info/biaya-pendidikan/",
+    );
+    expect(tele.reachable).toBe(true);
+    expect(tele.pageTitle).toBe("Biaya Pendidikan ITB 2026/2027");
+    expect(tele.detectedYears).toContain("2026/2027");
+    expect(tele.statusHint).toBe("dibuka");
+    expect(tele.detectedHints.length).toBeGreaterThanOrEqual(1);
+    expect(isCacheStale(undefined, 24)).toBe(true);
+    expect(isCacheStale(new Date("2027-06-15T10:00:00Z").toISOString(), 24, new Date("2027-06-15T12:00:00Z"))).toBe(false);
+    expect(isCacheStale(new Date("2027-06-14T10:00:00Z").toISOString(), 24, new Date("2027-06-15T12:00:00Z"))).toBe(true);
+  });
+});
+
+describe("resiliensi Firestore & jalur mirror master_data", () => {
+  it("mendeteksi error permission-denied Firestore secara akurat", () => {
+    expect(isPermissionDeniedError({ code: "permission-denied" })).toBe(true);
+    expect(isPermissionDeniedError({ code: "PERMISSION_DENIED" })).toBe(true);
+    expect(isPermissionDeniedError(new Error("Missing or insufficient permissions."))).toBe(true);
+    expect(isPermissionDeniedError({ code: "unavailable", message: "The service is currently unavailable" })).toBe(false);
+    expect(isPermissionDeniedError(new Error("network timeout"))).toBe(false);
+    expect(isPermissionDeniedError(null)).toBe(false);
+    expect(isPermissionDeniedError(undefined)).toBe(false);
+  });
+
+  it("melacak koleksi v2/v3 serta kunci app_state terblokir untuk pengalihan mirror otomatis", () => {
+    const dummyCol = "psikotes_records_unit_test";
+    expect(isCollectionBlocked(dummyCol)).toBe(false);
+    markCollectionBlocked(dummyCol);
+    expect(isCollectionBlocked(dummyCol)).toBe(true);
+
+    expect(isCollectionBlocked("app_state:pilihan_target")).toBe(false);
+    expect(isCollectionBlocked("app_state:jadwal_custom")).toBe(false);
+    markCollectionBlocked("app_state:pilihan_target");
+    markCollectionBlocked("app_state:jadwal_custom");
+    expect(isCollectionBlocked("app_state:pilihan_target")).toBe(true);
+    expect(isCollectionBlocked("app_state:jadwal_custom")).toBe(true);
+  });
+
+  it("menyediakan objek SyncInfo, subscribeSyncStatus, dan guard SSR yang aman tanpa melempar error", async () => {
+    const status = getSyncStatus();
+    expect(["idle", "syncing", "synced", "offline", "unconfigured", "error"]).toContain(status.state);
+    expect(typeof status.message).toBe("string");
+
+    const observed: string[] = [];
+    const unsub = subscribeSyncStatus((info) => observed.push(info.state));
+    expect(observed).toHaveLength(1);
+    unsub();
+
+    expect(await auditFirestoreCollections()).toEqual([]);
+    expect(await ensureFirebaseActive()).toBe(false);
+  });
+});
+
+describe("aturan resmi SNPMB 2026/2027, TKA validator, PTN, & PTS", () => {
+  it("mendeteksi seluruh 11 bidang portofolio resmi SNPMB dan mengecualikan prodi non-portofolio", () => {
+    expect(PORTOFOLIO_BIDANG_LIST.length).toBe(11);
+    expect(deteksiBidangPortofolio("Desain Komunikasi Visual")).toBe("Seni Rupa, Desain, dan Kriya");
+    expect(deteksiBidangPortofolio("Ilmu Keolahragaan")).toBe("Olahraga");
+    expect(deteksiBidangPortofolio("Fotografi")).toBe("Fotografi");
+    expect(deteksiBidangPortofolio("Sendratasik")).toBe("Sendratasik");
+    expect(deteksiBidangPortofolio("Film dan Televisi")).toBe("Film dan Televisi");
+    expect(deteksiBidangPortofolio("Kedokteran")).toBeNull();
+    expect(deteksiBidangPortofolio("Teknik Industri")).toBeNull();
+  });
+
+  it("menyimpan regulasi lengkap SNPMB, PTN, KIP-K DTSEN, PTKIN, dan PTS yang konsisten", () => {
+    expect(ATURAN_RESMI_SNPMB_2027.length).toBeGreaterThanOrEqual(5);
+    expect(ATURAN_RESMI_SNPMB_2027.some((r) => r.ringkasan.includes("102/M/2025"))).toBe(true);
+    expect(ATURAN_RESMI_SNPMB_2027.some((r) => r.ringkasan.includes("+5%"))).toBe(true);
+    expect(MATRIKS_LINTAS_JALUR_LULUS_SNBP.some((m) => m.statusSetelahLolosSnbp === "Diblokir Sistem")).toBe(true);
+    expect(MATRIKS_LINTAS_JALUR_LULUS_SNBP.some((m) => m.statusSetelahLolosSnbp === "Diperbolehkan")).toBe(true);
+    expect(ATURAN_PTN_PTKIN_PTS.some((a) => a.kategori === "KIP-K" && a.aturanInti.includes("Desil 4"))).toBe(true);
+    expect(ATURAN_PTN_PTKIN_PTS.some((a) => a.kategori === "PTS" && a.aturanInti.includes("LAM-PTKes"))).toBe(true);
+    expect(PTS_MITRA_RESMI.every((p) => Array.isArray(p.jalurMasukResmi) && p.jalurMasukResmi.length >= 1)).toBe(true);
+  });
+
+  it("mensinkronkan jadwal SNPMB 2027 dan syarat TKA wajib validator SNBP", () => {
+    const jadwal2027 = buildCycleJadwal(new Date("2026-12-17"));
+    const snbpPengumuman = jadwal2027.find((j) => j.id === "snbp-pengumuman-2027");
+    const snbtPengumuman = jadwal2027.find((j) => j.id === "snbt-pengumuman-2027");
+    const spanSiswa = jadwal2027.find((j) => j.id === "span-siswa-2027");
+    expect(snbpPengumuman?.mulaiISO).toBe("2027-03-30");
+    expect(snbtPengumuman?.mulaiISO).toBe("2027-06-01");
+    expect(jadwal2027.some((j) => j.id === "snbp-kartu-2027")).toBe(true);
+    expect(jadwal2027.some((j) => j.id === "snbt-sanggah-2027")).toBe(true);
+    expect(spanSiswa?.catatan).toContain("maksimal 3 PTKIN");
+
+    expect(TKA_MAPEL_WAJIB).toEqual(["Bahasa Indonesia", "Matematika", "Bahasa Inggris"]);
+    const evalKosong = evaluasiKelengkapanTKASnbp("siswa-tidak-ada", "IPA");
+    expect(evalKosong.siapValidatorSnbp).toBe(false);
+    expect(evalKosong.terisiCount).toBe(0);
+  });
+});
+
+describe("akses serentak banyak siswa, wali kelas, Guru BK, & WAF jaringan sekolah", () => {
+  it("memastikan seluruh siswa aktif, Guru BK, dan Wali Kelas dapat login tanpa kendala", () => {
+    expect(SISWA.length).toBeGreaterThanOrEqual(70);
+
+    const bk = authenticateUnified("admin", "admin123");
+    expect(bk.ok).toBe(true);
+    expect(bk.session?.role).toBe("admin_bk");
+    expect(isRouteAllowed(bk.session?.role, "/riasec/riset", bk.session)).toBe(true);
+    expect(isRouteAllowed(bk.session?.role, "/jadwal", bk.session)).toBe(true);
+
+    const walas = authenticateUnified("walikelas", "wali123");
+    expect(walas.ok).toBe(true);
+    expect(walas.session?.role).toBe("wali_kelas");
+    expect(isRouteAllowed(walas.session?.role, "/pemantauan", walas.session)).toBe(true);
+    expect(isRouteAllowed(walas.session?.role, "/jadwal", walas.session)).toBe(true);
+    expect(isRouteAllowed(walas.session?.role, "/student-care", walas.session)).toBe(false);
+
+    for (const s of SISWA) {
+      const loginNama = authenticateUnified(s.nama, "Smanuk28");
+      expect(loginNama.ok, `Login gagal untuk ${s.nama}`).toBe(true);
+      expect(loginNama.session?.role).toBe("siswa");
+      expect(loginNama.session?.siswaId).toBe(s.id);
+
+      const loginNis = authenticateUnified(s.nis, "Smanuk28");
+      expect(loginNis.ok, `Login NIS gagal untuk ${s.nis}`).toBe(true);
+      expect(loginNis.session?.siswaId).toBe(s.id);
+    }
+
+    const firstStudent = authenticateUnified(SISWA[0].nama, "Smanuk28").session!;
+    expect(isRouteAllowed("siswa", "/prediksi", firstStudent)).toBe(true);
+    expect(isRouteAllowed("siswa", "/persiapan-snbt", firstStudent)).toBe(true);
+    expect(isRouteAllowed("siswa", "/student-care", firstStudent)).toBe(true);
+    expect(isRouteAllowed("siswa", "/parent-align", firstStudent)).toBe(true);
+    expect(isRouteAllowed("siswa", `/siswa/${firstStudent.siswaId}`, firstStudent)).toBe(true);
+    expect(isRouteAllowed("siswa", "/siswa", firstStudent)).toBe(false);
+    expect(isRouteAllowed("siswa", `/siswa/${SISWA[1].id}`, firstStudent)).toBe(false);
+    expect(isRouteAllowed("siswa", "/laporan", firstStudent)).toBe(false);
+
+    setSession(null);
+  });
+
+  it("menjamin WAF dan rate limiter mendukung beban serentak 75+ siswa pada 1 IP Wi-Fi sekolah", () => {
+    // Query normal dengan kata 'dan'/'or' maupun '%' tidak boleh memicu error 500 / 403
+    expect(detectMaliciousPayload(new Request("https://snbp.sch.id/ptn?q=seni+or+desain&tab=pembiayaan")).isMalicious).toBe(false);
+    expect(detectMaliciousPayload(new Request("https://snbp.sch.id/ptn?q=ekonomi+and+bisnis&sort=1")).isMalicious).toBe(false);
+    expect(detectMaliciousPayload(new Request("https://snbp.sch.id/nilai?q=100%")).isMalicious).toBe(false);
+
+    // Payload serangan nyata tetap diblokir
+    expect(detectMaliciousPayload(new Request("https://snbp.sch.id/ptn?q=<script>alert(1)</script>")).isMalicious).toBe(true);
+    expect(detectMaliciousPayload(new Request("https://snbp.sch.id/ptn?q=' or '1'='1'")).isMalicious).toBe(true);
+
+    // 100 request serentak dari 1 IP NAT sekolah di rute interaktif (limit 600/menit) harus diizinkan semua
+    const testIpKey = "103.10.20.30:interactive";
+    for (let i = 0; i < 100; i++) {
+      const rl = checkRateLimit(testIpKey, { limit: 600, windowMs: 60_000 });
+      expect(rl.allowed).toBe(true);
+    }
+  });
+});
+
+describe("sinkronisasi Eligible & Tidak Eligible Ruang Pemantauan <-> Rapor & SP <-> Data Siswa", () => {
+  it("menghitung target semester aktif berdasar mayoritas sehingga pengisian awal Sem 5 tidak membuat siswa lain B3", () => {
+    expect(hitungTargetSemesterAktif([5, 5, 4, 4, 4, 4, 2])).toBe(4);
+    expect(hitungTargetSemesterAktif([5, 5, 5, 5, 4, 4])).toBe(5);
+    expect(hitungTargetSemesterAktif([])).toBe(1);
+
+    const hasil = hitungEligible(
+      [
+        { siswaId: "s1", jurusan: "IPA", rataRapor: 91, statusSP: "SP 1", dataLengkap: true, aktif: true },
+        { siswaId: "s2", jurusan: "IPA", rataRapor: 90, statusSP: "SP 2", dataLengkap: true, aktif: true },
+        { siswaId: "s3", jurusan: "IPA", rataRapor: 88, statusSP: "Tidak Ada", dataLengkap: true, aktif: true },
+        { siswaId: "s4", jurusan: "IPA", rataRapor: 85, statusSP: "Tidak Ada", dataLengkap: true, aktif: true },
+        { siswaId: "s5", jurusan: "IPA", rataRapor: 82, statusSP: "Tidak Ada", dataLengkap: false, aktif: true },
+      ],
+      { persen: 40, mode: "sekolah", ditetapkan: true, sp1TetapEligible: true, pembulatan: "round" },
+    );
+    const by = Object.fromEntries(hasil.map((x) => [x.siswaId, x.subKelompok]));
+    expect(by).toEqual({ s1: "A", s2: "B2", s3: "A", s4: "B1", s5: "B3" });
+  });
+
+  it("proyeksi Rapor/SP terbaru langsung menggantikan dokumen otomatis lama dan koreksi manual tersinkron dua arah", async () => {
+    const mockRow: SiswaSumber = {
+      siswaId: "sync-1",
+      nama: "Siswa Uji Sinkron",
+      nisn: "007123456",
+      jenisKelamin: "P",
+      angkatan: "2027",
+      tingkat: "XII",
+      rombel: "XII IPA 1",
+      jurusan: "IPA",
+      waliKelas: "Walas 1",
+      statusSP: "Tidak Ada",
+      rataRapor: 90.5,
+      peringkatParalel: 1,
+      skorTO: [],
+      usulanSubKelompok: "A",
+    };
+
+    const nonManualStaleMap = new Map([
+      [
+        "sync-1",
+        {
+          siswaId: "sync-1",
+          statusEligible: "Tidak Eligible" as const,
+          subKelompok: "B3" as const,
+          tahapSeleksi: "Tidak Eligible" as const,
+          jalurRencana: [],
+          hasilAkhir: null,
+          prodiDiterima: null,
+          tanggalPengumuman: null,
+          dikoreksiManual: false,
+          riwayat: [],
+        },
+      ],
+    ]);
+    const barisAuto = bangunBaris([mockRow], [], nonManualStaleMap, []);
+    expect(barisAuto[0].subKelompok).toBe("A");
+    expect(barisAuto[0].tahap).toBe("Eligible");
+
+    const manualMap = new Map([
+      [
+        "sync-1",
+        {
+          ...nonManualStaleMap.get("sync-1")!,
+          dikoreksiManual: true,
+        },
+      ],
+    ]);
+    const barisManual = bangunBaris([mockRow], [], manualMap, []);
+    expect(barisManual[0].subKelompok).toBe("B3");
+    expect(barisManual[0].sumberStatus).toBe("manual");
+
+    // Uji sinkron dua arah koreksiEligibleMassal -> getRekap -> resetKoreksiEligibleManual
+    const store = new Map<string, string>();
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+          store.set(k, v);
+        },
+        removeItem: (k: string) => {
+          store.delete(k);
+        },
+      },
+    });
+    try {
+      const awal = getRekap(40);
+      const topSiswa = awal.find((r) => r.eligible === "Eligible")!;
+      const kuotaAwal = awal.filter((r) => r.eligible === "Eligible").length;
+
+      await koreksiEligibleMassal([topSiswa.siswa.id], "B3", "admin_bk");
+      expect(getManualSeleksiOverrides().get(topSiswa.siswa.id)?.subKelompok).toBe("B3");
+
+      const sesudahKoreksi = getRekap(40);
+      expect(sesudahKoreksi.find((r) => r.siswa.id === topSiswa.siswa.id)?.eligible).toBe("Belum Eligible");
+      expect(sesudahKoreksi.filter((r) => r.eligible === "Eligible").length).toBe(kuotaAwal);
+
+      await resetKoreksiEligibleManual([topSiswa.siswa.id], "admin_bk");
+      const sesudahReset = getRekap(40);
+      expect(sesudahReset.find((r) => r.siswa.id === topSiswa.siswa.id)?.eligible).toBe("Eligible");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe("dataset resmi TKA Kemendikdasmen DKHTKA 2026 (_0218_2412202681011.pdf)", () => {
+  it("memuat tepat 74 peserta unik yang cocok ke SISWA dan seluruhnya siap validator SNBP", () => {
+    const entries = Object.entries(DKHTKA_2026_NILAI);
+    expect(entries).toHaveLength(74);
+
+    const byId = new Map(SISWA.map((s) => [s.id, s]));
+    for (const [siswaId, row] of entries) {
+      const siswa = byId.get(siswaId);
+      expect(siswa, `ID ${siswaId} tidak ditemukan di SISWA`).toBeDefined();
+      expect(Object.keys(row)).toHaveLength(5);
+      for (const wajib of TKA_MAPEL_WAJIB) {
+        expect(typeof row[wajib], `${siswaId} kurang ${wajib}`).toBe("number");
+      }
+      const ev = evaluasiKelengkapanTKASnbp(siswaId, siswa!.jurusan);
+      expect(ev.siapValidatorSnbp).toBe(true);
+      expect(mapelBelumTerisi(siswaId, siswa!.jurusan)).toEqual([]);
+      expect(rataTKA(siswaId, siswa!.jurusan)).toBeGreaterThan(350);
+    }
+  });
+
+  it("memvalidasi nilai spesifik PDF, skala 0-1000, predikat, dan proteksi cloud doc kosong lama", () => {
+    expect(getTKA("S044")).toEqual({
+      "Bahasa Indonesia": 487.71,
+      "Bahasa Inggris": 554.56,
+      Matematika: 466.73,
+      Kimia: 448.62,
+      Biologi: 458.09,
+    });
+    expect(getTKA("S040")["Bahasa Indonesia"]).toBe(622.45);
+    expect(getTKA("S007")["Bahasa Inggris"]).toBe(706.11);
+    expect(getTKA("S082")["Sosiologi"]).toBe(547.17);
+    expect(getTKA("S050")["PPKn"]).toBe(478.45);
+    expect(getTKA("S068")["Bahasa Jepang"]).toBe(564.45);
+    expect(getTKA("S064")["Projek Kreatif dan Kewirausahaan"]).toBe(424.82);
+    expect(getTKA("S026")["Biologi"]).toBe(508.54);
+    expect(getTKA("S088")["Geografi"]).toBe(640.71);
+
+    expect(validasiNilaiTKA("487.71")).toEqual({ valid: true, nilai: 487.71, pesan: null });
+    expect(getTkaPredikat(739.62)).toBe("Baik - Istimewa");
+    expect(getTkaPredikat(622.45)).toBe("Baik");
+    expect(getTkaPredikat(487.71)).toBe("Memadai");
+    expect(getTkaPredikat(372.14)).toBe("Kurang");
+
+    // Dokumen cloud kosong tanpa seedVersion terbaru tidak boleh menimpa data resmi DKHTKA 2026
+    expect(applyCloudTKA({ nilai: {}, updatedAt: "2026-11-28T04:21:32.563Z" })).toBe(false);
+    expect(applyCloudTKA({ nilai: {}, updatedAt: "2026-12-24T01:34:17.495Z" })).toBe(false);
+    expect(Object.keys(getTKA("S044"))).toHaveLength(5);
+
+    const baselineIrt = estimasiBaselineNonTo(90.6, 575.28);
+    expect(baselineIrt.estimasiIrt).toBeGreaterThanOrEqual(410);
+    expect(baselineIrt.estimasiIrt).toBeLessThanOrEqual(750);
   });
 });

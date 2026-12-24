@@ -4,8 +4,18 @@ import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
 import { Timestamp } from "firebase/firestore";
 import { AppShell } from "@/components/AppShell";
-import { PRODI_LIST, PTN_LIST, SEMESTERS, SISWA, getSiswaVersion, ptnById, subscribeSiswa, useProfilSekolah } from "@/lib/data";
-import { setPeserta } from "@/lib/pemetaan";
+import {
+  PRODI_LIST,
+  PTN_LIST,
+  SEMESTERS,
+  SISWA,
+  getSiswaVersion,
+  ptnById,
+  saveProfilSekolah,
+  subscribeSiswa,
+  useProfilSekolah,
+} from "@/lib/data";
+import { syncPemetaanSnbpDenganEligible } from "@/lib/pemetaan";
 import { savePilihanTargetSiswa, getPilihanTargetSiswa, subscribeTargetPilihan } from "@/lib/adapter-v1";
 import { useDataV2 } from "@/lib/use-data-v2";
 import {
@@ -27,6 +37,7 @@ import {
   LABEL_SUBKELOMPOK,
   bolehPindah,
   hitungEligible,
+  hitungTargetSemesterAktif,
   type TahapSeleksi,
   type SubKelompok,
   type StatusEligible,
@@ -42,6 +53,8 @@ import {
   dengarRuang,
   simpanEligibleMassal,
   koreksiEligibleManual,
+  koreksiEligibleMassal,
+  resetKoreksiEligibleManual,
   setHasilAkhirSeleksi,
   simpanPersetujuan,
   simpanPersetujuanMassal,
@@ -87,11 +100,29 @@ export function KontenPemantauan({
   const [ruang, setRuang] = useState<RuangTersimpanDoc[]>([]);
   const [inspeksiId, setInspeksiId] = useState<string | null>(null);
 
+  const profil = useProfilSekolah();
+  const isBK = user?.peran === "admin_bk";
+  const basis = useMemo(() => {
+    if (!user || user.peran === "siswa") return [];
+    return isBK ? baris : baris.filter((b) => user.rombelBinaan?.includes(b.rombel));
+  }, [baris, isBK, user]);
+  const subCounts = useMemo(() => {
+    const counts: Record<SubKelompok, number> = { A: 0, B1: 0, B2: 0, B3: 0, C: 0 };
+    for (const row of basis) {
+      counts[row.subKelompok] = (counts[row.subKelompok] ?? 0) + 1;
+    }
+    return counts;
+  }, [basis]);
+  const manualCount = useMemo(
+    () => basis.filter((b) => b.sumberStatus === "manual").length,
+    [basis],
+  );
+
   useEffect(() => {
     if (!user) return;
     const u = dengarRuang(user.uid, setRuang);
     return () => u.forEach((x) => x());
-  }, [user?.uid]);
+  }, [user]);
 
   if (!user || user.peran === "siswa") {
     return (
@@ -101,12 +132,10 @@ export function KontenPemantauan({
     );
   }
 
-  const isBK = user.peran === "admin_bk";
   const hasil = terapkanFilter(baris, filter, {
     peran: user.peran,
     rombelBinaan: user.rombelBinaan,
   });
-  const basis = isBK ? baris : baris.filter((b) => user.rombelBinaan?.includes(b.rombel));
   const opsi = (f: (b: BarisPemantauan) => string | null | undefined) =>
     [...new Set(basis.map(f).filter(Boolean) as string[])].sort();
   const sum = ringkasan(hasil);
@@ -152,7 +181,13 @@ export function KontenPemantauan({
           </Grup>
 
           <Grup judul="Status seleksi & target PTN" buka>
-            <MultiPilih label="Kelompok" opsi={SUB} nilai={filter.subKelompok} onChange={(v) => upd({ subKelompok: v })} labelOpsi={(o) => LABEL_SUBKELOMPOK[o]} />
+            <MultiPilih
+              label="Kelompok"
+              opsi={SUB}
+              nilai={filter.subKelompok}
+              onChange={(v) => upd({ subKelompok: v })}
+              labelOpsi={(o) => `${LABEL_SUBKELOMPOK[o]} (${subCounts[o] ?? 0})`}
+            />
             <MultiPilih label="Tahap" opsi={TAHAP_SELEKSI} nilai={filter.tahap} onChange={(v) => upd({ tahap: v })} />
             <MultiPilih label="Jalur direncanakan" opsi={JALUR} nilai={filter.jalur} onChange={(v) => upd({ jalur: v })} />
             <MultiPilih label="Lintas jurusan" opsi={["Linear", "IPA ke Soshum", "IPS ke Saintek", "Belum pilih"] as const} nilai={filter.lintasJurusan} onChange={(v) => upd({ lintasJurusan: v })} />
@@ -281,7 +316,31 @@ export function KontenPemantauan({
             </p>
           </section>
 
-          {isBK && <PanelEligible siswa={siswa} seleksi={seleksi} oleh={user.uid} />}
+          {isBK ? (
+            <PanelEligible
+              siswa={siswa}
+              seleksi={seleksi}
+              subCounts={subCounts}
+              manualCount={manualCount}
+              oleh={user.uid}
+            />
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/20 px-3 py-2 text-xs">
+              <span>
+                <b>Status Eligible Kelas Binaan:</b>{" "}
+                <span className="font-semibold text-emerald-700">{subCounts.A} Eligible SNBP</span>{" "}
+                ·{" "}
+                <span className="text-muted-foreground">
+                  {subCounts.B1 + subCounts.B2 + subCounts.B3} Tidak Eligible (Kuota {subCounts.B1}, SP{" "}
+                  {subCounts.B2}, Admin {subCounts.B3})
+                </span>
+              </span>
+              <span className="rounded bg-muted px-2 py-0.5 font-medium">
+                Akun Siswa:{" "}
+                {profil.tampilkanEligible ? "Ditampilkan (Diumumkan)" : "Disembunyikan Sementara"}
+              </span>
+            </div>
+          )}
 
           <AksiMassal
             terpilih={terpilih}
@@ -383,7 +442,8 @@ function TabelSiswa({
   const semua = rows.length > 0 && rows.every((r) => pilih.has(r.siswaId));
   const toggle = (id: string) => {
     const s = new Set(pilih);
-    s.has(id) ? s.delete(id) : s.add(id);
+    if (s.has(id)) s.delete(id);
+    else s.add(id);
     setPilih(s);
   };
 
@@ -447,13 +507,40 @@ function TabelSiswa({
                     <span className="block text-[11px] text-muted-foreground">{r.jurusan}</span>
                   </td>
                   <td className="p-2">
-                    <span title={LABEL_SUBKELOMPOK[r.subKelompok]} className="font-semibold">
-                      {r.subKelompok}
-                    </span>
-                    <span className="ml-1 rounded bg-muted px-1 text-[10px] text-muted-foreground">
-                      {r.sumberStatus === "manual" ? "Manual" : r.sumberStatus === "tersimpan" ? "Simpan" : "Proyeksi"}
-                    </span>
-                    <div className="text-xs">{r.tahap}</div>
+                    <div className="flex flex-wrap items-center gap-1">
+                      <span
+                        title={LABEL_SUBKELOMPOK[r.subKelompok]}
+                        className={`inline-block rounded px-1.5 py-0.5 text-[11px] font-semibold ${
+                          r.subKelompok === "A"
+                            ? "bg-emerald-100 text-emerald-900"
+                            : r.subKelompok === "B2"
+                              ? "bg-rose-100 text-rose-900"
+                              : r.subKelompok === "B3"
+                                ? "bg-orange-100 text-orange-900"
+                                : r.subKelompok === "B1"
+                                  ? "bg-amber-100 text-amber-900"
+                                  : "bg-muted text-muted-foreground"
+                        }`}
+                      >
+                        {r.subKelompok === "A"
+                          ? "A · Eligible SNBP"
+                          : r.subKelompok === "B1"
+                            ? "B1 · Di luar kuota"
+                            : r.subKelompok === "B2"
+                              ? "B2 · Kedisiplinan"
+                              : r.subKelompok === "B3"
+                                ? "B3 · Administrasi"
+                                : "C · Belum ditentukan"}
+                      </span>
+                      <span className="rounded bg-muted px-1 text-[10px] text-muted-foreground">
+                        {r.sumberStatus === "manual"
+                          ? "Manual BK"
+                          : r.sumberStatus === "tersimpan"
+                            ? "Tersimpan"
+                            : "Rapor/SP"}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 text-xs">{r.tahap}</div>
                     {r.jalurRencana.length > 0 && (
                       <div className="text-[11px] text-muted-foreground">{r.jalurRencana.join(", ")}</div>
                     )}
@@ -648,12 +735,13 @@ function AksiMassal({
   oleh: string;
   onSelesai: () => void;
 }) {
-  const [mode, setMode] = useState<"" | "konseling" | "catatan" | "tahap" | "jalur" | "persetujuan">("");
+  const [mode, setMode] = useState<"" | "konseling" | "catatan" | "tahap" | "jalur" | "persetujuan" | "eligible">("");
   const [tanggal, setTanggal] = useState("");
   const [topik, setTopik] = useState("");
   const [catatan, setCatatan] = useState("");
   const [rahasia, setRahasia] = useState(false);
   const [tahap, setTahap] = useState<TahapSeleksi>("Persiapan SNBT");
+  const [eligibleAksi, setEligibleAksi] = useState<SubKelompok | "RESET_AUTO">("A");
   const [jalur, setJalur] = useState<string[]>([]);
   const [setujuRisetMassal, setSetujuRisetMassal] = useState(true);
   const [info, setInfo] = useState("");
@@ -738,6 +826,14 @@ function AksiMassal({
         target.map((r) => r.siswaId),
         { ortuSetuju: setujuRisetMassal, cakupan: ["konseling", "riset"] },
       );
+    } else if (mode === "eligible") {
+      const ids = target.map((r) => r.siswaId);
+      if (eligibleAksi === "RESET_AUTO") {
+        await resetKoreksiEligibleManual(ids, oleh);
+      } else {
+        await koreksiEligibleMassal(ids, eligibleAksi, oleh);
+      }
+      syncPemetaanSnbpDenganEligible();
     }
     setInfo((i) => i || `Tersimpan untuk ${target.length} siswa.`);
     setMode("");
@@ -755,6 +851,11 @@ function AksiMassal({
       <button disabled={!terpilih.length} onClick={() => setMode("catatan")} className="rounded-md border px-2 py-1 disabled:opacity-40">
         Tambah catatan
       </button>
+      {isBK && (
+        <button disabled={!terpilih.length} onClick={() => setMode("eligible")} className="rounded-md border px-2 py-1 disabled:opacity-40">
+          Atur Eligible / Tidak
+        </button>
+      )}
       {isBK && (
         <button disabled={!terpilih.length} onClick={() => setMode("tahap")} className="rounded-md border px-2 py-1 disabled:opacity-40">
           Ubah tahap
@@ -803,6 +904,19 @@ function AksiMassal({
               <input type="checkbox" checked={setujuRisetMassal} onChange={(e) => setSetujuRisetMassal(e.target.checked)} />
               Orang tua menyetujui cakupan Konseling &amp; Riset Anonim
             </label>
+          )}
+          {mode === "eligible" && (
+            <select
+              value={eligibleAksi}
+              onChange={(e) => setEligibleAksi(e.target.value as SubKelompok | "RESET_AUTO")}
+              className="rounded-md border bg-background px-2 py-1"
+            >
+              <option value="A">A — Eligible SNBP</option>
+              <option value="B1">B1 — Tidak Eligible – di luar kuota</option>
+              <option value="B2">B2 — Tidak Eligible – kedisiplinan</option>
+              <option value="B3">B3 — Tidak Eligible – administrasi</option>
+              <option value="RESET_AUTO">Reset — Ikuti Rapor &amp; SP Otomatis</option>
+            </select>
           )}
           <button onClick={jalankan} className="rounded-md bg-primary px-3 py-1 text-primary-foreground">
             Simpan
@@ -863,15 +977,22 @@ function SimpanRuang({ filter, uid, bolehBagi }: { filter: FilterPemantauan; uid
 function PanelEligible({
   siswa,
   seleksi,
+  subCounts,
+  manualCount,
   oleh,
 }: {
   siswa: ReturnType<typeof useDataV2>["siswa"];
   seleksi: ReturnType<typeof useDataV2>["seleksi"];
+  subCounts: Record<SubKelompok, number>;
+  manualCount: number;
   oleh: string;
 }) {
   const profil = useProfilSekolah();
   const [buka, setBuka] = useState(false);
   const [persen, setPersen] = useState(() => profil.kuotaSnbpPersen || 40);
+  useEffect(() => {
+    setPersen(profil.kuotaSnbpPersen || 40);
+  }, [profil.kuotaSnbpPersen]);
   const [mode, setMode] = useState<"sekolah" | "perJurusan">("sekolah");
   const [sinkronPemetaan, setSinkronPemetaan] = useState(true);
   const [timpaManual, setTimpaManual] = useState(false);
@@ -884,13 +1005,14 @@ function PanelEligible({
     return new Map(SISWA.map((x) => [x.id, x]));
   }, [sVer]);
 
-  const maxSemSekolah = useMemo(
+  const targetSemSekolah = useMemo(
     () =>
-      Math.max(
-        1,
-        ...kelasXII.map((s) => {
+      hitungTargetSemesterAktif(
+        kelasXII.map((s) => {
           const obj = siswaObjMap.get(s.siswaId);
-          return obj ? SEMESTERS.filter((sem) => Object.keys(obj.nilai[sem] ?? {}).length > 0).length : 0;
+          return obj
+            ? SEMESTERS.filter((sem) => Object.keys(obj.nilai[sem] ?? {}).length > 0).length
+            : 0;
         }),
       ),
     [kelasXII, siswaObjMap],
@@ -905,33 +1027,90 @@ function PanelEligible({
           const jmlSem = obj
             ? SEMESTERS.filter((sem) => Object.keys(obj.nilai[sem] ?? {}).length > 0).length
             : 0;
-          const semOk = jmlSem >= maxSemSekolah;
+          const semOk = jmlSem >= targetSemSekolah;
           return {
             siswaId: s.siswaId,
             jurusan: s.jurusan,
             rataRapor: s.rataRapor,
+            poinPrestasi: s.poinPrestasi,
             statusSP: s.statusSP,
+            jumlahPelanggaran: s.jumlahPelanggaran,
             aktif: obj?.aktif ?? true,
             dataLengkap: s.rataRapor != null && biodataOk && semOk,
           };
         }),
-        { persen, mode, ditetapkan: true },
+        { persen, mode, ditetapkan: true, sp1TetapEligible: true, pembulatan: "round" },
       ),
-    [kelasXII, siswaObjMap, persen, mode, maxSemSekolah],
+    [kelasXII, siswaObjMap, persen, mode, targetSemSekolah],
   );
 
   const hitung = (k: SubKelompok) => usulan.filter((u) => u.subKelompok === k).length;
+  const totalTidakEligible = subCounts.B1 + subCounts.B2 + subCounts.B3;
+  const showEligibleSiswa = Boolean(profil.tampilkanEligible);
+
   if (!buka)
     return (
-      <div className="flex flex-wrap items-center gap-3">
-        <button onClick={() => setBuka(true)} className="rounded-md border px-3 py-1.5 text-sm hover:bg-muted">
-          Tetapkan &amp; sinkronkan status Eligible ({profil.kuotaSnbpPersen || 40}%)
-        </button>
-        {info && (
-          <span role="status" className="text-xs text-emerald-700">
-            {info}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/20 px-3 py-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <span>
+            <b>Sinkron Eligible SNBP ({profil.kuotaSnbpPersen || 40}%):</b>{" "}
+            <span className="font-semibold text-emerald-700">{subCounts.A} Eligible (A)</span> ·{" "}
+            <span className="font-medium text-amber-800">{totalTidakEligible} Tidak Eligible</span>{" "}
+            <span className="text-muted-foreground">
+              (Kuota {subCounts.B1} · SP {subCounts.B2} · Berkas {subCounts.B3})
+            </span>
+            {manualCount > 0 && (
+              <span className="ml-1 rounded bg-background px-1.5 py-0.5 text-[11px] border">
+                Manual BK: {manualCount}
+              </span>
+            )}
           </span>
-        )}
+          {info && (
+            <span role="status" className="font-medium text-emerald-700">
+              {info}
+            </span>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => saveProfilSekolah({ tampilkanEligible: !showEligibleSiswa })}
+            className={`rounded-md border px-2.5 py-1 font-medium ${
+              showEligibleSiswa
+                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-800"
+                : "border-amber-500/40 bg-amber-500/10 text-amber-800"
+            }`}
+          >
+            {showEligibleSiswa ? "Siswa: Ditampilkan" : "Siswa: Disembunyikan"}
+          </button>
+          {manualCount > 0 && (
+            <button
+              type="button"
+              onClick={async () => {
+                const manualIds = [...seleksi.values()]
+                  .filter((d) => d.dikoreksiManual)
+                  .map((d) => d.siswaId);
+                await resetKoreksiEligibleManual(
+                  manualIds,
+                  oleh,
+                  new Map(usulan.map((u) => [u.siswaId, u.subKelompok])),
+                );
+                syncPemetaanSnbpDenganEligible();
+                setInfo(`${manualIds.length} koreksi manual dikembalikan ke hitungan otomatis Rapor & SP.`);
+              }}
+              className="rounded-md border px-2.5 py-1 hover:bg-muted"
+            >
+              Reset Manual ({manualCount})
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setBuka(true)}
+            className="rounded-md border bg-background px-3 py-1 font-medium hover:bg-muted"
+          >
+            Atur Kuota &amp; Sinkronkan Eligible
+          </button>
+        </div>
       </div>
     );
 
@@ -976,22 +1155,28 @@ function PanelEligible({
         </label>
       </div>
       <p>
-        Usulan ({maxSemSekolah} sem aktif): A {hitung("A")} · B1 {hitung("B1")} · B2 {hitung("B2")} · B3 {hitung("B3")}.
+        Proyeksi otomatis ({targetSemSekolah} sem standar): Eligible A {hitung("A")} · Luar Kuota B1{" "}
+        {hitung("B1")} · Disiplin B2 {hitung("B2")} · Administrasi B3 {hitung("B3")}.
       </p>
       <div className="flex gap-2">
         <button
           onClick={async () => {
+            if (persen > 0 && persen !== (profil.kuotaSnbpPersen || 40)) {
+              saveProfilSekolah({ kuotaSnbpPersen: persen });
+            }
             await simpanEligibleMassal(usulan, oleh, seleksi, timpaManual);
             if (sinkronPemetaan) {
               const eligibleIds = usulan
                 .filter((u) => {
                   const manual = !timpaManual ? seleksi.get(u.siswaId) : undefined;
-                  return manual?.dikoreksiManual ? manual.statusEligible === "Eligible" : u.status === "Eligible";
+                  return manual?.dikoreksiManual
+                    ? manual.statusEligible === "Eligible"
+                    : u.status === "Eligible";
                 })
                 .map((u) => u.siswaId);
-              setPeserta("SNBP", eligibleIds);
+              syncPemetaanSnbpDenganEligible(eligibleIds);
             }
-            setInfo("Status Eligible & Pemetaan SNBP tersimpan dan tersinkron.");
+            setInfo("Status Eligible, Data Siswa & Pemetaan SNBP tersinkron.");
             setBuka(false);
           }}
           className="rounded-md bg-primary px-3 py-1 text-primary-foreground"
@@ -1233,12 +1418,26 @@ function ModalDetailSiswa({
                     ortuSetuju: setujuOrtu,
                     cakupan: ["konseling", "riset"],
                   });
-                  setInfoModal("Status seleksi & persetujuan berhasil disimpan.");
+                  syncPemetaanSnbpDenganEligible();
+                  setInfoModal("Status seleksi, Eligible & Pemetaan SNBP berhasil disinkronkan.");
                 }}
                 className="rounded bg-primary px-3 py-1.5 text-primary-foreground"
               >
                 Simpan Status Seleksi &amp; Izin
               </button>
+              {seleksiDoc?.dikoreksiManual && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await resetKoreksiEligibleManual([baris.siswaId], oleh);
+                    syncPemetaanSnbpDenganEligible();
+                    setInfoModal("Koreksi manual dihapus — kembali mengikuti hitungan Rapor & SP otomatis.");
+                  }}
+                  className="rounded border px-2.5 py-1.5 hover:bg-muted"
+                >
+                  Ikuti Otomatis (Rapor &amp; SP)
+                </button>
+              )}
               {psikotesDoc && (
                 <span className="text-muted-foreground">
                   Psikotes ({psikotesDoc.lembaga}): IQ/Kapasitas = <b>{String(psikotesDoc.kapasitasIntelektual ?? "—")}</b>

@@ -2,8 +2,10 @@
 // SMART-SNBP-AI — SMA NU Kaplongan
 import { getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
 import {
+  enableNetwork,
   getFirestore,
   initializeFirestore,
+  memoryLocalCache,
   persistentLocalCache,
   persistentMultipleTabManager,
   type Firestore,
@@ -243,16 +245,38 @@ export function getFirebaseClient(): {
       localCache: persistentLocalCache({
         tabManager: persistentMultipleTabManager(),
       }),
+      experimentalAutoDetectLongPolling: true,
       ignoreUndefinedProperties: true,
     });
   } catch {
-    // Jika Firestore sudah terinisialisasi sebelumnya (mis. saat HMR)
-    db = getFirestore(app);
+    try {
+      // Fallback aman bila IndexedDB terkunci/private mode agar long-polling & ignoreUndefined tetap aktif
+      db = initializeFirestore(app, {
+        localCache: memoryLocalCache(),
+        experimentalAutoDetectLongPolling: true,
+        ignoreUndefinedProperties: true,
+      });
+    } catch {
+      // Jika Firestore sudah terinisialisasi sebelumnya (mis. saat HMR)
+      db = getFirestore(app);
+    }
   }
 
   cachedApp = app;
   cachedDb = db;
   return { app, db, source };
+}
+
+/** Memastikan transport jaringan Firestore aktif kembali setelah mode tidur / putus jaringan. */
+export async function wakeFirebaseNetwork(): Promise<boolean> {
+  const { db } = getFirebaseClient();
+  if (!db) return false;
+  try {
+    await enableNetwork(db);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Menghapus properti `undefined` secara rekursif sebelum menulis ke Firestore. */

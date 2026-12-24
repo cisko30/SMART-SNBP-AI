@@ -1,9 +1,9 @@
 // Layanan Integrasi Realtime Google Gemini AI untuk SMART SNBP AI
-// Menyesuaikan regulasi SNPMB (SNBP & SNBT) tahun ini:
-// - Permendikbudristek No. 48 Tahun 2022 (Komponen 1 min 50% + Komponen 2 max 50%)
-// - Aturan 2 Pilihan: Salah satu wajib di Provinsi asal (Jawa Barat) jika memilih 2 PTN
-// - Sanksi Lolos SNBP: Terkunci tidak bisa ikut UTBK-SNBT & Mandiri
-// - Aturan SNBT 4 Pilihan (Akademik & Vokasi)
+// Menyesuaikan regulasi resmi SNPMB 2026/2027 (SNBP, TKA, SNBT, PTN, & PTS):
+// - Permendikbudristek No. 48/2022 jo. regulasi Kemdiktisaintek (Komponen 1 min 50% + Komponen 2 maks 50%)
+// - Kepmendikdasmen No. 102/M/2025 (Mapel Pendukung SNBP pengganti 345/M/2022)
+// - Permendikdasmen No. 9/2025 (TKA Wajib Lengkap Validator Rapor SNBP: 3 wajib + min 2 pilihan)
+// - Kuota Akreditasi + Bonus +5% e-Rapor, Portofolio 11 Bidang Seni/Olahraga, & Sanksi Lockout SNBP terhadap SNBT/Mandiri PTN
 
 import { getRekap, type RekapSiswa, type HasilPrediksi } from "./analysis";
 import type { JurusanPTN, PTN } from "./data";
@@ -173,11 +173,12 @@ TARGET PILIHAN (PILIHAN KE-${pilihanKe}):
       : ""
   }
 
-ATURAN RESMI SNPMB TAHUN INI YANG WAJIB DIJADIKAN PEDOMAN:
-1. Komponen 1 (min 50%): Rata-rata nilai rapor seluruh mata pelajaran.
-2. Komponen 2 (maks 50%): Nilai mapel pendukung prodi, prestasi yang relevan, dan portofolio.
-3. Aturan 2 Pilihan: Jika siswa memilih 2 prodi dari PTN berbeda, salah satu PTN WAJIB berlokasi di provinsi yang sama dengan sekolah asal (Jawa Barat).
-4. Sanksi Mutlak Lolos SNBP: Siswa yang lolos SNBP TIDAK BISA mendaftar UTBK-SNBT maupun Jalur Mandiri di PTN mana pun. Jangan merekomendasikan prodi yang ragu-ragu diambil!
+ATURAN RESMI SNPMB 2026/2027 YANG WAJIB DIJADIKAN PEDOMAN:
+1. Komponen 1 (min 50%): Rata-rata nilai rapor seluruh mata pelajaran. Sekolah yang mengisi PDSS dengan e-Rapor mendapat tambahan kuota +5%.
+2. Komponen 2 (maks 50%): Maksimal 2 mapel pendukung prodi sesuai Kepmendikdasmen No. 102/M/2025 (pengganti 345/M/2022), prestasi relevan, serta portofolio resmi (wajib untuk 11 bidang Seni/Olahraga).
+3. Validasi TKA (Permendikdasmen No. 9/2025): Pendaftar SNBP wajib memiliki nilai TKA lengkap (3 mapel wajib + mapel pilihan) sebagai validator objektivitas rapor.
+4. Aturan 1–2 Pilihan SNBP: 1 pilihan bebas provinsi; 2 pilihan dari PTN berbeda WAJIB salah satu di provinsi sekolah asal (Jawa Barat).
+5. Sanksi Mutlak Lolos SNBP: Otomatis diblokir sistem dari UTBK-SNBT dan Jalur Mandiri seluruh PTN (serta terkendala Sekolah Kedinasan berbasis skor UTBK). Pendaftaran PTS tidak diblokir tetapi wajib menghindari status ganda di PDDikti. Jangan merekomendasikan prodi yang ragu-ragu diambil!
 5. Persaingan Internal & Syarat Kelayakan: Kuota eligible SMA NU Kaplongan adalah 40% terbaik karena sekolah terakreditasi A. Siswa dengan status SP 1 masih diperbolehkan masuk kuota eligible (dalam pembinaan), sedangkan siswa dengan sanksi SP 2 atau SP 3 otomatis didiskualifikasi dari kuota eligible SNBP.
 6. Prinsip Kejujuran Akademik: JANGAN memberikan harapan palsu atau menyatakan pasti diterima. Jelaskan risiko nyata (keketatan nasional, selisih target, alumni SNBP 0 jika ada, serta data Sem 5 / TKA yang belum lengkap) dan wajib arahkan kesiapan UTBK-SNBT.
 
@@ -507,5 +508,56 @@ Gaya Bahasa & Panduan:
   }
 
   return "";
+}
+
+/**
+ * Ekstraksi AI opsional atas teks SK Rektor UKT atau pengumuman beasiswa resmi terbaru,
+ * dengan prinsip verifikasi faktual tanpa menebak angka yang tidak tertera.
+ */
+export async function mintaEkstrakPengumumanResmiAI(params: {
+  rawText: string;
+  mode: "ukt" | "beasiswa";
+  apiKey?: string;
+}): Promise<Record<string, unknown> | null> {
+  const keyToUse = (params.apiKey || getGeminiApiKey()).trim();
+  if (!keyToUse || !params.rawText.trim()) return null;
+
+  const schemaPrompt =
+    params.mode === "ukt"
+      ? `Ekstrak HANYA data biaya kuliah yang TERTULIS JELAS pada teks berikut ke format JSON murni:
+{"uktMin": number|null, "uktMax": number|null, "ipiMin": number|null, "ipiMax": number|null, "acceptsKipk": boolean|null, "skRektorRef": string|null}
+Jika angka tidak disebut, isi null.`
+      : `Ekstrak HANYA informasi beasiswa yang TERTULIS JELAS pada teks berikut ke format JSON murni:
+{"statusPendaftaran": "dibuka"|"segera"|"tutup"|"pantau"|null, "estimasiJadwalBaru": string|null, "mulaiISO": "YYYY-MM-DD"|null, "selesaiISO": "YYYY-MM-DD"|null, "ringkasanManfaatBaru": string|null, "portalUrl": string|null}
+Jika tidak tertera, isi null.`;
+
+  const prompt = `${schemaPrompt}\n\nTEKS SUMBER RESMI:\n${params.rawText.slice(0, 3500)}`;
+  const models = cachedActiveModel ? [cachedActiveModel] : await getAvailableGeminiModels(keyToUse);
+  for (const apiVer of ["v1beta", "v1"]) {
+    for (const modelName of models.slice(0, 3)) {
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/${apiVer}/models/${modelName}:generateContent?key=${keyToUse}`,
+          {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { temperature: 0.1, maxOutputTokens: 500 },
+            }),
+          },
+        );
+        if (!res.ok) continue;
+        const json = await res.json();
+        const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!text) continue;
+        cachedActiveModel = modelName;
+        return JSON.parse(cleanJsonText(text)) as Record<string, unknown>;
+      } catch {
+        // lanjut fallback
+      }
+    }
+  }
+  return null;
 }
 

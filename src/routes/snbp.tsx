@@ -8,6 +8,7 @@ import { SEMESTERS, getSiswaVersion, subscribeSiswa, type Jurusan, type Semester
 import { getNilaiVersion, subscribeNilai } from "@/lib/import-nilai";
 import { getTKAVersion, loadTKA, subscribeTKA, tkaMapelOf } from "@/lib/tka";
 import { PemetaanPanel } from "@/components/PemetaanPanel";
+import { ATURAN_RESMI_SNPMB_2027, PORTOFOLIO_BIDANG_LIST } from "@/data/regulasi-snpmb";
 import { getPemetaanVersion, loadPemetaan, subscribePemetaan } from "@/lib/pemetaan";
 import {
   barisNilai,
@@ -94,6 +95,29 @@ function SNBPPage() {
           tone={lengkap.tkaKosong ? "warning" : "success"}
         />
       </div>
+
+      <Panel
+        className="mt-5"
+        title="Checklist Aturan Resmi SNBP 2026/2027 (PDSS, e-Rapor, TKA Validator, &amp; Portofolio)"
+        description="Acuan resmi SNPMB Kemdiktisaintek, Permendikdasmen No. 9/2025, &amp; Kepmendikdasmen No. 102/M/2025 sebelum finalisasi PDSS."
+      >
+        <div className="grid gap-2.5 md:grid-cols-2 text-xs">
+          {ATURAN_RESMI_SNPMB_2027.filter((r) => r.id !== "pilihan-snbt").map((r) => (
+            <div key={r.id} className="rounded-lg border bg-muted/20 p-3 space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-bold text-foreground">{r.judul}</p>
+                <Pill tone="info">{r.rujukan}</Pill>
+              </div>
+              <p className="text-muted-foreground leading-relaxed">{r.ringkasan}</p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] text-amber-950 dark:text-amber-200 leading-relaxed">
+          <b>Wajib Portofolio ({PORTOFOLIO_BIDANG_LIST.length} Bidang Seni/Olahraga):</b>{" "}
+          {PORTOFOLIO_BIDANG_LIST.join(" · ")}. Gunakan template resmi di <code>snpmb.id</code>; peserta yang lulus
+          SNBP dikunci sistem dari UTBK-SNBT dan Jalur Mandiri seluruh PTN.
+        </p>
+      </Panel>
 
       <PemetaanPanel
         className="mt-5"

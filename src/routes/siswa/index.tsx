@@ -25,7 +25,7 @@ import {
 import { AppShell } from "@/components/AppShell";
 import { EligibleBadge, PageHeader, Panel, Pill } from "@/components/kit";
 import { useAuth } from "@/lib/auth";
-import { getRekap } from "@/lib/analysis";
+import { getRekap, getRekapVersion, subscribeRekap } from "@/lib/analysis";
 import {
   DAFTAR_KELAS_STANDAR,
   SISWA,
@@ -78,7 +78,10 @@ function DaftarSiswa() {
   const isGuruBK = session?.role === "admin_bk";
   const profil = useProfilSekolah();
   const showEligible = Boolean(profil.tampilkanEligible);
-  const [persen, setPersen] = useState(40);
+  const [persen, setPersen] = useState(profil.kuotaSnbpPersen || 40);
+  useEffect(() => {
+    setPersen(profil.kuotaSnbpPersen || 40);
+  }, [profil.kuotaSnbpPersen]);
   const [q, setQ] = useState("");
   const deferredQ = useDeferredValue(q);
   const [jurusan, setJurusan] = useState("Semua");
@@ -99,9 +102,13 @@ function DaftarSiswa() {
     return dengarPersetujuan(setPersetujuanMap);
   }, [isGuruBK]);
   useEffect(() => {
-    return subscribeSiswa(() => {
-      setSiswaVersion((v) => v + 1);
-    });
+    const bump = () => setSiswaVersion((v) => v + 1 + getRekapVersion());
+    const u1 = subscribeSiswa(bump);
+    const u2 = subscribeRekap(bump);
+    return () => {
+      u1();
+      u2();
+    };
   }, []);
 
   // Multi-selection (Checkbox)

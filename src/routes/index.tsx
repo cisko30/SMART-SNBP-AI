@@ -39,7 +39,7 @@ import {
 import { useAuth } from "@/lib/auth";
 import { getNilaiVersion, subscribeNilai } from "@/lib/import-nilai";
 import { getActiveJadwal, evaluateStatusJadwal, loadCustomJadwal, subscribeJadwal } from "@/lib/jadwal";
-import { getRekap, prediksi } from "@/lib/analysis";
+import { getRekap, getRekapVersion, prediksi, subscribeRekap } from "@/lib/analysis";
 import { KartuRingkasV2 } from "@/components/riasec/KartuRingkasV2";
 
 export const Route = createFileRoute("/")({
@@ -79,13 +79,15 @@ function Dashboard() {
 
   useEffect(() => {
     loadCustomJadwal();
-    const bump = () => setDataVer(getSiswaVersion() + getNilaiVersion());
+    const bump = () => setDataVer(getSiswaVersion() + getNilaiVersion() + getRekapVersion());
     const unsubSiswa = subscribeSiswa(bump);
     const unsubNilai = subscribeNilai(bump);
+    const unsubRekap = subscribeRekap(bump);
     const unsubJadwal = subscribeJadwal(() => setJadwalVer((v) => v + 1));
     return () => {
       unsubSiswa();
       unsubNilai();
+      unsubRekap();
       unsubJadwal();
     };
   }, []);

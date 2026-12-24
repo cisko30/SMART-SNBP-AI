@@ -1,5 +1,6 @@
 // Layer Store & Sinkronisasi Cloud/Local untuk Koleksi SMART SNBP AI v3.0
 import { getFirebaseClient, stripUndefined } from "@/lib/firebase";
+import { resilientMirrorWrite, resilientSubscribeWithMirror } from "@/lib/firestore-resilient";
 import {
   collection,
   doc,
@@ -201,23 +202,45 @@ function subscribeRecordMap<T>(
   if (db && (!cache.unsubSnap || cache.boundDb !== db)) {
     cache.unsubSnap?.();
     cache.boundDb = db;
-    cache.unsubSnap = onSnapshot(
-      collection(db, koleksi),
-      (s) => {
-        if (s.docs.length === 0) return;
+    cache.unsubSnap = resilientSubscribeWithMirror<T>({
+      db,
+      tier: "v3",
+      koleksi,
+      attachPrimary: (onFallback, onOtherError) =>
+        onSnapshot(
+          collection(db, koleksi),
+          (s) => {
+            if (s.docs.length === 0) return;
+            const next = new Map(cache.value);
+            s.docs.forEach((d) => {
+              next.set(d.id, d.data() as T);
+            });
+            if (!s.metadata.fromCache && typeof window !== "undefined") {
+              try {
+                window.localStorage.setItem(localKey, JSON.stringify(Object.fromEntries(next)));
+              } catch {
+                // ignore storage quota error
+              }
+            }
+            publish(next);
+          },
+          (err) => onOtherError(err),
+        ),
+      onMirrorData: (items, fromCache) => {
         const next = new Map(cache.value);
-        s.docs.forEach((d) => {
-          next.set(d.id, d.data() as T);
-        });
-        if (!s.metadata.fromCache && typeof window !== "undefined") {
+        for (const [k, v] of Object.entries(items)) {
+          if (v != null) next.set(k, v);
+        }
+        if (!fromCache && typeof window !== "undefined") {
           try {
             window.localStorage.setItem(localKey, JSON.stringify(Object.fromEntries(next)));
-          } catch {}
+          } catch {
+            // ignore storage quota error
+          }
         }
         publish(next);
       },
-      (err) => console.warn(`[v3-store:${koleksi}]`, err),
-    );
+    });
   }
 
   return () => {
@@ -282,21 +305,44 @@ function subscribeArray<T extends { id?: string }>(
   if (db && (!cache.unsubSnap || cache.boundDb !== db)) {
     cache.unsubSnap?.();
     cache.boundDb = db;
-    cache.unsubSnap = onSnapshot(
-      collection(db, koleksi),
-      (s) => {
-        if (s.docs.length === 0) return;
-        const docs = s.docs.map((d) => ({ ...(d.data() as T), id: d.id }));
+    cache.unsubSnap = resilientSubscribeWithMirror<T>({
+      db,
+      tier: "v3",
+      koleksi,
+      attachPrimary: (_onFallback, onOtherError) =>
+        onSnapshot(
+          collection(db, koleksi),
+          (s) => {
+            if (s.docs.length === 0) return;
+            const docs = s.docs.map((d) => ({ ...(d.data() as T), id: d.id }));
+            cache.value = docs;
+            if (!s.metadata.fromCache && typeof window !== "undefined") {
+              try {
+                window.localStorage.setItem(localKey, JSON.stringify(docs));
+              } catch {
+                // ignore storage quota error
+              }
+            }
+            cache.subs.forEach((fn) => fn(docs));
+          },
+          (err) => onOtherError(err),
+        ),
+      onMirrorData: (items, fromCache) => {
+        const docs = Object.entries(items)
+          .filter(([, v]) => v != null)
+          .map(([id, v]) => ({ ...(v as T), id }));
+        if (docs.length === 0) return;
         cache.value = docs;
-        if (!s.metadata.fromCache && typeof window !== "undefined") {
+        if (!fromCache && typeof window !== "undefined") {
           try {
             window.localStorage.setItem(localKey, JSON.stringify(docs));
-          } catch {}
+          } catch {
+            // ignore storage quota error
+          }
         }
         cache.subs.forEach((fn) => fn(docs));
       },
-      (err) => console.warn(`[v3-store:${koleksi}]`, err),
-    );
+    });
   }
 
   return () => {
@@ -315,14 +361,20 @@ function subscribeArray<T extends { id?: string }>(
   };
 }
 
-async function safeFirestoreWrite(label: string, fn: (db: Firestore) => Promise<unknown>) {
-  const db = dbOrNull();
-  if (!db) return;
-  try {
-    await fn(db);
-  } catch (err) {
-    console.warn(`[v3-store:${label}]`, err);
-  }
+async function writeV3WithMirror(
+  koleksi: string,
+  label: string,
+  primaryWrite: (db: Firestore) => Promise<unknown>,
+  mirrorEntries: Record<string, unknown>,
+) {
+  await resilientMirrorWrite({
+    db: dbOrNull(),
+    tier: "v3",
+    koleksi,
+    label,
+    primaryWrite,
+    mirrorEntries,
+  });
 }
 
 // ---------- 1. Psikotes Records ----------
@@ -339,25 +391,38 @@ export async function simpanPsikotesRecord(rec: PsikotesRecord) {
   cur[rec.siswaId] = rec;
   writeLocal(LOCAL_KEYS.psikotes, "psikotes_v3", cur);
 
-  await safeFirestoreWrite("psikotes", (db) =>
-    setDoc(doc(db, KOLEKSI_V3.psikotes, rec.siswaId), stripUndefined(rec), { merge: true }),
+  await writeV3WithMirror(
+    KOLEKSI_V3.psikotes,
+    "psikotes",
+    (db) => setDoc(doc(db, KOLEKSI_V3.psikotes, rec.siswaId), stripUndefined(rec), { merge: true }),
+    { [rec.siswaId]: stripUndefined(rec) },
   );
 }
 
 export async function imporPsikotesRecordBatch(items: PsikotesRecord[]) {
   const cur = readLocal<Record<string, PsikotesRecord>>(LOCAL_KEYS.psikotes, {});
-  for (const r of items) cur[r.siswaId] = r;
+  const mirrorEntries: Record<string, PsikotesRecord> = {};
+  for (const r of items) {
+    const clean = stripUndefined(r);
+    cur[r.siswaId] = clean;
+    mirrorEntries[r.siswaId] = clean;
+  }
   writeLocal(LOCAL_KEYS.psikotes, "psikotes_v3", cur);
 
-  await safeFirestoreWrite("psikotes_batch", async (db) => {
-    for (let i = 0; i < items.length; i += 400) {
-      const batch = writeBatch(db);
-      for (const r of items.slice(i, i + 400)) {
-        batch.set(doc(db, KOLEKSI_V3.psikotes, r.siswaId), stripUndefined(r), { merge: true });
+  await writeV3WithMirror(
+    KOLEKSI_V3.psikotes,
+    "psikotes_batch",
+    async (db) => {
+      for (let i = 0; i < items.length; i += 400) {
+        const batch = writeBatch(db);
+        for (const r of items.slice(i, i + 400)) {
+          batch.set(doc(db, KOLEKSI_V3.psikotes, r.siswaId), stripUndefined(r), { merge: true });
+        }
+        await batch.commit();
       }
-      await batch.commit();
-    }
-  });
+    },
+    mirrorEntries,
+  );
 }
 
 // ---------- 2. Well-Being Check-Ins & Safe Counseling Booking (Strict BK-Only) ----------
@@ -367,7 +432,12 @@ export async function simpanWellbeingCheckin(item: Omit<WellbeingCheckin, "id">)
   const cur = readLocal<WellbeingCheckin[]>(LOCAL_KEYS.wellbeing, []);
   writeLocal(LOCAL_KEYS.wellbeing, "wellbeing", [full, ...cur]);
 
-  await safeFirestoreWrite("wellbeing", (db) => setDoc(doc(db, KOLEKSI_V3.wellbeing, id), full));
+  await writeV3WithMirror(
+    KOLEKSI_V3.wellbeing,
+    "wellbeing",
+    (db) => setDoc(doc(db, KOLEKSI_V3.wellbeing, id), full),
+    { [id]: full },
+  );
   return full;
 }
 
@@ -376,13 +446,14 @@ export async function updateWellbeingBookingStatus(
   bookingStatus: NonNullable<WellbeingCheckin["bookingStatus"]>,
 ) {
   const cur = readLocal<WellbeingCheckin[]>(LOCAL_KEYS.wellbeing, []);
-  writeLocal(
-    LOCAL_KEYS.wellbeing,
-    "wellbeing",
-    cur.map((w) => (w.id === id ? { ...w, bookingStatus } : w)),
-  );
-  await safeFirestoreWrite("wellbeing_status", (db) =>
-    updateDoc(doc(db, KOLEKSI_V3.wellbeing, id), { bookingStatus }),
+  const updated = cur.map((w) => (w.id === id ? { ...w, bookingStatus } : w));
+  writeLocal(LOCAL_KEYS.wellbeing, "wellbeing", updated);
+  const found = updated.find((w) => w.id === id);
+  await writeV3WithMirror(
+    KOLEKSI_V3.wellbeing,
+    "wellbeing_status",
+    (db) => updateDoc(doc(db, KOLEKSI_V3.wellbeing, id), { bookingStatus }),
+    found ? { [id]: found } : { [id]: { id, bookingStatus } },
   );
 }
 
@@ -411,16 +482,31 @@ export function dengarWellbeingSiswa(siswaId: string, cb: (items: WellbeingCheck
     return uLocal;
   }
   const q = query(collection(db, KOLEKSI_V3.wellbeing), where("siswaId", "==", siswaId));
-  const uSnap = onSnapshot(
-    q,
-    (s) => {
-      const docs = s.docs
-        .map((d) => ({ ...(d.data() as WellbeingCheckin), id: d.id }))
+  const uSnap = resilientSubscribeWithMirror<WellbeingCheckin>({
+    db,
+    tier: "v3",
+    koleksi: KOLEKSI_V3.wellbeing,
+    attachPrimary: (_onFallback, onOtherError) =>
+      onSnapshot(
+        q,
+        (s) => {
+          const docs = s.docs
+            .map((d) => ({ ...(d.data() as WellbeingCheckin), id: d.id }))
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+          cb(docs.length ? docs : readLocal<WellbeingCheckin[]>(LOCAL_KEYS.wellbeing, []).filter((x) => x.siswaId === siswaId));
+        },
+        (err) => onOtherError(err),
+      ),
+    onMirrorData: (items) => {
+      const docs = Object.entries(items)
+        .map(([id, v]) => ({ ...(v as WellbeingCheckin), id }))
+        .filter((x) => x.siswaId === siswaId)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-      cb(docs.length ? docs : readLocal<WellbeingCheckin[]>(LOCAL_KEYS.wellbeing, []).filter((x) => x.siswaId === siswaId));
+      if (docs.length) cb(docs);
+      else emitLocal();
     },
-    () => emitLocal(),
-  );
+    onTransientError: () => emitLocal(),
+  });
   return () => {
     uLocal();
     uSnap();
@@ -480,8 +566,11 @@ export async function simpanParentAlignment(item: ParentAlignment) {
   cur[clean.siswaId] = clean;
   writeLocal(LOCAL_KEYS.parentAlignment, "parent_alignment", cur);
 
-  await safeFirestoreWrite("parent_alignment", (db) =>
-    setDoc(doc(db, KOLEKSI_V3.parentAlignment, clean.siswaId), clean, { merge: true }),
+  await writeV3WithMirror(
+    KOLEKSI_V3.parentAlignment,
+    "parent_alignment",
+    (db) => setDoc(doc(db, KOLEKSI_V3.parentAlignment, clean.siswaId), clean, { merge: true }),
+    { [clean.siswaId]: clean },
   );
 }
 
@@ -501,8 +590,11 @@ export async function simpanSnbtPlan(plan: SnbtStrategyPlan) {
   cur[clean.siswaId] = clean;
   writeLocal(LOCAL_KEYS.snbtPlans, "snbt_plans", cur);
 
-  await safeFirestoreWrite("snbt_plans", (db) =>
-    setDoc(doc(db, KOLEKSI_V3.snbtPlans, clean.siswaId), clean, { merge: true }),
+  await writeV3WithMirror(
+    KOLEKSI_V3.snbtPlans,
+    "snbt_plans",
+    (db) => setDoc(doc(db, KOLEKSI_V3.snbtPlans, clean.siswaId), clean, { merge: true }),
+    { [clean.siswaId]: clean },
   );
 }
 
@@ -523,8 +615,11 @@ export async function simpanAlternativePathway(item: AlternativePathway) {
   cur[clean.siswaId] = clean;
   writeLocal(LOCAL_KEYS.alternativePathways, "alt_pathways", cur);
 
-  await safeFirestoreWrite("alt_pathways", (db) =>
-    setDoc(doc(db, KOLEKSI_V3.alternativePathways, clean.siswaId), clean, { merge: true }),
+  await writeV3WithMirror(
+    KOLEKSI_V3.alternativePathways,
+    "alt_pathways",
+    (db) => setDoc(doc(db, KOLEKSI_V3.alternativePathways, clean.siswaId), clean, { merge: true }),
+    { [clean.siswaId]: clean },
   );
 }
 
@@ -544,8 +639,11 @@ export async function simpanProdiFinance(item: PtnProdiFinance) {
   cur[clean.prodiId] = clean;
   writeLocal(LOCAL_KEYS.ptnFinance, "ptn_finance", cur);
 
-  await safeFirestoreWrite("ptn_finance", (db) =>
-    setDoc(doc(db, KOLEKSI_V3.ptnFinance, clean.prodiId), clean, { merge: true }),
+  await writeV3WithMirror(
+    KOLEKSI_V3.ptnFinance,
+    "ptn_finance",
+    (db) => setDoc(doc(db, KOLEKSI_V3.ptnFinance, clean.prodiId), clean, { merge: true }),
+    { [clean.prodiId]: clean },
   );
 }
 
@@ -565,23 +663,29 @@ export async function tambahStagingLiveSync(items: Omit<LiveSyncStagingItem, "id
   const cur = readLocal<LiveSyncStagingItem[]>(LOCAL_KEYS.liveSyncStaging, []);
   writeLocal(LOCAL_KEYS.liveSyncStaging, "staging", [...stamped, ...cur]);
 
-  await safeFirestoreWrite("staging", async (db) => {
-    const batch = writeBatch(db);
-    for (const s of stamped) batch.set(doc(db, KOLEKSI_V3.liveSyncStaging, s.id), s);
-    await batch.commit();
-  });
+  await writeV3WithMirror(
+    KOLEKSI_V3.liveSyncStaging,
+    "staging",
+    async (db) => {
+      const batch = writeBatch(db);
+      for (const s of stamped) batch.set(doc(db, KOLEKSI_V3.liveSyncStaging, s.id), s);
+      await batch.commit();
+    },
+    Object.fromEntries(stamped.map((s) => [s.id, s])),
+  );
   return stamped;
 }
 
 export async function setStatusStaging(id: string, status: LiveSyncStagingItem["status"]) {
   const cur = readLocal<LiveSyncStagingItem[]>(LOCAL_KEYS.liveSyncStaging, []);
-  writeLocal(
-    LOCAL_KEYS.liveSyncStaging,
-    "staging",
-    cur.map((s) => (s.id === id ? { ...s, status } : s)),
-  );
-  await safeFirestoreWrite("staging_status", (db) =>
-    updateDoc(doc(db, KOLEKSI_V3.liveSyncStaging, id), { status }),
+  const updated = cur.map((s) => (s.id === id ? { ...s, status } : s));
+  writeLocal(LOCAL_KEYS.liveSyncStaging, "staging", updated);
+  const found = updated.find((s) => s.id === id);
+  await writeV3WithMirror(
+    KOLEKSI_V3.liveSyncStaging,
+    "staging_status",
+    (db) => updateDoc(doc(db, KOLEKSI_V3.liveSyncStaging, id), { status }),
+    found ? { [id]: found } : { [id]: { id, status } },
   );
 }
 
@@ -601,8 +705,11 @@ export async function simpanCounselingLog(item: Omit<CounselingLog, "id">) {
   const cur = readLocal<CounselingLog[]>(LOCAL_KEYS.counselingLogs, []);
   writeLocal(LOCAL_KEYS.counselingLogs, "counseling_logs", [full, ...cur]);
 
-  await safeFirestoreWrite("counseling_logs", (db) =>
-    setDoc(doc(db, KOLEKSI_V3.counselingLogs, full.id), full),
+  await writeV3WithMirror(
+    KOLEKSI_V3.counselingLogs,
+    "counseling_logs",
+    (db) => setDoc(doc(db, KOLEKSI_V3.counselingLogs, full.id), full),
+    { [full.id]: full },
   );
   return full;
 }
@@ -621,7 +728,12 @@ export async function simpanMonitoringRoomV3(room: Omit<MonitoringRoom, "id">) {
   const full: MonitoringRoom = stripUndefined({ ...room, id: `room-${Date.now()}` });
   const cur = readLocal<MonitoringRoom[]>(LOCAL_KEYS.rooms, []);
   writeLocal(LOCAL_KEYS.rooms, "rooms_v3", [...cur, full]);
-  await safeFirestoreWrite("rooms_v3", (db) => setDoc(doc(db, KOLEKSI_V3.rooms, full.id), full));
+  await writeV3WithMirror(
+    KOLEKSI_V3.rooms,
+    "rooms_v3",
+    (db) => setDoc(doc(db, KOLEKSI_V3.rooms, full.id), full),
+    { [full.id]: full },
+  );
   return full;
 }
 

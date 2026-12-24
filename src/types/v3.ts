@@ -91,6 +91,8 @@ export interface SnbtStrategyPlan {
   prioritySubtests: SubtesSnbtKey[];
   sprintMode: "regular_12w" | "emergency_4w";
   completedHabits?: string[];
+  completedMilestones?: string[];
+  pusatUtbkPilihan?: string;
   utbkRegistrationStatus: "belum" | "akun_aktif" | "terdaftar" | "kartu_cetak";
   updatedAt: string;
 }
@@ -190,6 +192,7 @@ export interface LiveSyncStagingItem {
   prodiNama: string;
   kuotaBaru?: number;
   peminatBaru?: number;
+  uktMinBaru?: number;
   uktMaxBaru?: number;
   ipiMandiriMinBaru?: number;
   ipiMandiriMaxBaru?: number;
@@ -199,6 +202,47 @@ export interface LiveSyncStagingItem {
   skRektorRef?: string;
   stagedAt: string;
   status: "pending" | "approved" | "rejected";
+}
+
+export interface BeasiswaDynamicOverride {
+  id: string;
+  statusPendaftaran?: "dibuka" | "segera" | "tutup" | "pantau";
+  estimasiJadwalBaru?: string;
+  mulaiISO?: string;
+  selesaiISO?: string;
+  ringkasanManfaatBaru?: string;
+  portalResmiUrlBaru?: string;
+  catatanPembaruan?: string;
+  sumberVerifikasi?: string;
+  updatedBy?: string;
+  updatedAt: string;
+}
+
+export interface LivePortalProbeResult {
+  id: string;
+  kind: "ukt" | "beasiswa";
+  nama: string;
+  portalUrl: string;
+  reachable: boolean;
+  httpStatus: number;
+  finalUrl: string;
+  pageTitle?: string;
+  lastModified?: string;
+  detectedYears: string[];
+  statusHint: "dibuka" | "segera" | "tutup" | "aktif" | "tidak_terjangkau";
+  detectedHints: string[];
+  signature: string;
+  checkedAt: string;
+  errorNote?: string;
+}
+
+export interface LiveProbeCacheDoc {
+  uktResults: Record<string, LivePortalProbeResult>;
+  beasiswaResults: Record<string, LivePortalProbeResult>;
+  lastAutoUktCheckAt?: string;
+  lastAutoBeasiswaCheckAt?: string;
+  autoIntervalHours: 0 | 12 | 24 | 72;
+  updatedAt: string;
 }
 
 export type CareFlag = "high_stress" | "parent_gap" | "silent_struggle" | "first_gen";

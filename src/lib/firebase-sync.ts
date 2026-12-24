@@ -3,10 +3,13 @@
 
 import {
   collection,
+  deleteField,
   doc,
   getDoc,
   getDocs,
+  limit,
   onSnapshot,
+  query,
   setDoc,
   writeBatch,
   type Firestore,
@@ -17,7 +20,13 @@ import {
   getFirebaseProjectInfo,
   isFirebaseConfigured,
   stripUndefined,
+  wakeFirebaseNetwork,
 } from "./firebase";
+import {
+  isCollectionBlocked,
+  isPermissionDeniedError,
+  markCollectionBlocked,
+} from "./firestore-resilient";
 import {
   ALUMNI,
   PTN_LIST,
@@ -78,6 +87,7 @@ export interface SyncInfo {
 let currentInfo: SyncInfo = {
   state: "idle",
   lastSyncedAt: null,
+  message: "Menunggu inisialisasi Firebase...",
   source: "local",
   projectId: null,
   realtimeActive: false,
@@ -87,10 +97,17 @@ let currentInfo: SyncInfo = {
 const listeners = new Set<(info: SyncInfo) => void>();
 const unsubscribers: Unsubscribe[] = [];
 const debounceTimers = new Map<string, number>();
+const pendingPayloads = new Map<string, unknown>();
 
 let isInitialized = false;
+let initInFlightPromise: Promise<void> | null = null;
 let networkListenersBound = false;
 let lastProdiBundleSignature = "";
+let reconnectTimer: number | null = null;
+let reconnectAttempts = 0;
+let lastErrorExhaustedAt = 0;
+let lastHeartbeatAt = 0;
+let reconnectInFlight = false;
 
 function updateInfo(patch: Partial<SyncInfo>) {
   currentInfo = { ...currentInfo, ...patch };
@@ -126,8 +143,18 @@ function stopRealtimeListeners() {
   }
 }
 
+function clearReconnectTimer() {
+  if (reconnectTimer !== null && typeof window !== "undefined") {
+    window.clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+}
+
 function markSynced(message = "Firebase Realtime Aktif", docsSynced?: number) {
   const info = getFirebaseProjectInfo();
+  reconnectAttempts = 0;
+  lastErrorExhaustedAt = 0;
+  clearReconnectTimer();
   updateInfo({
     state: navigator.onLine ? "synced" : "offline",
     lastSyncedAt: new Date(),
@@ -137,6 +164,123 @@ function markSynced(message = "Firebase Realtime Aktif", docsSynced?: number) {
     realtimeActive: true,
     ...(docsSynced !== undefined ? { docsSynced } : {}),
   });
+}
+
+function scheduleReconnect(reason?: string) {
+  if (typeof window === "undefined" || !navigator.onLine || !isFirebaseConfigured()) return;
+  if (reconnectTimer !== null || reconnectAttempts >= 5) return;
+  const delayMs = Math.min(30_000, 3_000 * 2 ** reconnectAttempts);
+  reconnectAttempts += 1;
+  if (reason) {
+    updateInfo({
+      state: "syncing",
+      message: `Menghubungkan ulang Firebase (${reconnectAttempts}/5)...`,
+    });
+  }
+  reconnectTimer = window.setTimeout(() => {
+    reconnectTimer = null;
+    void ensureFirebaseActive(true);
+  }, delayMs);
+}
+
+/**
+ * Menjaga UI status sync tetap berada pada mode 'syncing' (rekonek otomatis)
+ * selama percobaan ulang masih berjalan, dan hanya masuk ke 'error' jika seluruh
+ * kuota retry habis atau terjadi kesalahan izin yang tidak bisa dipulihkan jaringan.
+ */
+function handleSyncFailure(err: unknown, context: string, fallbackErrorMessage: string) {
+  console.warn(`[Firebase Sync ${context}]`, err);
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    updateInfo({
+      state: "offline",
+      message: "Offline (Cache Firestore Aktif)",
+    });
+    return;
+  }
+  if (isPermissionDeniedError(err)) {
+    updateInfo({
+      state: "error",
+      message: "Izin Firebase terbatas (Tersimpan lokal)",
+    });
+    return;
+  }
+  if (
+    reconnectTimer === null &&
+    reconnectAttempts >= 5 &&
+    lastErrorExhaustedAt > 0 &&
+    Date.now() - lastErrorExhaustedAt > 120_000
+  ) {
+    reconnectAttempts = 0;
+    lastErrorExhaustedAt = 0;
+  }
+  if (reconnectTimer !== null) {
+    updateInfo({
+      state: "syncing",
+      message: `Menghubungkan ulang Firebase (${Math.max(1, reconnectAttempts)}/5)...`,
+    });
+    return;
+  }
+  if (reconnectAttempts < 5 && isFirebaseConfigured()) {
+    scheduleReconnect(context);
+    return;
+  }
+  if (lastErrorExhaustedAt === 0) {
+    lastErrorExhaustedAt = Date.now();
+  }
+  updateInfo({
+    state: "error",
+    message: fallbackErrorMessage,
+  });
+}
+
+function handleListenerError(label: string, err: unknown) {
+  console.warn(`[Firestore Listener ${label}]`, err);
+  if (isPermissionDeniedError(err)) return;
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    updateInfo({ state: "offline", message: "Offline (Cache Firestore Aktif)" });
+    return;
+  }
+  scheduleReconnect(label);
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const id = setTimeout(() => reject(new Error("Firestore request timeout")), ms);
+    promise.then(
+      (v) => {
+        clearTimeout(id);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(id);
+        reject(e);
+      },
+    );
+  });
+}
+
+export async function flushPendingSyncs(): Promise<void> {
+  if (typeof window === "undefined" || pendingPayloads.size === 0) return;
+  const { db } = getFirebaseClient();
+  if (!db) return;
+  for (const [key, tId] of debounceTimers.entries()) {
+    window.clearTimeout(tId);
+    debounceTimers.delete(key);
+  }
+  const entries = [...pendingPayloads.entries()];
+  pendingPayloads.clear();
+  await Promise.all(
+    entries.map(async ([key, payload]) => {
+      try {
+        await withTimeout(writeKeyToFirestore(db, key, payload), 15_000);
+      } catch (err) {
+        console.warn(`[Firebase Flush Pending ${key}]`, err);
+        if (!pendingPayloads.has(key)) {
+          pendingPayloads.set(key, payload);
+        }
+      }
+    }),
+  );
 }
 
 async function writeBatchInChunks(
@@ -149,7 +293,7 @@ async function writeBatchInChunks(
     for (const applyOp of ops.slice(i, i + CHUNK)) {
       applyOp(batch);
     }
-    await batch.commit();
+    await withTimeout(batch.commit(), 20_000);
   }
 }
 
@@ -176,11 +320,7 @@ export async function pushSiswaDocs(siswaList: Siswa[]): Promise<boolean> {
     markSynced("Data siswa tersinkron ke Firebase");
     return true;
   } catch (e) {
-    console.warn("[Firebase Push Siswa Error]", e);
-    updateInfo({
-      state: navigator.onLine ? "error" : "offline",
-      message: navigator.onLine ? "Tersimpan lokal (Gagal sinkron)" : "Offline (Tersimpan lokal)",
-    });
+    handleSyncFailure(e, "siswa", "Tersimpan lokal (Gagal sinkron)");
     return false;
   }
 }
@@ -213,11 +353,7 @@ export async function pushNilaiSync(
     markSynced("Nilai rapor tersinkron ke Firebase");
     return true;
   } catch (e) {
-    console.warn("[Firebase Push Nilai Error]", e);
-    updateInfo({
-      state: navigator.onLine ? "error" : "offline",
-      message: navigator.onLine ? "Gagal sinkron nilai" : "Offline (Cache lokal)",
-    });
+    handleSyncFailure(e, "nilai", "Gagal sinkron nilai");
     return false;
   }
 }
@@ -243,17 +379,62 @@ export async function pushTryOutDoc(siswaId: string, items: TryOut[]): Promise<b
     markSynced("Try Out tersinkron ke Firebase");
     return true;
   } catch (e) {
-    console.warn("[Firebase Push TryOut Error]", e);
-    updateInfo({
-      state: navigator.onLine ? "error" : "offline",
-      message: navigator.onLine ? "Gagal sinkron Try Out" : "Offline (Cache lokal)",
-    });
+    handleSyncFailure(e, "tryout", "Gagal sinkron Try Out");
     return false;
   }
 }
 
+async function writeAppStateWithMirror(
+  db: Firestore,
+  docId: string,
+  payload: Record<string, unknown>,
+  merge = false,
+): Promise<void> {
+  const trackKey = `app_state:${docId}`;
+  const cleanPayload = stripUndefined(payload);
+  if (!isCollectionBlocked(trackKey)) {
+    try {
+      await setDoc(doc(db, "app_state", docId), cleanPayload, merge ? { merge: true } : {});
+      return;
+    } catch (err) {
+      if (!isPermissionDeniedError(err)) throw err;
+      markCollectionBlocked(trackKey);
+    }
+  }
+  await setDoc(
+    doc(db, "master_data", `v1_mirror_${docId}`),
+    cleanPayload,
+    merge ? { merge: true } : {},
+  );
+}
+
 async function writeKeyToFirestore(db: Firestore, key: string, data: unknown): Promise<void> {
   const now = new Date().toISOString();
+  if (key.startsWith("pilihan_target:")) {
+    const siswaId = key.slice("pilihan_target:".length);
+    if (siswaId) {
+      await writeAppStateWithMirror(
+        db,
+        "pilihan_target",
+        { targets: { [siswaId]: data }, updatedAt: now },
+        true,
+      );
+    }
+    return;
+  }
+  if (key.startsWith("tka_siswa:")) {
+    const siswaId = key.slice("tka_siswa:".length);
+    if (siswaId) {
+      const row = (data ?? {}) as Record<string, number>;
+      const val = Object.keys(row).length > 0 ? stripUndefined(row) : deleteField();
+      await setDoc(
+        doc(db, "app_state", "tka"),
+        { nilai: { [siswaId]: val }, updatedAt: now },
+        { merge: true },
+      );
+    }
+    return;
+  }
   switch (key) {
     case "profil_sekolah":
       await setDoc(
@@ -271,6 +452,14 @@ async function writeKeyToFirestore(db: Firestore, key: string, data: unknown): P
       await setDoc(
         doc(db, "app_state", "tka"),
         stripUndefined({ ...(data as Record<string, unknown>), updatedAt: now }),
+        { merge: true },
+      );
+      return;
+    case "tka_mapel":
+      await setDoc(
+        doc(db, "app_state", "tka"),
+        stripUndefined({ mapel: data ?? {}, updatedAt: now }),
+        { merge: true },
       );
       return;
     case "pemetaan":
@@ -286,18 +475,17 @@ async function writeKeyToFirestore(db: Firestore, key: string, data: unknown): P
       );
       return;
     case "pilihan_target":
-      await setDoc(
-        doc(db, "app_state", "pilihan_target"),
-        stripUndefined({ targets: data ?? {}, updatedAt: now }),
+      await writeAppStateWithMirror(
+        db,
+        "pilihan_target",
+        { targets: data ?? {}, updatedAt: now },
+        true,
       );
       return;
     case "jadwal_custom": {
       const payload = data as { items?: ItemJadwal[] } | ItemJadwal[] | undefined;
       const items = Array.isArray(payload) ? payload : payload?.items ?? [];
-      await setDoc(
-        doc(db, "app_state", "jadwal_custom"),
-        stripUndefined({ items, updatedAt: now }),
-      );
+      await writeAppStateWithMirror(db, "jadwal_custom", { items, updatedAt: now });
       return;
     }
     case "tryout": {
@@ -340,7 +528,7 @@ async function writeKeyToFirestore(db: Firestore, key: string, data: unknown): P
       );
       return;
     default:
-      await setDoc(doc(db, "app_state", key), stripUndefined({ data, updatedAt: now }));
+      await writeAppStateWithMirror(db, key, { data, updatedAt: now });
   }
 }
 
@@ -360,17 +548,26 @@ export async function pushCloudSyncImmediate(key: string, data: unknown): Promis
     return false;
   }
 
+  if (!navigator.onLine) {
+    pendingPayloads.set(key, data);
+    updateInfo({
+      state: "offline",
+      message: "Offline (Tersimpan lokal, otomatis tersinkron saat online)",
+    });
+    return false;
+  }
+
   updateInfo({ state: "syncing", message: "Menyimpan ke Firebase..." });
   try {
-    await writeKeyToFirestore(db, key, data);
+    await wakeFirebaseNetwork();
+    await withTimeout(writeKeyToFirestore(db, key, data), 15_000);
     markSynced("Tersimpan permanen di Firebase (Semua Perangkat)");
     return true;
   } catch (e) {
-    console.warn("[Firebase Sync Immediate Warning]", e);
-    updateInfo({
-      state: navigator.onLine ? "error" : "offline",
-      message: navigator.onLine ? "Tersimpan lokal (Error jaringan)" : "Offline (Tersimpan lokal)",
-    });
+    if (!pendingPayloads.has(key)) {
+      pendingPayloads.set(key, data);
+    }
+    handleSyncFailure(e, "immediate", "Tersimpan lokal (Error jaringan)");
     return false;
   }
 }
@@ -383,6 +580,15 @@ export function pushCloudSync(key: string, data: unknown) {
   const { db } = getFirebaseClient();
   if (!db) return;
 
+  pendingPayloads.set(key, data);
+  if (!navigator.onLine) {
+    updateInfo({
+      state: "offline",
+      message: "Offline (Tersimpan lokal, otomatis tersinkron saat online)",
+    });
+    return;
+  }
+
   updateInfo({ state: "syncing", message: "Menyinkronkan ke Firebase..." });
 
   const existingTimer = debounceTimers.get(key);
@@ -392,19 +598,21 @@ export function pushCloudSync(key: string, data: unknown) {
 
   const timer = window.setTimeout(async () => {
     debounceTimers.delete(key);
+    const latestPayload = pendingPayloads.get(key);
+    pendingPayloads.delete(key);
     try {
       const client = getFirebaseClient();
       if (!client.db) return;
-      await writeKeyToFirestore(client.db, key, data);
+      await wakeFirebaseNetwork();
+      await withTimeout(writeKeyToFirestore(client.db, key, latestPayload), 15_000);
       markSynced("Tersinkron ke Firebase");
     } catch (e) {
-      console.warn("[Firebase Sync Push Warning]", e);
-      updateInfo({
-        state: navigator.onLine ? "error" : "offline",
-        message: navigator.onLine ? "Tersimpan lokal (Jaringan lambat)" : "Offline (Cache lokal)",
-      });
+      if (!pendingPayloads.has(key) && latestPayload !== undefined) {
+        pendingPayloads.set(key, latestPayload);
+      }
+      handleSyncFailure(e, "push", "Tersimpan lokal (Koneksi terganggu)");
     }
-  }, 400);
+  }, 350);
 
   debounceTimers.set(key, timer);
 }
@@ -472,18 +680,6 @@ export async function seedAllToFirebase(options?: {
         stripUndefined({ passwords: studentPasswords, updatedAt: now }),
       ),
     );
-    ops.push((b) =>
-      b.set(
-        doc(db, "app_state", "pilihan_target"),
-        stripUndefined({ targets: getPilihanTargetMap(), updatedAt: now }),
-      ),
-    );
-    ops.push((b) =>
-      b.set(
-        doc(db, "app_state", "jadwal_custom"),
-        stripUndefined({ items: getCustomJadwal(), updatedAt: now }),
-      ),
-    );
 
     for (const [siswaId, items] of Object.entries(tryout)) {
       ops.push((b) =>
@@ -531,12 +727,37 @@ export async function seedAllToFirebase(options?: {
     );
 
     await writeBatchInChunks(db, ops);
-    markSynced("Seluruh database aktif di Firebase", ops.length);
-    return { ok: true, docsWritten: ops.length };
+    const mirrorResults = await Promise.allSettled([
+      withTimeout(
+        writeAppStateWithMirror(db, "pilihan_target", {
+          targets: getPilihanTargetMap(),
+          updatedAt: now,
+        }),
+        15_000,
+      ),
+      withTimeout(
+        writeAppStateWithMirror(db, "jadwal_custom", {
+          items: getCustomJadwal(),
+          updatedAt: now,
+        }),
+        15_000,
+      ),
+    ]);
+    let mirrorSucceeded = 0;
+    for (const res of mirrorResults) {
+      if (res.status === "fulfilled") {
+        mirrorSucceeded += 1;
+      } else {
+        console.warn("[Firebase Seed Mirror Warning]", res.reason);
+      }
+    }
+    const totalWritten = ops.length + mirrorSucceeded;
+    markSynced("Seluruh database aktif di Firebase", totalWritten);
+    return { ok: true, docsWritten: totalWritten };
   } catch (e) {
     const errMsg = (e as Error).message || "Gagal mengunggah database ke Firebase.";
     console.error("[Firebase Seed Error]", e);
-    updateInfo({ state: "error", message: errMsg });
+    handleSyncFailure(e, "seed", errMsg);
     return { ok: false, docsWritten: 0, error: errMsg };
   }
 }
@@ -597,12 +818,10 @@ function attachRealtimeListeners(db: Firestore) {
           const data = snap.data() as Partial<ProfilSekolah>;
           applyCloudProfil(data);
           notifyProfilSekolah();
-          markSynced();
+          if (!snap.metadata.fromCache) markSynced();
         }
       },
-      (err) => {
-        console.warn("[Firestore Listener profil_sekolah]", err);
-      },
+      (err) => handleListenerError("profil_sekolah", err),
     ),
   );
 
@@ -614,12 +833,12 @@ function attachRealtimeListeners(db: Firestore) {
         if (!snap.empty) {
           const docs = snap.docs.map((d) => d.data() as FirebaseSiswaDoc);
           applyCloudSiswaDocs(docs);
+        }
+        if (!snap.metadata.fromCache) {
           markSynced("Firebase Realtime Aktif", snap.size);
         }
       },
-      (err) => {
-        console.warn("[Firestore Listener siswa]", err);
-      },
+      (err) => handleListenerError("siswa", err),
     ),
   );
 
@@ -631,12 +850,10 @@ function attachRealtimeListeners(db: Firestore) {
         if (snap.exists()) {
           const d = snap.data() as { override?: NilaiOverride };
           applyCloudNilaiOverride(d.override ?? {});
-          markSynced();
+          if (!snap.metadata.fromCache) markSynced();
         }
       },
-      (err) => {
-        console.warn("[Firestore Listener nilai_override]", err);
-      },
+      (err) => handleListenerError("nilai_override", err),
     ),
   );
 
@@ -646,14 +863,21 @@ function attachRealtimeListeners(db: Firestore) {
       doc(db, "app_state", "tka"),
       (snap) => {
         if (snap.exists()) {
-          const d = snap.data() as { mapel?: Partial<MapelTKA>; nilai?: NilaiTKA };
-          applyCloudTKA(d);
-          markSynced();
+          const d = snap.data() as {
+            mapel?: Partial<MapelTKA>;
+            nilai?: NilaiTKA;
+            seedVersion?: string;
+            updatedAt?: string;
+          };
+          const applied = applyCloudTKA(d);
+          if (!applied && !snap.metadata.fromCache) {
+            pushCloudSync("tka", getTKASnapshot());
+          } else if (!snap.metadata.fromCache) {
+            markSynced();
+          }
         }
       },
-      (err) => {
-        console.warn("[Firestore Listener tka]", err);
-      },
+      (err) => handleListenerError("tka", err),
     ),
   );
 
@@ -671,11 +895,9 @@ function attachRealtimeListeners(db: Firestore) {
           }
         });
         applyCloudTryOut(map);
-        markSynced();
+        if (!snap.metadata.fromCache) markSynced();
       },
-      (err) => {
-        console.warn("[Firestore Listener tryout]", err);
-      },
+      (err) => handleListenerError("tryout", err),
     ),
   );
 
@@ -687,12 +909,10 @@ function attachRealtimeListeners(db: Firestore) {
         if (snap.exists()) {
           const d = snap.data() as Parameters<typeof applyCloudPemetaan>[0];
           applyCloudPemetaan(d);
-          markSynced();
+          if (!snap.metadata.fromCache) markSynced();
         }
       },
-      (err) => {
-        console.warn("[Firestore Listener pemetaan]", err);
-      },
+      (err) => handleListenerError("pemetaan", err),
     ),
   );
 
@@ -704,50 +924,50 @@ function attachRealtimeListeners(db: Firestore) {
         if (snap.exists()) {
           const d = snap.data() as { passwords?: Record<string, string> };
           applyCloudStudentPasswords(d.passwords ?? {});
-          markSynced();
+          if (!snap.metadata.fromCache) markSynced();
         }
       },
-      (err) => {
-        console.warn("[Firestore Listener student_passwords]", err);
-      },
+      (err) => handleListenerError("student_passwords", err),
     ),
   );
 
-  // 8. Jadwal Pembukaan PTN & PTS Kustom
-  unsubscribers.push(
-    onSnapshot(
-      doc(db, "app_state", "jadwal_custom"),
-      (snap) => {
-        if (snap.exists()) {
-          const d = snap.data() as { items?: ItemJadwal[]; data?: { items?: ItemJadwal[] } };
-          applyCloudJadwalCustom(d.items ?? d.data?.items ?? []);
-          markSynced();
-        }
-      },
-      (err) => {
-        console.warn("[Firestore Listener jadwal_custom]", err);
-      },
-    ),
-  );
-
-  // 8b. Target Pilihan PTN & Prodi Siswa
-  unsubscribers.push(
-    onSnapshot(
-      doc(db, "app_state", "pilihan_target"),
-      (snap) => {
-        if (snap.exists()) {
-          const d = snap.data() as { targets?: Record<string, PilihanTargetSiswa> };
-          if (d.targets) {
-            applyCloudPilihanTarget(d.targets);
-            markSynced();
+  // 8. Jadwal Pembukaan PTN & PTS Kustom (utama + cermin master_data)
+  for (const col of ["app_state", "master_data"] as const) {
+    const docId = col === "app_state" ? "jadwal_custom" : "v1_mirror_jadwal_custom";
+    unsubscribers.push(
+      onSnapshot(
+        doc(db, col, docId),
+        (snap) => {
+          if (snap.exists()) {
+            const d = snap.data() as { items?: ItemJadwal[]; data?: { items?: ItemJadwal[] } };
+            applyCloudJadwalCustom(d.items ?? d.data?.items ?? []);
+            if (!snap.metadata.fromCache) markSynced();
           }
-        }
-      },
-      (err) => {
-        console.warn("[Firestore Listener pilihan_target]", err);
-      },
-    ),
-  );
+        },
+        (err) => handleListenerError(`${col}_jadwal_custom`, err),
+      ),
+    );
+  }
+
+  // 8b. Target Pilihan PTN & Prodi Siswa (utama + cermin master_data)
+  for (const col of ["app_state", "master_data"] as const) {
+    const docId = col === "app_state" ? "pilihan_target" : "v1_mirror_pilihan_target";
+    unsubscribers.push(
+      onSnapshot(
+        doc(db, col, docId),
+        (snap) => {
+          if (snap.exists()) {
+            const d = snap.data() as { targets?: Record<string, PilihanTargetSiswa> };
+            if (d.targets) {
+              applyCloudPilihanTarget(d.targets);
+              if (!snap.metadata.fromCache) markSynced();
+            }
+          }
+        },
+        (err) => handleListenerError(`${col}_pilihan_target`, err),
+      ),
+    );
+  }
 
   // 9. Master Alumni SMA NU Kaplongan
   unsubscribers.push(
@@ -758,13 +978,11 @@ function attachRealtimeListeners(db: Firestore) {
           const d = snap.data() as { items?: AlumniItem[] };
           if (Array.isArray(d.items) && d.items.length > 0) {
             applyCloudMasterData({ alumni: d.items });
-            markSynced();
+            if (!snap.metadata.fromCache) markSynced();
           }
         }
       },
-      (err) => {
-        console.warn("[Firestore Listener alumni_bundle]", err);
-      },
+      (err) => handleListenerError("alumni_bundle", err),
     ),
   );
 
@@ -777,12 +995,11 @@ function attachRealtimeListeners(db: Firestore) {
           const d = snap.data() as { items?: PTN[] };
           if (Array.isArray(d.items) && d.items.length > 0) {
             applyCloudMasterData({ ptn: d.items });
+            if (!snap.metadata.fromCache) markSynced();
           }
         }
       },
-      (err) => {
-        console.warn("[Firestore Listener ptn_bundle]", err);
-      },
+      (err) => handleListenerError("ptn_bundle", err),
     ),
   );
 
@@ -798,15 +1015,14 @@ function attachRealtimeListeners(db: Firestore) {
             try {
               const parsed = JSON.parse(d.compactJson) as CompactProdiPayload;
               applyCloudMasterData({ prodiCompact: parsed });
+              if (!snap.metadata.fromCache) markSynced();
             } catch {
               // ignore malformed prodi payload
             }
           }
         }
       },
-      (err) => {
-        console.warn("[Firestore Listener prodi_bundle]", err);
-      },
+      (err) => handleListenerError("prodi_bundle", err),
     ),
   );
 }
@@ -856,121 +1072,262 @@ export async function pushSingleStudentPassword(nis: string, newPass: string): P
   }
 }
 
+/** Menghapus kata sandi kustom 1 siswa secara atomik (tanpa menimpa siswa lain). */
+export async function deleteSingleStudentPassword(nis: string): Promise<boolean> {
+  if (typeof window === "undefined") return false;
+  const { db } = getFirebaseClient();
+  if (!db) return false;
+  try {
+    const cleanNis = nis.trim().toLowerCase();
+    await setDoc(
+      doc(db, "app_state", "student_passwords"),
+      {
+        passwords: { [cleanNis]: deleteField() },
+        updatedAt: new Date().toISOString(),
+      },
+      { merge: true },
+    );
+    markSynced("Reset kata sandi tersinkron ke Firebase");
+    return true;
+  } catch (e) {
+    console.warn("[deleteSingleStudentPassword]", e);
+    return false;
+  }
+}
+
+/** Menyimpan pilihan target PTN 1 siswa secara atomik per ID siswa agar tidak menimpa siswa lain. */
+export function pushSinglePilihanTarget(siswaId: string, entry: PilihanTargetSiswa): void {
+  if (!siswaId) return;
+  pushCloudSync(`pilihan_target:${siswaId}`, entry);
+}
+
+/** Menyimpan nilai TKA 1 siswa secara atomik per ID siswa. */
+export function pushSingleTkaSiswa(siswaId: string, row: Record<string, number>): void {
+  if (!siswaId) return;
+  pushCloudSync(`tka_siswa:${siswaId}`, row);
+}
+
+/** Menyimpan daftar mapel TKA tanpa menimpa nilai siswa yang sedang diinput paralel. */
+export function pushTkaMapelConfig(mapel: MapelTKA): void {
+  pushCloudSync("tka_mapel", mapel);
+}
+
 /**
  * Memulai sinkronisasi Real-Time Firebase Firestore saat aplikasi dimuat.
  */
 export async function initFirebaseSync(forceReinit = false): Promise<void> {
   if (typeof window === "undefined") return;
   loadMasterDataLocal();
+  if (initInFlightPromise && !forceReinit) return initInFlightPromise;
   if (isInitialized && !forceReinit) return;
   isInitialized = true;
 
-  if (!networkListenersBound) {
-    networkListenersBound = true;
-    window.addEventListener("online", () => {
-      if (isFirebaseConfigured()) {
-        updateInfo({
-          state: "synced",
-          message: "Online · Firebase Realtime Aktif",
-          lastSyncedAt: new Date(),
-        });
-      }
-    });
-    window.addEventListener("offline", () => {
-      updateInfo({
-        state: "offline",
-        message: "Offline (Mode Cache Lokal Firestore)",
+  const task = (async () => {
+    if (!networkListenersBound) {
+      networkListenersBound = true;
+      window.addEventListener("online", () => {
+        if (isFirebaseConfigured()) {
+          reconnectAttempts = 0;
+          clearReconnectTimer();
+          void ensureFirebaseActive(true);
+        }
       });
-    });
-  }
-
-  const { db } = getFirebaseClient();
-  const projectInfo = getFirebaseProjectInfo();
-
-  if (!db) {
-    stopRealtimeListeners();
-    updateInfo({
-      state: "unconfigured",
-      source: "local",
-      projectId: null,
-      realtimeActive: false,
-      message: "Mode Lokal (Config Firebase belum diisi)",
-    });
-    return;
-  }
-
-  updateInfo({
-    state: "syncing",
-    source: "firebase",
-    projectId: projectInfo.projectId,
-    message: "Menghubungkan ke Firebase Firestore...",
-  });
-
-  try {
-    // Pasang listener realtime terlebih dahulu agar cache offline langsung aktif
-    attachRealtimeListeners(db);
-
-    // Cek apakah database Firebase masih kosong; jika ya, seed otomatis seluruh database awal
-    if (navigator.onLine) {
-      const metaSnap = await getDoc(doc(db, "app_state", "meta"));
-      if (!metaSnap.exists()) {
-        const existingSiswa = await getDocs(collection(db, "siswa"));
-        if (existingSiswa.empty) {
-          await seedAllToFirebase({ includeMaster: true });
-        } else {
-          await setDoc(
-            doc(db, "app_state", "meta"),
-            stripUndefined({
-              schemaVersion: 1,
-              app: "SMART-SNBP-AI",
-              school: getProfilSekolah().nama,
-              totalSiswa: existingSiswa.size,
-              updatedAt: new Date().toISOString(),
-            }),
-          );
+      window.addEventListener("offline", () => {
+        clearReconnectTimer();
+        updateInfo({
+          state: "offline",
+          message: "Offline (Cache Lokal Firestore Aktif)",
+        });
+      });
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden") {
+          void flushPendingSyncs();
+        } else if (document.visibilityState === "visible" && navigator.onLine && isFirebaseConfigured()) {
+          const stale =
+            currentInfo.state !== "synced" || Date.now() - lastHeartbeatAt > 45_000;
+          if (stale) void ensureFirebaseActive(currentInfo.state !== "synced");
         }
-      } else {
-        // Pastikan master_data (ptn/prodi/alumni) juga sudah ter-seed jika sebelumnya belum ada
-        const ptnBundleSnap = await getDoc(doc(db, "master_data", "ptn_bundle"));
-        if (!ptnBundleSnap.exists()) {
-          const now = new Date().toISOString();
-          await Promise.all([
-            setDoc(
-              doc(db, "master_data", "alumni_bundle"),
-              stripUndefined({ items: ALUMNI, updatedAt: now }),
-            ),
-            setDoc(
-              doc(db, "master_data", "ptn_bundle"),
-              stripUndefined({ items: PTN_LIST, updatedAt: now }),
-            ),
-            setDoc(
-              doc(db, "master_data", "prodi_bundle"),
-              stripUndefined({
-                compactJson: JSON.stringify(getCompactProdiPayload()),
-                totalProdi: getCompactProdiPayload().p.length,
-                updatedAt: now,
-              }),
-            ),
-          ]);
+      });
+      window.addEventListener("pagehide", () => {
+        void flushPendingSyncs();
+      });
+      window.addEventListener("focus", () => {
+        if (navigator.onLine && isFirebaseConfigured() && currentInfo.state !== "synced") {
+          void ensureFirebaseActive(true);
         }
-      }
+      });
     }
 
-    markSynced("Firebase Realtime Aktif");
-  } catch (e) {
-    console.warn("Gagal inisialisasi Firebase Firestore:", e);
+    const { db } = getFirebaseClient();
+    const projectInfo = getFirebaseProjectInfo();
+
+    if (!db) {
+      stopRealtimeListeners();
+      updateInfo({
+        state: "unconfigured",
+        source: "local",
+        projectId: null,
+        realtimeActive: false,
+        message: "Mode Lokal (Config Firebase belum diisi)",
+      });
+      return;
+    }
+
     updateInfo({
-      state: navigator.onLine ? "error" : "offline",
+      state: "syncing",
       source: "firebase",
       projectId: projectInfo.projectId,
-      message: navigator.onLine
-        ? "Koneksi Firebase terganggu (Cache Lokal Aktif)"
-        : "Offline (Cache Lokal Aktif)",
+      message: "Menghubungkan ke Firebase Firestore...",
     });
+
+    try {
+      await wakeFirebaseNetwork();
+      // Pasang listener realtime terlebih dahulu agar cache offline langsung aktif
+      attachRealtimeListeners(db);
+
+      // Cek apakah database Firebase masih kosong; jika ya, seed otomatis seluruh database awal
+      if (navigator.onLine) {
+        const metaSnap = await withTimeout(getDoc(doc(db, "app_state", "meta")), 7_500);
+        lastHeartbeatAt = Date.now();
+        if (!metaSnap.exists()) {
+          const existingSiswa = await withTimeout(getDocs(collection(db, "siswa")), 7_500);
+          if (existingSiswa.empty) {
+            await seedAllToFirebase({ includeMaster: true });
+          } else {
+            await setDoc(
+              doc(db, "app_state", "meta"),
+              stripUndefined({
+                schemaVersion: 1,
+                app: "SMART-SNBP-AI",
+                school: getProfilSekolah().nama,
+                totalSiswa: existingSiswa.size,
+                updatedAt: new Date().toISOString(),
+              }),
+            );
+          }
+        } else {
+          // Pastikan master_data (ptn/prodi/alumni) juga sudah ter-seed jika sebelumnya belum ada
+          const ptnBundleSnap = await withTimeout(getDoc(doc(db, "master_data", "ptn_bundle")), 7_500);
+          if (!ptnBundleSnap.exists()) {
+            const now = new Date().toISOString();
+            await Promise.all([
+              setDoc(
+                doc(db, "master_data", "alumni_bundle"),
+                stripUndefined({ items: ALUMNI, updatedAt: now }),
+              ),
+              setDoc(
+                doc(db, "master_data", "ptn_bundle"),
+                stripUndefined({ items: PTN_LIST, updatedAt: now }),
+              ),
+              setDoc(
+                doc(db, "master_data", "prodi_bundle"),
+                stripUndefined({
+                  compactJson: JSON.stringify(getCompactProdiPayload()),
+                  totalProdi: getCompactProdiPayload().p.length,
+                  updatedAt: now,
+                }),
+              ),
+            ]);
+          }
+        }
+        markSynced("Firebase Realtime Aktif");
+      } else {
+        updateInfo({
+          state: "offline",
+          source: "firebase",
+          projectId: projectInfo.projectId,
+          realtimeActive: true,
+          message: "Offline (Cache Lokal Aktif)",
+        });
+      }
+    } catch (e) {
+      isInitialized = false;
+      updateInfo({
+        source: "firebase",
+        projectId: projectInfo.projectId,
+      });
+      handleSyncFailure(e, "init", "Koneksi Firebase terganggu — klik Reconnect");
+    }
+  })().finally(() => {
+    initInFlightPromise = null;
+  });
+
+  initInFlightPromise = task;
+  return task;
+}
+
+/** Menghidupkan kembali transport jaringan Firestore & listener tanpa refresh browser penuh. */
+export async function ensureFirebaseActive(reattachIfError = false): Promise<boolean> {
+  if (typeof window === "undefined" || reconnectInFlight) return false;
+  const { db } = getFirebaseClient();
+  if (!db) return false;
+
+  reconnectInFlight = true;
+  try {
+    await wakeFirebaseNetwork();
+    await flushPendingSyncs();
+    if (reattachIfError || unsubscribers.length === 0) {
+      attachRealtimeListeners(db);
+    }
+    const snap = await withTimeout(getDoc(doc(db, "app_state", "meta")), 6_500);
+    lastHeartbeatAt = Date.now();
+    if (snap.exists() || !snap.metadata.fromCache) {
+      markSynced("Firebase Realtime Aktif");
+      return true;
+    }
+    handleSyncFailure(
+      new Error("Firestore masih membaca cache lokal"),
+      "heartbeat",
+      "Koneksi Firebase terputus — klik Reconnect",
+    );
+    return false;
+  } catch (e) {
+    handleSyncFailure(e, "heartbeat", "Koneksi Firebase terputus — klik Reconnect");
+    return false;
+  } finally {
+    reconnectInFlight = false;
   }
 }
 
+export interface CollectionHealthItem {
+  koleksi: string;
+  tier: "v1" | "v2" | "v3";
+  ok: boolean;
+  reason?: string;
+}
+
+/** Mengaudit akses baca aktual semua koleksi v1/v2/v3 terhadap Firestore Rules yang aktif di server. */
+export async function auditFirestoreCollections(): Promise<CollectionHealthItem[]> {
+  const { db } = getFirebaseClient();
+  if (!db) return [];
+  const targets: Array<{ koleksi: string; tier: "v1" | "v2" | "v3" }> = [
+    { koleksi: "siswa", tier: "v1" },
+    { koleksi: "app_state", tier: "v1" },
+    { koleksi: "tryout", tier: "v1" },
+    { koleksi: "master_data", tier: "v1" },
+    { koleksi: "riasecHasil", tier: "v2" },
+    { koleksi: "seleksiStatus", tier: "v2" },
+    { koleksi: "snbt_strategy_plans", tier: "v3" },
+    { koleksi: "ptn_prodi_finance", tier: "v3" },
+    { koleksi: "live_sync_staging", tier: "v3" },
+  ];
+  return Promise.all(
+    targets.map(async (t) => {
+      try {
+        await withTimeout(getDocs(query(collection(db, t.koleksi), limit(1))), 4_500);
+        return { ...t, ok: true };
+      } catch (err) {
+        const msg = (err as { code?: string; message?: string })?.code || (err as Error)?.message || "error";
+        return { ...t, ok: false, reason: msg };
+      }
+    }),
+  );
+}
+
 export async function reinitFirebaseSync(): Promise<void> {
+  reconnectAttempts = 0;
+  lastErrorExhaustedAt = 0;
+  clearReconnectTimer();
   isInitialized = false;
   await initFirebaseSync(true);
 }

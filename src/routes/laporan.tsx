@@ -869,6 +869,23 @@ Siswa berisiko (Early Warning): ${risiko.length}`;
                       }
                       placeholder="40"
                     />
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10.5px] text-muted-foreground">
+                      <span>Standar A:</span>
+                      <button
+                        type="button"
+                        onClick={() => updateDraft({ kuotaSnbpPersen: 40 })}
+                        className="rounded border px-1.5 py-0.5 font-medium hover:bg-muted"
+                      >
+                        40% Reguler
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => updateDraft({ kuotaSnbpPersen: 45 })}
+                        className="rounded border border-emerald-500/40 bg-emerald-500/10 px-1.5 py-0.5 font-medium text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20"
+                      >
+                        45% (+5% e-Rapor PDSS)
+                      </button>
+                    </div>
                   </div>
                   <div>
                     <label className="mb-1 block text-[11px] font-semibold uppercase text-muted-foreground">

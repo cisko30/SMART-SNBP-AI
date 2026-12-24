@@ -122,13 +122,13 @@ export function checkRateLimit(
 
 // Pola serangan Path Traversal, SQL Injection, dan XSS
 const MALICIOUS_PATTERNS = [
-  /(\.\.[\/\\])/i, // Path traversal: ../ or ..\
-  /(%2e%2e[\/\\])/i, // Encoded path traversal: %2e%2e
+  /(\.\.[/\\])/i, // Path traversal: ../ or ..\
+  /(%2e%2e[/\\])/i, // Encoded path traversal: %2e%2e
   /<script[\s>]/i, // Inline script tag
   /javascript\s*:/i, // JavaScript pseudo-protocol
   /(eval\(|exec\(|alert\(|document\.cookie)/i, // Execution & cookie stealing
   /(union\s+select|select\s+.*from|insert\s+into|drop\s+table|delete\s+from)/i, // SQL injection
-  /('|\b)(or|and)\b.*(=|<|>).*('|\b)/i, // SQL boolean injection: ' or '1'='1'
+  /(?:['";]\s*(?:or|and)\s+['"\w]+\s*=|'\s*(?:or|and)\s+'?\d+'?\s*=\s*'?\d+'?)/i, // SQL boolean injection: ' or '1'='1'
   /(\/etc\/passwd|\/etc\/shadow|win\.ini|boot\.ini)/i, // System file exposure
 ];
 
@@ -140,7 +140,13 @@ export function detectMaliciousPayload(request: Request): {
   reason?: string;
 } {
   const url = new URL(request.url);
-  const targetToScan = decodeURIComponent(`${url.pathname}${url.search}`);
+  const rawTarget = `${url.pathname}${url.search}`;
+  let targetToScan = rawTarget;
+  try {
+    targetToScan = decodeURIComponent(rawTarget);
+  } catch {
+    targetToScan = rawTarget;
+  }
 
   for (const pattern of MALICIOUS_PATTERNS) {
     if (pattern.test(targetToScan)) {

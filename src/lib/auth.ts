@@ -55,6 +55,7 @@ export const ROLE_CONFIG: Record<
       "/tryout",
       "/prediksi",
       "/ptn",
+      "/jadwal",
       "/asisten",
       "/snbp",
       "/span",
@@ -86,6 +87,7 @@ export const ROLE_CONFIG: Record<
       "/persiapan-snbt",
       "/jalur-alternatif",
       "/ptn",
+      "/jadwal",
       "/asisten",
       "/snbp",
       "/span",
@@ -461,13 +463,14 @@ export function setCustomStudentPassword(nis: string, newPass: string): Promise<
 }
 
 export function resetStudentPasswordToDefault(nis: string): void {
+  const cleanNis = nis.trim().toLowerCase();
   const map = getCustomStudentPasswords();
-  delete map[nis.trim().toLowerCase()];
+  delete map[cleanNis];
   if (typeof window !== "undefined") {
     try {
       window.localStorage.setItem(STUDENT_PASSWORDS_STORAGE, JSON.stringify(map));
       import("./firebase-sync")
-        .then((m) => m.pushCloudSyncImmediate("student_passwords", map))
+        .then((m) => m.deleteSingleStudentPassword(cleanNis))
         .catch(() => {});
     } catch {
       // fallback

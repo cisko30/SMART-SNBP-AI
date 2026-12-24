@@ -42,7 +42,13 @@ import {
   type Siswa,
 } from "@/lib/data";
 import { changeStudentPasswordWithSync, useAuth } from "@/lib/auth";
-import { initFirebaseSync, subscribeSyncStatus, getSyncStatus, type SyncInfo } from "@/lib/firebase-sync";
+import {
+  ensureFirebaseActive,
+  getSyncStatus,
+  initFirebaseSync,
+  subscribeSyncStatus,
+  type SyncInfo,
+} from "@/lib/firebase-sync";
 import { AksesTerbatas, LoginScreen } from "./LoginScreen";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -154,12 +160,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, []);
 
   const currentSiswa = useMemo(() => {
+    void siswaVersion;
     if (session?.role !== "siswa") return undefined;
-    return (
-      SISWA.find((s) => s.id === session.siswaId || s.nis === session.nis) ||
-      SISWA[0]
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return SISWA.find((s) => s.id === session.siswaId || s.nis === session.nis);
   }, [session, siswaVersion]);
 
   const openBiodataModal = () => {
@@ -1007,33 +1010,44 @@ function SyncStatusBadge({ compact }: { compact?: boolean }) {
   }, []);
 
   const badgeText = compact
-    ? syncInfo.state === "syncing"
+    ? syncInfo.state === "syncing" || syncInfo.state === "idle"
       ? "Sync..."
       : syncInfo.state === "synced"
         ? "Firebase Live"
         : syncInfo.state === "unconfigured"
           ? "Lokal"
-          : "Offline"
-    : syncInfo.message || "Firebase Realtime";
+          : syncInfo.state === "error"
+            ? "Rekonek..."
+            : "Offline"
+    : syncInfo.state === "idle"
+      ? "Menghubungkan ke Firebase..."
+      : syncInfo.state === "error"
+        ? syncInfo.message || "Gangguan Koneksi"
+        : syncInfo.message || "Firebase Realtime";
 
   const tooltipText = syncInfo.lastSyncedAt
-    ? `Tersimpan di Firebase Firestore${syncInfo.projectId ? ` (${syncInfo.projectId})` : ""} · ${syncInfo.lastSyncedAt.toLocaleTimeString()}`
+    ? `Tersimpan di Firebase Firestore${syncInfo.projectId ? ` (${syncInfo.projectId})` : ""} · ${syncInfo.lastSyncedAt.toLocaleTimeString()} · Klik untuk kelola/rekonek`
     : syncInfo.state === "unconfigured"
       ? "Firebase belum dikonfigurasi — klik untuk atur koneksi Firebase & Backup Drive/Colab"
-      : "Database Utama Firebase Firestore Real-Time";
+      : "Status koneksi Firebase Firestore Real-Time — klik untuk rekonek atau buka panel Backup";
 
   return (
     <Link
       to="/laporan"
       search={{ tab: "backup" }}
+      onClick={() => {
+        if (syncInfo.state !== "synced") {
+          void ensureFirebaseActive(true);
+        }
+      }}
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition-all shadow-2xs select-none hover:opacity-90",
-        syncInfo.state === "syncing" && "bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/30",
+        (syncInfo.state === "syncing" || syncInfo.state === "idle") &&
+          "bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/30",
         syncInfo.state === "synced" && "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30",
         syncInfo.state === "offline" && "bg-muted text-muted-foreground border border-border",
         syncInfo.state === "unconfigured" && "bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/30",
         syncInfo.state === "error" && "bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/30",
-        syncInfo.state === "idle" && "bg-muted text-muted-foreground border border-border",
       )}
       title={tooltipText}
     >
@@ -1041,11 +1055,11 @@ function SyncStatusBadge({ compact }: { compact?: boolean }) {
         className={cn(
           "size-1.5 rounded-full shrink-0",
           syncInfo.state === "syncing" && "bg-amber-500 animate-ping",
+          syncInfo.state === "idle" && "bg-amber-400 animate-pulse",
           syncInfo.state === "synced" && "bg-emerald-500",
           syncInfo.state === "offline" && "bg-slate-400",
           syncInfo.state === "unconfigured" && "bg-amber-500",
-          syncInfo.state === "error" && "bg-rose-500",
-          syncInfo.state === "idle" && "bg-emerald-500",
+          syncInfo.state === "error" && "bg-rose-500 animate-pulse",
         )}
       />
       <span className="font-semibold tracking-tight">{badgeText}</span>

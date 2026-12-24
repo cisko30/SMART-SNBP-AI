@@ -146,20 +146,44 @@ export function validasiKomposisiSnbt(choices: SnbtStrategyChoice[]): {
   if (s1Count > 2) {
     alasan.push(`Maksimal 2 program Sarjana (S1); saat ini terpilih ${s1Count} prodi S1.`);
   }
-  if (n === 3 && vokasiCount < 1) {
-    alasan.push("Jika memilih 3 prodi, minimal 1 harus program Vokasi (D4 atau D3).");
+  if (n === 3) {
+    if (vokasiCount < 1) {
+      alasan.push("Jika memilih 3 prodi, minimal 1 harus program Vokasi (D4 atau D3).");
+    } else if (s1Count === 0 && d3Count < 1) {
+      alasan.push("Jika memilih 3 prodi Vokasi semua, wajib menyertakan minimal 1 program D3 (tidak boleh 3 D4 semuanya).");
+    }
   }
-  if (n === 4 && (vokasiCount < 2 || d3Count < 1)) {
-    alasan.push("Jika memilih 4 prodi, maksimal 2 S1 dan wajib menyertakan minimal 1 program D3.");
+  if (n === 4) {
+    if (s1Count < 1) {
+      alasan.push("Jika memilih 4 prodi, wajib menyertakan minimal 1 program Sarjana (S1) — tidak boleh 4 Vokasi semuanya.");
+    }
+    if (vokasiCount < 2 || d3Count < 1) {
+      alasan.push("Jika memilih 4 prodi, maksimal 2 S1 serta wajib minimal 2 Vokasi (dengan minimal 1 program D3).");
+    }
   }
 
+  const p1TargetIrt = choices[0]?.targetIrtScore ?? 0;
+  let portfolioCount = 0;
+
   for (const c of choices) {
+    if (c.requiresPortfolio) portfolioCount += 1;
     if (c.order === 1 && c.riasecCongruence > 0 && c.riasecCongruence < 75) {
       saranSlot.push(`Pilihan 1 idealnya berkongruensi ≥ 75% (saat ini ${c.riasecCongruence}%).`);
     }
     if ((c.order === 3 || c.order === 4) && c.riasecCongruence > 0 && c.riasecCongruence < 65) {
       saranSlot.push(`Pilihan ${c.order} (${c.prodiNama ?? c.prodiId}) punya kongruensi ${c.riasecCongruence}% (< 65%); pertimbangkan vokasi yang lebih cocok minat.`);
     }
+    if (c.order > 1 && p1TargetIrt > 0 && c.targetIrtScore > p1TargetIrt + 20) {
+      saranSlot.push(
+        `Urutan terbalik pada Pilihan ${c.order} (Target ${c.targetIrtScore} IRT > Pilihan 1 ${p1TargetIrt} IRT): seleksi mengecek Pilihan 1 dulu, tukar urutan agar formasi Piramida Terbalik efektif.`,
+      );
+    }
+  }
+
+  if (portfolioCount >= 2) {
+    saranSlot.push(
+      `Ada ${portfolioCount} pilihan wajib portofolio Seni/Olahraga: jika bidangnya berbeda, wajib unggah file template resmi snpmb.id untuk masing-masing bidang.`,
+    );
   }
 
   return {

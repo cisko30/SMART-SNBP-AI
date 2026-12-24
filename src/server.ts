@@ -2,6 +2,7 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { runLivePortalCheck } from "./lib/live-probe-server";
 import {
   applySecurityHeaders,
   checkRateLimit,
@@ -90,10 +91,18 @@ export default {
     }
 
     // =========================================================================
-    // 2. LAYER ANTI-DDOS & RATE LIMITER (PER CLIENT IP)
+    // 2. LAYER ANTI-DDOS & RATE LIMITER (RAMAH WI-FI / NAT SEKOLAH BERSAMA)
     // =========================================================================
-    // Terapkan batas lebih ketat untuk route sensitif
-    const isSensitiveRoute =
+    // Bebaskan aset statis agar pemuatan bersamaan oleh puluhan siswa & guru tetap instan,
+    // dan pisahkan endpoint proxy eksternal (/api/live-updates/check) dari navigasi halaman.
+    const isStaticAsset =
+      url.pathname.startsWith("/assets/") ||
+      url.pathname.startsWith("/logo") ||
+      url.pathname.startsWith("/favicon") ||
+      /\.(?:js|css|woff2?|ttf|png|jpe?g|svg|webp|ico|map)$/i.test(url.pathname);
+
+    const isHeavyProxyRoute = url.pathname.startsWith("/api/live-updates");
+    const isInteractiveRoute =
       url.pathname.startsWith("/api") ||
       url.pathname.startsWith("/asisten") ||
       url.pathname.startsWith("/prediksi") ||
@@ -101,10 +110,15 @@ export default {
       url.pathname.startsWith("/student-care") ||
       url.pathname.startsWith("/parent-align");
 
-    const rateLimit = checkRateLimit(clientIp, {
-      limit: isSensitiveRoute ? 60 : 180, // 60 req/min untuk fitur sensitif, 180 untuk aset umum
-      windowMs: 60 * 1000,
-    });
+    const rateLimit = isStaticAsset
+      ? { allowed: true, remaining: 9999, resetAfterSeconds: 60 }
+      : checkRateLimit(
+          `${clientIp}:${isHeavyProxyRoute ? "proxy" : isInteractiveRoute ? "interactive" : "general"}`,
+          {
+            limit: isHeavyProxyRoute ? 45 : isInteractiveRoute ? 600 : 1200,
+            windowMs: 60 * 1000,
+          },
+        );
 
     if (!rateLimit.allowed) {
       logSecurityEvent({
@@ -154,6 +168,44 @@ export default {
         }),
         { status: 200, headers },
       );
+    }
+
+    // =========================================================================
+    // 2.6 LIVE PORTAL PROBE (PEMBARUAN UKT KAMPUS & BEASISWA RESMI)
+    // =========================================================================
+    if (url.pathname === "/api/live-updates/check" && (request.method === "POST" || request.method === "GET")) {
+      const apiHeaders = new Headers({
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store, no-cache, must-revalidate",
+      });
+      applySecurityHeaders(apiHeaders);
+
+      try {
+        let payload: { kind?: "ukt" | "beasiswa" | "all"; targetIds?: string[]; batchSize?: number } = {};
+        if (request.method === "POST") {
+          const text = await request.text();
+          if (text && text.length <= 8_192) {
+            payload = JSON.parse(text) as typeof payload;
+          }
+        } else {
+          const k = url.searchParams.get("kind");
+          const ids = url.searchParams.get("ids");
+          payload = {
+            kind: k === "ukt" || k === "beasiswa" ? k : "all",
+            targetIds: ids ? ids.split(",").filter(Boolean).slice(0, 12) : undefined,
+          };
+        }
+        const out = await runLivePortalCheck(payload);
+        return new Response(JSON.stringify(out), { status: 200, headers: apiHeaders });
+      } catch (err) {
+        return new Response(
+          JSON.stringify({
+            ok: false,
+            error: err instanceof Error ? err.message : "Gagal memeriksa portal resmi",
+          }),
+          { status: 400, headers: apiHeaders },
+        );
+      }
     }
 
     // =========================================================================

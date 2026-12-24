@@ -34,7 +34,7 @@ import { EligibleBadge, PageHeader, Panel, Pill, StatCard } from "@/components/k
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/routes/siswa/index";
-import { getRekap } from "@/lib/analysis";
+import { getRekap, getRekapVersion, subscribeRekap } from "@/lib/analysis";
 import { getActiveJadwal, evaluateStatusJadwal, loadCustomJadwal, subscribeJadwal } from "@/lib/jadwal";
 import { getNilaiVersion, setNilaiManual, subscribeNilai } from "@/lib/import-nilai";
 import {
@@ -92,14 +92,18 @@ function HalamanNilai() {
   const [halaman, setHalaman] = useState(1);
   const [perHalaman, setPerHalaman] = useState<number | "Semua">(25);
 
-  const [nilaiVersion, setNilaiVersion] = useState(() => getNilaiVersion() + getSiswaVersion());
+  const [nilaiVersion, setNilaiVersion] = useState(
+    () => getNilaiVersion() + getSiswaVersion() + getRekapVersion(),
+  );
   useEffect(() => {
-    const bump = () => setNilaiVersion(getNilaiVersion() + getSiswaVersion());
+    const bump = () => setNilaiVersion(getNilaiVersion() + getSiswaVersion() + getRekapVersion());
     const unsubNilai = subscribeNilai(bump);
     const unsubSiswa = subscribeSiswa(bump);
+    const unsubRekap = subscribeRekap(bump);
     return () => {
       unsubNilai();
       unsubSiswa();
+      unsubRekap();
     };
   }, []);
 

@@ -1,10 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CheckSquare, ListChecks, RotateCcw, Search, Square, Users } from "lucide-react";
 import { Panel, Pill } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { getRekap } from "@/lib/analysis";
-import type { Jurusan } from "@/lib/data";
+import { getRekap, getRekapVersion, subscribeRekap } from "@/lib/analysis";
+import { subscribeSiswa, useProfilSekolah, type Jurusan } from "@/lib/data";
 import {
   isMapelDiatur,
   isMapelDipilih,
@@ -49,8 +49,22 @@ export function PemetaanPanel({
   className?: string;
 }) {
   const [q, setQ] = useState("");
+  const profil = useProfilSekolah();
+  const [rekapVer, setRekapVer] = useState(() => getRekapVersion());
+  useEffect(() => {
+    const bump = () => setRekapVer(getRekapVersion());
+    const u1 = subscribeRekap(bump);
+    const u2 = subscribeSiswa(bump);
+    return () => {
+      u1();
+      u2();
+    };
+  }, []);
   const semua = mapelOptions.map((m) => m.kunci);
-  const rekap = useMemo(() => new Map(getRekap().map((r) => [r.siswa.id, r])), []);
+  const rekap = useMemo(() => {
+    void rekapVer;
+    return new Map(getRekap(profil.kuotaSnbpPersen || 40).map((r) => [r.siswa.id, r]));
+  }, [rekapVer, profil.kuotaSnbpPersen]);
   const kandidat = kandidatPeserta(jalur, jurusan);
   const cari = q.trim().toLowerCase();
   const tampil = cari

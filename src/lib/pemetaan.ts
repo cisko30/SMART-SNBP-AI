@@ -1,7 +1,7 @@
 // Pemetaan pendaftaran: guru BK memilih (ceklis) mapel dan peserta
 // yang ikut diinput ke berkas pendaftaran SNBP / SPAN.
-import { SISWA, type Jurusan } from "./data";
-import { getRekap } from "./analysis";
+import { getProfilSekolah, SISWA, type Jurusan } from "./data";
+import { getRekap, subscribeRekap } from "./analysis";
 
 export type Jalur = "SNBP" | "SPAN";
 
@@ -123,10 +123,28 @@ export function kandidatPeserta(jalur: Jalur, jurusan?: Jurusan) {
 /** Default otomatis: SNBP hanya siswa Eligible, SPAN semua siswa (umum). */
 export function pesertaOtomatis(jalur: Jalur): string[] {
   if (jalur === "SPAN") return SISWA.filter((s) => s.aktif).map((s) => s.id);
-  return getRekap()
+  const persen = getProfilSekolah().kuotaSnbpPersen || 40;
+  return getRekap(persen)
     .filter((r) => r.siswa.aktif && r.eligible === "Eligible")
     .map((r) => r.siswa.id);
 }
+
+/**
+ * Menyelaraskan daftar peserta Pemetaan SNBP terhadap status Eligible terkini
+ * (dipanggil setelah koreksi manual atau penetapan massal di Ruang Pemantauan).
+ */
+export function syncPemetaanSnbpDenganEligible(explicitIds?: string[]): void {
+  const target = [...new Set(explicitIds ?? pesertaOtomatis("SNBP"))];
+  if (peserta.SNBP !== null) {
+    peserta.SNBP = target;
+    persist();
+  }
+  notify();
+}
+
+subscribeRekap(() => {
+  notify();
+});
 
 export function isPesertaOtomatis(jalur: Jalur) {
   return peserta[jalur] === null;

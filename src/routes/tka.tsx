@@ -25,8 +25,11 @@ import { exportCSV, exportExcel } from "@/lib/export";
 import { useAuth, type UserSession } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import {
+  TKA_MAPEL_WAJIB,
+  evaluasiKelengkapanTKASnbp,
   getTKA,
   getTKAVersion,
+  getTkaPredikat,
   hapusMapelTKA,
   importTKAFile,
   jumlahSiswaTKA,
@@ -37,6 +40,7 @@ import {
   setTKA,
   subscribeTKA,
   tambahMapelTKA,
+  tambahMapelWajibTKA,
   tkaMapelOf,
   unduhTemplateTKA,
   validasiNilaiTKA,
@@ -91,17 +95,10 @@ function HalamanTKA() {
     };
   }, []);
 
-  // Jika yang login adalah Siswa, tampilkan lembar nilai TKA mandiri (privat)
-  if (isSiswa && session) {
-    return (
-      <AppShell>
-        <NilaiTKASiswaMandiri session={session} />
-      </AppShell>
-    );
-  }
-
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const mapels = useMemo(() => tkaMapelOf(jurusan as "IPA" | "IPS"), [jurusan, ver]);
+  const mapels = useMemo(() => {
+    void ver;
+    return tkaMapelOf(jurusan as "IPA" | "IPS");
+  }, [jurusan, ver]);
   const rekap = useMemo(() => (siswaVer >= 0 ? getRekap() : []), [siswaVer]);
 
   const rows = useMemo(
@@ -116,6 +113,7 @@ function HalamanTKA() {
   );
 
   const stats = useMemo(() => {
+    void ver;
     const nilai = rows
       .map((r) => rataTKA(r.siswa.id, r.siswa.jurusan))
       .filter((v): v is number => v !== null);
@@ -129,8 +127,16 @@ function HalamanTKA() {
       tertinggi: nilai.length ? Math.max(...nilai) : 0,
       belumLengkap,
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, ver]);
+
+  // Jika yang login adalah Siswa, tampilkan lembar nilai TKA mandiri (privat)
+  if (isSiswa && session) {
+    return (
+      <AppShell>
+        <NilaiTKASiswaMandiri session={session} />
+      </AppShell>
+    );
+  }
 
   const tableRows = rows.map((r) => {
     const row = getTKA(r.siswa.id);
@@ -196,6 +202,43 @@ function HalamanTKA() {
         <StatCard label="Nilai tertinggi" value={stats.tertinggi ? stats.tertinggi.toFixed(1) : "-"} />
       </div>
 
+      {/* Panduan Resmi TKA sebagai Validator SNBP (Permendikdasmen No. 9/2025 & Kepmendikdasmen No. 102/M/2025) */}
+      <div className="mb-5 rounded-xl border border-sky-500/30 bg-sky-500/5 p-3.5 text-xs space-y-2">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="space-y-1">
+            <p className="font-bold text-foreground flex items-center gap-1.5">
+              <ShieldCheck className="size-4 text-sky-600 shrink-0" />
+              Aturan Resmi TKA sebagai Validator Rapor SNBP (Permendikdasmen No. 9/2025 &amp; Kepmendikdasmen No. 102/M/2025)
+            </p>
+            <p className="text-muted-foreground leading-relaxed">
+              Pendaftar jalur SNBP <b>wajib memiliki nilai TKA lengkap</b> mencakup <b>3 Mapel Wajib</b> (
+              {TKA_MAPEL_WAJIB.join(", ")}) ditambah <b>minimal 2 Mapel Pilihan</b> yang linier dengan mata pelajaran
+              pendukung program studi target (Kepmendikdasmen No. 102/M/2025). Hasil TKA diintegrasikan ke PDSS/SNPMB
+              sebagai pembanding objektivitas nilai rapor lintas sekolah.
+            </p>
+          </div>
+          {!isSiswa && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => tambahMapelWajibTKA(jurusan as "IPA" | "IPS")}
+              disabled={TKA_MAPEL_WAJIB.every((w) =>
+                mapels.some((m) => m.toLowerCase() === w.toLowerCase()),
+              )}
+              className="shrink-0"
+            >
+              <Plus className="size-3.5 mr-1" />
+              {TKA_MAPEL_WAJIB.every((w) =>
+                mapels.some((m) => m.toLowerCase() === w.toLowerCase()),
+              )
+                ? `3 Mapel Wajib ${jurusan} Aktif`
+                : `Tambahkan 3 Mapel Wajib ${jurusan}`}
+            </Button>
+          )}
+        </div>
+      </div>
+
       {!isSiswa && (
         <>
           <MapelTKAPanel jurusan={jurusan as "IPA" | "IPS"} mapels={mapels} />
@@ -221,7 +264,7 @@ function HalamanTKA() {
 
       <Panel
         title={`Input Nilai TKA — ${jurusan}`}
-        description={`${rows.length} siswa · ${stats.terisi} sudah terisi · skala 0-100`}
+        description={`${rows.length} siswa · ${stats.terisi} sudah terisi · skala resmi DKHTKA 0-1000`}
       >
         {mapels.length === 0 ? (
           <p className="rounded-xl border border-dashed border-border bg-muted/30 px-4 py-8 text-center text-sm text-muted-foreground">
@@ -257,6 +300,7 @@ function HalamanTKA() {
                     const nilai = getTKA(r.siswa.id);
                     const rata = rataTKA(r.siswa.id, r.siswa.jurusan);
                     const kurang = mapelBelumTerisi(r.siswa.id, r.siswa.jurusan);
+                    const evalTka = evaluasiKelengkapanTKASnbp(r.siswa.id, r.siswa.jurusan);
                     const isMe = isSiswa && session?.siswaId === r.siswa.id;
                     return (
                       <tr
@@ -297,15 +341,19 @@ function HalamanTKA() {
                         <td className="px-3 py-2 text-center font-semibold">
                           {rata !== null ? rata.toFixed(1) : "-"}
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap text-xs">
-                          {kurang.length === 0 ? (
+                        <td className="px-3 py-2 whitespace-nowrap text-xs" title={evalTka.catatan}>
+                          {evalTka.siapValidatorSnbp ? (
                             <span className="inline-flex items-center gap-1 text-success">
-                              <CheckCircle2 className="size-3.5" /> Lengkap
+                              <CheckCircle2 className="size-3.5" /> Siap Validator SNBP
+                            </span>
+                          ) : kurang.length === 0 ? (
+                            <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300">
+                              <CheckCircle2 className="size-3.5" /> Pilihan Lengkap
                             </span>
                           ) : (
                             <span
                               className="inline-flex items-center gap-1 text-warning"
-                              title={`Belum diisi: ${kurang.join(", ")}`}
+                              title={`Belum diisi: ${kurang.join(", ")} · ${evalTka.catatan}`}
                             >
                               <TriangleAlert className="size-3.5" /> Kurang {kurang.length} mapel
                             </span>
@@ -504,10 +552,11 @@ function NilaiCell({
   const cek = validasiNilaiTKA(teks);
 
   if (readOnly) {
+    const kuat = nilai !== undefined && (nilai > 100 ? nilai >= 600 : nilai >= 80);
     return (
-      <div className="flex h-9 w-[74px] items-center justify-center rounded-lg border border-border/60 bg-muted/30 text-xs font-semibold">
+      <div className="flex h-9 w-[82px] items-center justify-center rounded-lg border border-border/60 bg-muted/30 text-xs font-semibold tabular-nums">
         {nilai !== undefined ? (
-          <span className={nilai >= 80 ? "text-emerald-600 font-bold" : "text-foreground"}>
+          <span className={kuat ? "text-emerald-600 font-bold" : "text-foreground"}>
             {nilai}
           </span>
         ) : (
@@ -524,7 +573,7 @@ function NilaiCell({
         value={teks}
         placeholder="-"
         aria-invalid={!cek.valid}
-        title={cek.pesan ?? `${mapel} · skala 0-100`}
+        title={cek.pesan ?? `${mapel} · skala DKHTKA 0-1000`}
         onChange={(e) => {
           const v = e.target.value;
           setDraft(v);
@@ -532,7 +581,7 @@ function NilaiCell({
           if (hasil.valid) setTKA(siswaId, mapel, hasil.nilai);
         }}
         onBlur={() => setDraft(null)}
-        className={`h-9 w-[74px] rounded-lg border bg-background px-2 text-center text-sm font-medium outline-none focus:ring-2 ${cek.valid
+        className={`h-9 w-[82px] rounded-lg border bg-background px-2 text-center text-sm font-medium tabular-nums outline-none focus:ring-2 ${cek.valid
           ? "border-border focus:border-primary focus:ring-primary/20"
           : "border-destructive text-destructive focus:ring-destructive/20"
           }`}
@@ -557,30 +606,38 @@ function NilaiTKASiswaMandiri({ session }: { session: UserSession }) {
 
   const s = myRekap.siswa;
   const jurusan = (s.jurusan || "IPA") as "IPA" | "IPS";
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const mapels = useMemo(() => tkaMapelOf(jurusan), [jurusan, ver]);
-  const rowNilai = useMemo(() => getTKA(s.id), [s.id, ver]);
-  const rata = useMemo(() => rataTKA(s.id, jurusan), [s.id, jurusan, ver]);
+  const mapels = useMemo(() => (ver >= 0 ? tkaMapelOf(jurusan) : []), [jurusan, ver]);
+  const rowNilai = useMemo(() => (ver >= 0 ? getTKA(s.id) : {}), [s.id, ver]);
+  const rata = useMemo(() => (ver >= 0 ? rataTKA(s.id, jurusan) : null), [s.id, jurusan, ver]);
 
-  const terisiCount = mapels.filter((m) => typeof rowNilai[m] === "number").length;
-  const highest = mapels.reduce((max, m) => {
+  const mapelsTampil = useMemo(() => {
+    const wajibSet = new Set(TKA_MAPEL_WAJIB.map((w) => w.toLowerCase()));
+    const diisi = Object.keys(rowNilai).filter((k) => typeof rowNilai[k] === "number");
+    if (diisi.length === 0) return mapels;
+    const hasil: string[] = [...TKA_MAPEL_WAJIB];
+    for (const m of [...mapels, ...diisi]) {
+      if (!wajibSet.has(m.toLowerCase()) && typeof rowNilai[m] === "number" && !hasil.includes(m)) {
+        hasil.push(m);
+      }
+    }
+    return hasil;
+  }, [mapels, rowNilai]);
+
+  const terisiCount = mapelsTampil.filter((m) => typeof rowNilai[m] === "number").length;
+  const highest = mapelsTampil.reduce((max, m) => {
     const v = rowNilai[m];
     return typeof v === "number" && v > max ? v : max;
   }, 0);
 
   const handleExportCSV = () => {
-    const data = mapels.map((m) => ({
+    const data = mapelsTampil.map((m) => ({
       "Mata Uji TKA": m,
       Jurusan: jurusan,
       Nilai: typeof rowNilai[m] === "number" ? rowNilai[m] : "-",
       Status:
         typeof rowNilai[m] !== "number"
           ? "Belum Diisi"
-          : (rowNilai[m] ?? 0) >= 80
-            ? "Sangat Siap"
-            : (rowNilai[m] ?? 0) >= 65
-              ? "Cukup Siap"
-              : "Perlu Latihan",
+          : getTkaPredikat(rowNilai[m] ?? 0),
     }));
     exportCSV(`nilai-tka-${s.nis}-${s.nama.replace(/\s+/g, "_")}`, data);
   };
@@ -641,37 +698,29 @@ function NilaiTKASiswaMandiri({ session }: { session: UserSession }) {
         <StatCard
           label="Rata-rata Skor TKA"
           value={rata !== null ? rata.toFixed(1) : "—"}
-          hint={rata !== null ? "Skala 0 sampai 100" : "Belum seluruh mapel terisi"}
+          hint={rata !== null ? "Skala resmi DKHTKA 0-1000" : "Belum seluruh mapel terisi"}
         />
         <StatCard
           label="Kelengkapan Subtes"
-          value={`${terisiCount} / ${mapels.length}`}
-          hint="Mata uji TKA kurikulum jurusan"
+          value={`${terisiCount} / ${mapelsTampil.length}`}
+          hint="3 Mapel Wajib + 2 Mapel Pilihan"
         />
         <StatCard
           label="Skor Subtes Tertinggi"
-          value={highest > 0 ? highest.toString() : "—"}
+          value={highest > 0 ? highest.toFixed(2) : "—"}
           hint="Kekuatan akademik dominan"
         />
         <StatCard
-          label="Tingkat Kesiapan Akademik"
-          value={
-            rata === null
-              ? "Menunggu Nilai"
-              : rata >= 80
-                ? "Sangat Siap"
-                : rata >= 65
-                  ? "Cukup Siap"
-                  : "Perlu Latihan"
-          }
-          hint="Estimasi penguasaan materi TKA"
+          label="Kategori DKHTKA"
+          value={rata === null ? "Menunggu Nilai" : getTkaPredikat(rata)}
+          hint="Klasifikasi Kemendikdasmen"
         />
       </div>
 
       {/* Tabel Rincian Nilai TKA Pribadi */}
       <Panel
         title={`Rincian Subtes TKA Jurusan ${jurusan}`}
-        description="Daftar mata uji kemampuan akademik dan capaian skor Anda"
+        description="Daftar mata uji kemampuan akademik dan capaian skor resmi Anda"
       >
         <div className="overflow-x-auto rounded-xl border border-border/80 shadow-2xs">
           <table className="w-full text-sm text-left border-collapse">
@@ -680,35 +729,39 @@ function NilaiTKASiswaMandiri({ session }: { session: UserSession }) {
                 <th className="px-3.5 py-3">No</th>
                 <th className="px-3.5 py-3">Mata Uji TKA</th>
                 <th className="px-3.5 py-3">Kategori</th>
-                <th className="px-3.5 py-3 text-center">Skor Capaian (0-100)</th>
+                <th className="px-3.5 py-3 text-center">Skor DKHTKA (0-1000)</th>
                 <th className="px-3.5 py-3 text-center">Kategori Evaluasi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">
-              {mapels.map((m, idx) => {
+              {mapelsTampil.map((m, idx) => {
                 const val = rowNilai[m];
                 const hasVal = typeof val === "number";
+                const isWajib = TKA_MAPEL_WAJIB.some(
+                  (w) => w.toLowerCase() === m.toLowerCase(),
+                );
+                const predikat = hasVal ? getTkaPredikat(val) : "—";
 
                 return (
                   <tr key={m} className={idx % 2 === 0 ? "bg-card" : "bg-muted/[0.15]"}>
                     <td className="px-3.5 py-2.5 text-xs text-muted-foreground font-mono">{idx + 1}</td>
                     <td className="px-3.5 py-2.5 font-medium text-foreground">{m}</td>
                     <td className="px-3.5 py-2.5 text-xs text-muted-foreground">
-                      Pilihan {jurusan}
+                      {isWajib ? "Wajib Nasional" : `Pilihan ${jurusan}`}
                     </td>
-                    <td className="px-3.5 py-2.5 text-center text-xs">
+                    <td className="px-3.5 py-2.5 text-center text-xs tabular-nums">
                       {hasVal ? (
                         <span
                           className={cn(
                             "font-bold text-sm",
-                            val >= 80
+                            predikat.startsWith("Baik")
                               ? "text-emerald-700 dark:text-emerald-400"
-                              : val < 60
+                              : predikat === "Kurang"
                                 ? "text-rose-600 dark:text-rose-400"
                                 : "text-foreground",
                           )}
                         >
-                          {val}
+                          {val.toFixed(2)}
                         </span>
                       ) : (
                         <span className="text-muted-foreground/60 italic text-xs">Belum diinput</span>
@@ -717,17 +770,17 @@ function NilaiTKASiswaMandiri({ session }: { session: UserSession }) {
                     <td className="px-3.5 py-2.5 text-center text-xs">
                       {!hasVal ? (
                         <span className="text-muted-foreground text-[11px]">—</span>
-                      ) : val >= 85 ? (
+                      ) : predikat.startsWith("Baik") ? (
                         <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10.5px] font-bold text-emerald-800 dark:text-emerald-300">
-                          Sangat Kuat
+                          {predikat}
                         </span>
-                      ) : val >= 70 ? (
+                      ) : predikat === "Memadai" ? (
                         <span className="rounded-full bg-blue-500/15 px-2 py-0.5 text-[10.5px] font-semibold text-blue-800 dark:text-blue-300">
-                          Kompeten
+                          {predikat}
                         </span>
                       ) : (
                         <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10.5px] font-semibold text-amber-800 dark:text-amber-300">
-                          Perlu Peningkatan
+                          {predikat}
                         </span>
                       )}
                     </td>
