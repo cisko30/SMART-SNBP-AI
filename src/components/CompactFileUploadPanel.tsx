@@ -16,6 +16,11 @@ export interface ImportFeedback {
   barisTidakDikenal: string[];
 }
 
+export interface TemplateAction {
+  label: string;
+  onClick: () => void;
+}
+
 /** Panel unggah file Excel/CSV ringkas dengan input Choose File standar. */
 export function CompactFileUploadPanel({
   title,
@@ -30,8 +35,7 @@ export function CompactFileUploadPanel({
   successSummary,
   error,
   statusPill,
-  templateLabel,
-  onDownloadTemplate,
+  templates,
   resetLabel,
   onReset,
   onSelectFile,
@@ -49,8 +53,7 @@ export function CompactFileUploadPanel({
   successSummary?: string;
   error: string | null;
   statusPill?: ReactNode;
-  templateLabel?: string;
-  onDownloadTemplate?: () => void;
+  templates?: TemplateAction[];
   resetLabel?: string;
   onReset?: () => void;
   onSelectFile: (file: File) => void | Promise<void>;
@@ -59,6 +62,7 @@ export function CompactFileUploadPanel({
   const inputRef = useRef<HTMLInputElement>(null);
   const inputId = useId();
   const helpId = useId();
+  const hasActions = Boolean((templates && templates.length > 0) || onReset || statusPill);
 
   return (
     <Panel
@@ -69,14 +73,14 @@ export function CompactFileUploadPanel({
       headerIcon={headerIcon}
       className={className}
       actions={
-        templateLabel || onReset || statusPill ? (
+        hasActions ? (
           <div className="flex flex-wrap items-center gap-2">
             {statusPill}
-            {templateLabel && onDownloadTemplate && (
-              <Button type="button" size="sm" variant="outline" onClick={onDownloadTemplate}>
-                <Download className="size-3.5" /> {templateLabel}
+            {templates?.map((tpl) => (
+              <Button key={tpl.label} type="button" size="sm" variant="outline" onClick={tpl.onClick}>
+                <Download className="size-3.5" /> {tpl.label}
               </Button>
-            )}
+            ))}
             {onReset && (
               <Button type="button" size="sm" variant="outline" onClick={onReset}>
                 <RotateCcw className="size-3.5" /> {resetLabel ?? "Kosongkan"}
@@ -108,7 +112,7 @@ export function CompactFileUploadPanel({
               if (inputRef.current) inputRef.current.value = "";
             }
           }}
-          className="block h-10 w-full max-w-md cursor-pointer rounded-lg border border-input bg-card p-1 text-xs sm:text-sm text-muted-foreground transition-colors hover:border-border file:mr-3 file:h-full file:cursor-pointer file:rounded-md file:border-0 file:bg-muted file:px-3 file:text-xs file:font-semibold file:text-foreground hover:file:bg-muted/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
+          className="block h-10 w-full max-w-xs cursor-pointer rounded-lg border border-input bg-background p-1 text-xs sm:text-sm text-muted-foreground transition-colors hover:border-border file:mr-3 file:h-full file:cursor-pointer file:rounded-md file:border-0 file:bg-muted file:px-3 file:text-xs file:font-semibold file:text-foreground hover:file:bg-muted/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
         />
         {loading && (
           <span role="status" className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">

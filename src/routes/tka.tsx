@@ -98,6 +98,10 @@ function HalamanTKA() {
     void ver;
     return tkaMapelOf(jurusan as "IPA" | "IPS");
   }, [jurusan, ver]);
+  const kelasOptions = useMemo(
+    () => ["Semua", ...KELAS.filter((k) => SISWA.some((s) => s.jurusan === jurusan && s.kelas === k))],
+    [jurusan],
+  );
   const rekap = useMemo(() => (siswaVer >= 0 ? getRekap() : []), [siswaVer]);
 
   const rows = useMemo(
@@ -266,8 +270,19 @@ function HalamanTKA() {
                 />
               </div>
             </label>
-            <Select label="Jurusan" value={jurusan} onChange={setJurusan} options={["IPA", "IPS"]} />
-            <Select label="Kelas" value={kelas} onChange={setKelas} options={["Semua", ...KELAS]} />
+            <Select
+              label="Jurusan"
+              value={jurusan}
+              onChange={(nextJurusan) => {
+                setJurusan(nextJurusan);
+                if (kelas !== "Semua") {
+                  const allowed = new Set(SISWA.filter((s) => s.jurusan === nextJurusan).map((s) => s.kelas));
+                  if (!allowed.has(kelas)) setKelas("Semua");
+                }
+              }}
+              options={["IPA", "IPS"]}
+            />
+            <Select label="Kelas" value={kelas} onChange={setKelas} options={kelasOptions} />
           </div>
         </search>
       </Panel>
@@ -489,8 +504,7 @@ function ImportTKAPanel({ jurusan }: { jurusan: "IPA" | "IPS" }) {
         hasil ? `${hasil.nilaiTerupdate} nilai TKA diperbarui untuk ${hasil.siswaTerupdate} siswa.` : undefined
       }
       error={error}
-      templateLabel={`Template ${jurusan}`}
-      onDownloadTemplate={() => unduhTemplateTKA(jurusan)}
+      templates={[{ label: `Template ${jurusan}`, onClick: () => unduhTemplateTKA(jurusan) }]}
       resetLabel="Kosongkan Nilai"
       onReset={jumlahSiswaTKA() > 0 ? handleReset : undefined}
       onSelectFile={handleFile}

@@ -121,12 +121,23 @@ function HalamanNilai() {
   }
   const semuaMapel = mapelOf(jurusan === "Semua" ? undefined : (jurusan as "IPA" | "IPS"));
   const sem = Number(semester);
+  const kelasOptions = useMemo(
+    () => [
+      "Semua",
+      ...(jurusan === "Semua"
+        ? KELAS
+        : [...new Set(SISWA.filter((s) => s.jurusan === jurusan).map((s) => s.kelas))]),
+    ],
+    [jurusan],
+  );
 
   const [mapelAktif, setMapelAktif] = useState<string[]>(() => mapelOf());
   const mapels = useMemo(
     () => semuaMapel.filter((m) => mapelAktif.includes(m)),
     [semuaMapel, mapelAktif],
   );
+  const effectiveSortMapel =
+    sortMapel === "Ranking" || mapels.includes(sortMapel) ? sortMapel : "Ranking";
 
   const rows = useMemo(() => {
     const term = deferredQ.trim().toLowerCase();
@@ -137,11 +148,15 @@ function HalamanNilai() {
       if (term && !r.siswa.nama.toLowerCase().includes(term)) return false;
       return true;
     });
-    if (sortMapel !== "Ranking") {
-      out.sort((a, b) => (b.siswa.nilai[sem]?.[sortMapel] ?? 0) - (a.siswa.nilai[sem]?.[sortMapel] ?? 0));
+    if (effectiveSortMapel !== "Ranking") {
+      out.sort(
+        (a, b) =>
+          (b.siswa.nilai[sem]?.[effectiveSortMapel] ?? 0) -
+          (a.siswa.nilai[sem]?.[effectiveSortMapel] ?? 0),
+      );
     }
     return out;
-  }, [rekap, jurusan, kelas, status, deferredQ, sortMapel, sem]);
+  }, [rekap, jurusan, kelas, status, deferredQ, effectiveSortMapel, sem]);
 
   // Reset ke halaman 1 saat filter pencarian berubah
   useEffect(() => {
@@ -218,7 +233,7 @@ function HalamanNilai() {
       )}
 
       {!isSiswa && (
-        <ImportNilaiPanel semester={sem} jurusan={jurusan === "Semua" ? "IPA" : (jurusan as "IPA" | "IPS")} />
+        <ImportNilaiPanel semester={sem} jurusan={jurusan as "Semua" | "IPA" | "IPS"} />
       )}
 
       <Panel compact className="mb-5">
@@ -240,8 +255,19 @@ function HalamanNilai() {
               </div>
             </label>
             <Select label="Semester" value={semester} onChange={setSemester} options={["1", "2", "3", "4", "5"]} />
-            <Select label="Jurusan" value={jurusan} onChange={setJurusan} options={["Semua", "IPA", "IPS"]} />
-            <Select label="Kelas" value={kelas} onChange={setKelas} options={["Semua", ...KELAS]} />
+            <Select
+              label="Jurusan"
+              value={jurusan}
+              onChange={(nextJurusan) => {
+                setJurusan(nextJurusan);
+                if (nextJurusan !== "Semua" && kelas !== "Semua") {
+                  const allowed = new Set(SISWA.filter((s) => s.jurusan === nextJurusan).map((s) => s.kelas));
+                  if (!allowed.has(kelas)) setKelas("Semua");
+                }
+              }}
+              options={["Semua", "IPA", "IPS"]}
+            />
+            <Select label="Kelas" value={kelas} onChange={setKelas} options={kelasOptions} />
             <Select
               label="Status Eligible"
               value={status}
@@ -250,16 +276,22 @@ function HalamanNilai() {
             />
           </div>
         </search>
-        <div className="mt-3">
-          <Select
-            label="Urutkan berdasarkan mapel"
-            value={sortMapel}
-            onChange={setSortMapel}
-            options={["Ranking", ...mapels]}
-          />
+        <div className="mt-3 flex flex-wrap items-end justify-between gap-3 border-t border-border/50 pt-3">
+          <div className="w-full sm:w-72">
+            <Select
+              label="Urutkan berdasarkan mapel"
+              value={effectiveSortMapel}
+              onChange={setSortMapel}
+              options={["Ranking", ...mapels]}
+            />
+          </div>
+          <p className="text-xs text-muted-foreground pb-1.5">
+            Menampilkan <b className="text-foreground tabular-nums">{rows.length}</b> siswa · Semester{" "}
+            <b className="text-foreground tabular-nums">{sem}</b>
+          </p>
         </div>
 
-        <div className="mt-4 border-t border-border/70 pt-4">
+        <div className="mt-3 border-t border-border/60 pt-3">
           <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs sm:text-sm font-bold text-foreground flex items-center gap-2">
               <span>Filter Mata Pelajaran Aktif</span>

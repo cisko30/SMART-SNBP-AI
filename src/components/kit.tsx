@@ -17,13 +17,13 @@ export function PageHeader({
   return (
     <div
       className={cn(
-        "relative mb-5 sm:mb-6 flex flex-col gap-3.5 2xl:flex-row 2xl:items-center 2xl:justify-between border-b border-border/60 pb-4",
+        "relative mb-5 sm:mb-6 flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between border-b border-border/60 pb-4",
         className,
       )}
     >
       <div className="min-w-0 max-w-full">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground font-display sm:whitespace-nowrap">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground font-display xl:whitespace-nowrap">
             {title}
           </h1>
           {badge && (

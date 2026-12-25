@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { FileSpreadsheet } from "lucide-react";
-import { CompactFileUploadPanel } from "@/components/CompactFileUploadPanel";
+import { CompactFileUploadPanel, type TemplateAction } from "@/components/CompactFileUploadPanel";
 import {
   hasNilaiRapor,
   importNilaiFile,
@@ -17,7 +17,7 @@ export function ImportNilaiPanel({
   jurusan,
 }: {
   semester: number;
-  jurusan: "IPA" | "IPS";
+  jurusan: "Semua" | "IPA" | "IPS";
 }) {
   const [loading, setLoading] = useState(false);
   const [hasil, setHasil] = useState<HasilImport | null>(null);
@@ -54,6 +54,14 @@ export function ImportNilaiPanel({
     setFileName(null);
   }
 
+  const templates: TemplateAction[] =
+    jurusan === "Semua"
+      ? [
+          { label: "Template IPA", onClick: () => unduhTemplateNilai("IPA", semester) },
+          { label: "Template IPS", onClick: () => unduhTemplateNilai("IPS", semester) },
+        ]
+      : [{ label: `Template ${jurusan}`, onClick: () => unduhTemplateNilai(jurusan, semester) }];
+
   return (
     <CompactFileUploadPanel
       title="Upload & Sinkronisasi Nilai Rapor"
@@ -76,8 +84,7 @@ export function ImportNilaiPanel({
           </span>
         ) : undefined
       }
-      templateLabel={`Template ${jurusan}`}
-      onDownloadTemplate={() => unduhTemplateNilai(jurusan, semester)}
+      templates={templates}
       resetLabel="Reset Data"
       onReset={tersimpan > 0 ? handleReset : undefined}
       onSelectFile={handleFile}
