@@ -129,27 +129,37 @@ export function StatCard({
 export function Panel({
   title,
   description,
+  descriptionId,
   actions,
   children,
   className,
   headerIcon,
+  compact = false,
 }: {
   title?: string;
   description?: string;
+  descriptionId?: string;
   actions?: ReactNode;
   children: ReactNode;
   className?: string;
   headerIcon?: ReactNode;
+  compact?: boolean;
 }) {
   return (
     <section
       className={cn(
-        "relative rounded-2xl border border-border/80 bg-card/85 p-5 sm:p-6 shadow-2xs backdrop-blur-xl transition-all duration-200",
+        "relative rounded-2xl border border-border/80 bg-card/85 shadow-2xs backdrop-blur-xl transition-all duration-200",
+        compact ? "p-4" : "p-5 sm:p-6",
         className,
       )}
     >
       {(title || actions) && (
-        <div className="mb-4 sm:mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-border/50 pb-3.5">
+        <div
+          className={cn(
+            "flex flex-wrap items-center justify-between gap-3 border-b border-border/50",
+            compact ? "mb-3 pb-2.5" : "mb-4 sm:mb-5 pb-3.5",
+          )}
+        >
           <div className="flex items-center gap-2.5 min-w-0">
             {headerIcon && (
               <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
@@ -163,7 +173,7 @@ export function Panel({
                 </h2>
               ) : null}
               {description ? (
-                <p className="mt-0.5 text-xs text-muted-foreground leading-relaxed">
+                <p id={descriptionId} className="mt-0.5 text-xs text-muted-foreground leading-relaxed">
                   {description}
                 </p>
               ) : null}

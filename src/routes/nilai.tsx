@@ -221,28 +221,36 @@ function HalamanNilai() {
         <ImportNilaiPanel semester={sem} jurusan={jurusan === "Semua" ? "IPA" : (jurusan as "IPA" | "IPS")} />
       )}
 
-      <Panel className="mb-6">
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
-          <div className="relative xl:col-span-2">
-            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Cari nama siswa..."
-              className="pl-9 bg-background/80 focus:border-emerald-500 focus:ring-emerald-500/20"
+      <Panel compact className="mb-5">
+        <search aria-label="Filter nilai murni siswa">
+          <div className="grid items-end gap-3 md:grid-cols-2 xl:grid-cols-6">
+            <label className="block xl:col-span-2">
+              <span className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                Cari Siswa
+              </span>
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  type="search"
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  placeholder="Cari nama siswa..."
+                  className="bg-card pl-9 focus:border-emerald-500 focus:ring-emerald-500/20"
+                />
+              </div>
+            </label>
+            <Select label="Semester" value={semester} onChange={setSemester} options={["1", "2", "3", "4", "5"]} />
+            <Select label="Jurusan" value={jurusan} onChange={setJurusan} options={["Semua", "IPA", "IPS"]} />
+            <Select label="Kelas" value={kelas} onChange={setKelas} options={["Semua", ...KELAS]} />
+            <Select
+              label="Status Eligible"
+              value={status}
+              onChange={setStatus}
+              options={["Semua", "Eligible", "Cadangan", "Belum Eligible"]}
             />
           </div>
-          <Select label="Semester" value={semester} onChange={setSemester} options={["1", "2", "3", "4", "5"]} />
-          <Select label="Jurusan" value={jurusan} onChange={setJurusan} options={["Semua", "IPA", "IPS"]} />
-          <Select label="Kelas" value={kelas} onChange={setKelas} options={["Semua", ...KELAS]} />
-          <Select
-            label="Status Eligible"
-            value={status}
-            onChange={setStatus}
-            options={["Semua", "Eligible", "Cadangan", "Belum Eligible"]}
-          />
-        </div>
-        <div className="mt-3.5">
+        </search>
+        <div className="mt-3">
           <Select
             label="Urutkan berdasarkan mapel"
             value={sortMapel}
