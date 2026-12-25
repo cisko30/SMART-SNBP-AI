@@ -1,8 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import {
+  BookOpen,
   CheckCircle2,
   Download,
+  FileSpreadsheet,
   Plus,
   Printer,
   Search,
@@ -407,6 +409,10 @@ function HalamanTKA() {
 
 function MapelTKAPanel({ jurusan, mapels }: { jurusan: "IPA" | "IPS"; mapels: string[] }) {
   const [nama, setNama] = useState("");
+  const wajibSet = useMemo(
+    () => new Set(TKA_MAPEL_WAJIB.map((m) => m.toLowerCase())),
+    [],
+  );
 
   function tambah() {
     if (tambahMapelTKA(jurusan, nama)) setNama("");
@@ -414,49 +420,71 @@ function MapelTKAPanel({ jurusan, mapels }: { jurusan: "IPA" | "IPS"; mapels: st
 
   return (
     <Panel
+      compact
       title={`Mapel Pilihan TKA — ${jurusan}`}
-      description="Tulis sendiri mata pelajaran pilihan yang diujikan. Hanya mapel ini yang dipakai untuk nilai dan rata-rata TKA."
+      description={`${mapels.length} mata uji aktif dipakai untuk nilai dan rata-rata TKA ${jurusan}.`}
+      headerIcon={<BookOpen className="size-4" />}
       className="mb-5"
-    >
-      <div className="flex flex-wrap gap-2">
-        <Input
-          value={nama}
-          onChange={(e) => setNama(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              tambah();
-            }
+      actions={
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            tambah();
           }}
-          placeholder="Contoh: Fisika"
-          className="w-full sm:w-64"
-        />
-        <Button onClick={tambah} disabled={!nama.trim()}>
-          <Plus className="size-4" /> Tambah Mapel
-        </Button>
-      </div>
-
+          className="flex flex-wrap items-center gap-2"
+        >
+          <Input
+            value={nama}
+            onChange={(e) => setNama(e.target.value)}
+            placeholder="Tambah mapel (cth: Fisika)"
+            aria-label={`Tambah mapel TKA ${jurusan}`}
+            className="h-8 w-44 sm:w-52 bg-card text-xs"
+          />
+          <Button
+            type="submit"
+            size="sm"
+            variant={nama.trim() ? "default" : "outline"}
+            disabled={!nama.trim()}
+          >
+            <Plus className="size-3.5" /> Tambah Mapel
+          </Button>
+        </form>
+      }
+    >
       {mapels.length > 0 ? (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {mapels.map((m) => (
-            <span
-              key={m}
-              className="flex items-center gap-1.5 rounded-full border border-border bg-muted/50 py-1 pl-3 pr-1.5 text-sm font-medium"
-            >
-              {m}
-              <button
-                type="button"
-                aria-label={`Hapus ${m}`}
-                onClick={() => hapusMapelTKA(jurusan, m)}
-                className="rounded-full p-1 text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"
+        <div className="flex flex-wrap gap-1.5">
+          {mapels.map((m) => {
+            const isWajib = wajibSet.has(m.toLowerCase());
+            return (
+              <span
+                key={m}
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-full border py-0.5 pl-2.5 pr-1 text-xs font-medium",
+                  isWajib
+                    ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-900 dark:text-emerald-200"
+                    : "border-border bg-muted/50 text-foreground",
+                )}
               >
-                <X className="size-3.5" />
-              </button>
-            </span>
-          ))}
+                <span>{m}</span>
+                {isWajib && (
+                  <span className="rounded bg-emerald-600/15 px-1 py-0.2 text-[10px] font-semibold text-emerald-800 dark:text-emerald-300">
+                    Wajib
+                  </span>
+                )}
+                <button
+                  type="button"
+                  aria-label={`Hapus ${m}`}
+                  onClick={() => hapusMapelTKA(jurusan, m)}
+                  className="rounded-full p-0.5 text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"
+                >
+                  <X className="size-3" />
+                </button>
+              </span>
+            );
+          })}
         </div>
       ) : (
-        <p className="mt-3 text-sm text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Belum ada mapel pilihan untuk {jurusan}.
         </p>
       )}
@@ -495,6 +523,7 @@ function ImportTKAPanel({ jurusan }: { jurusan: "IPA" | "IPS" }) {
     <CompactFileUploadPanel
       title="Upload Nilai TKA"
       description="Unggah file .xlsx, .xls, atau .csv berisi kolom NISN/NIS/Nama beserta mata uji TKA."
+      headerIcon={<FileSpreadsheet className="size-4" />}
       inputLabel="File Nilai TKA:"
       inputName="tkaFile"
       loading={loading}
