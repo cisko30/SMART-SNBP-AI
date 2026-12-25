@@ -47,6 +47,7 @@ import {
   SEMESTERS,
   useProfilSekolah,
   SEMESTER_TERAKHIR,
+  formatNilaiRapor,
   getNamaWali,
   getSiswaVersion,
   hapusSiswa,
@@ -534,7 +535,15 @@ function DetailSiswa() {
           )}
 
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard label="Skor Nilai Murni" value={rekap.skor.toFixed(2)} hint="Bobot semester 1-4" />
+            <StatCard
+              label="Skor Nilai Murni"
+              value={rekap.skor.toFixed(2)}
+              hint={
+                Object.keys(s.nilai[5] ?? {}).length > 0
+                  ? "Bobot semester 1-5"
+                  : "Bobot semester 1-4"
+              }
+            />
             <StatCard
               label="Ranking Sekolah"
               value={showEligible ? `#${rekap.rankSekolah}` : "—"}
@@ -639,12 +648,12 @@ function DetailSiswa() {
                                 (merah ? "bg-destructive/10 font-semibold text-destructive" : "")
                               }
                             >
-                              {typeof v === "number" ? v.toFixed(1) : "—"}
+                              {typeof v === "number" ? formatNilaiRapor(v) : "—"}
                             </td>
                           );
                         })}
                         <td className="px-3 py-2 font-semibold">
-                          {(Math.round(rataMapel(s, m) * 10) / 10).toFixed(1)}
+                          {formatNilaiRapor(Math.round(rataMapel(s, m) * 100) / 100)}
                         </td>
                         <td className="px-3 py-2">
                           <Pill tone={delta > 0 ? "success" : delta < 0 ? "danger" : "muted"}>

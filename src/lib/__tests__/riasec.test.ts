@@ -19,7 +19,17 @@ import {
   resolveFinanceOfProdi,
   validasiKomposisiSnbt,
 } from "../ptn-finance";
-import { PTN_LIST, PRODI_LIST, SISWA, ptnById } from "../data";
+import {
+  MAPEL_IPA_LENGKAP,
+  MAPEL_IPS_LENGKAP,
+  MAPEL_UMUM,
+  PRODI_LIST,
+  PTN_LIST,
+  SISWA,
+  formatNilaiRapor,
+  mapelOf,
+  ptnById,
+} from "../data";
 import {
   BEASISWA_RESMI,
   PTS_MITRA_RESMI,
@@ -1055,5 +1065,56 @@ describe("dataset resmi TKA Kemendikdasmen DKHTKA 2026 (_0218_2412202681011.pdf)
     ]);
     expect(getSubtesSiswaTKA("S044", "IPA")).toHaveLength(5);
     expect(getSubtesSiswaTKA("siswa-tidak-ada", "IPA")).toEqual(tkaMapelOf("IPA"));
+  });
+});
+
+describe("pemisahan mapel IPA/IPS & Semester 5 khusus XII IPA 3 (LEGER K12-3 + Ganjil)", () => {
+  it("memisahkan 14 mapel wajib IPA dan 14 mapel wajib IPS sesuai Semester 4 serta menjaga format desimal", () => {
+    expect(mapelOf("IPA")).toEqual(MAPEL_IPA_LENGKAP);
+    expect(mapelOf("IPA")).toHaveLength(14);
+    expect(mapelOf("IPA")).not.toContain("Ekonomi");
+    expect(mapelOf("IPA")).not.toContain("Geografi");
+    expect(mapelOf("IPA")).not.toContain("Sosiologi");
+    expect(mapelOf("IPA")).not.toContain("Informatika");
+
+    expect(mapelOf("IPS")).toEqual(MAPEL_IPS_LENGKAP);
+    expect(mapelOf("IPS")).toHaveLength(14);
+    expect(mapelOf("IPS")).not.toContain("Fisika");
+    expect(mapelOf("IPS")).not.toContain("Kimia");
+    expect(mapelOf("IPS")).not.toContain("Biologi");
+    expect(mapelOf("IPS")).not.toContain("Matematika Tingkat Lanjut");
+
+    expect(mapelOf()).toEqual(MAPEL_UMUM);
+    expect(mapelOf()).toHaveLength(18);
+
+    expect(formatNilaiRapor(91)).toBe("91.0");
+    expect(formatNilaiRapor(43.6)).toBe("43.6");
+    expect(formatNilaiRapor(93.25)).toBe("93.25");
+  });
+
+  it("hanya mengisi Semester 5 pada 23 siswi XII IPA 3 dengan tepat 14 mapel IPA tanpa mempengaruhi kelas lain", () => {
+    const withSem5 = SISWA.filter((s) => Object.keys(s.nilai[5] ?? {}).length > 0);
+    expect(withSem5).toHaveLength(23);
+    for (const s of withSem5) {
+      expect(s.kelas).toBe("XII IPA 3");
+      expect(s.jurusan).toBe("IPA");
+      expect(Object.keys(s.nilai[5]).sort()).toEqual([...MAPEL_IPA_LENGKAP].sort());
+    }
+
+    const byId = new Map(SISWA.map((s) => [s.id, s]));
+    expect(byId.get("S026")?.nilai[5]["Bahasa Indonesia"]).toBe(92.76);
+    expect(byId.get("S026")?.nilai[5]["Aswaja"]).toBe(91.45);
+    expect(byId.get("S040")?.nilai[5]["Fisika"]).toBe(97.72);
+    expect(byId.get("S040")?.nilai[5]["Bahasa Indonesia"]).toBe(95.56);
+    expect(byId.get("S047")?.kelas).toBe("XII IPA 3");
+    expect(byId.get("S047")?.nilai[5]["Matematika Tingkat Lanjut"]).toBe(94.63);
+
+    // Siswa XII IPA 1 (termasuk S024, S025, S055) dan IPS (S051, S070, S090) tetap kosong Semester 5
+    for (const nonIpa3Id of ["S001", "S024", "S025", "S055", "S051", "S070", "S090"]) {
+      const st = byId.get(nonIpa3Id);
+      expect(st).toBeDefined();
+      expect(st?.kelas).not.toBe("XII IPA 3");
+      expect(Object.keys(st?.nilai[5] ?? {})).toHaveLength(0);
+    }
   });
 });

@@ -121,7 +121,7 @@ export function setNilaiManual(
     delete override[siswaId][String(semester)][mapel];
     delete siswa.nilai[semester]?.[mapel];
   } else {
-    const v = Math.min(100, Math.max(0, Math.round(nilai * 10) / 10));
+    const v = Math.min(100, Math.max(0, Math.round(nilai * 100) / 100));
     override[siswaId][String(semester)][mapel] = v;
     siswa.nilai[semester] = { ...siswa.nilai[semester], [mapel]: v };
   }
@@ -154,18 +154,27 @@ const key = (v: unknown) => norm(v).toLowerCase().replace(/[^a-z0-9]/g, "");
 const ALIAS: Record<string, string> = {
   bindo: "Bahasa Indonesia",
   bahasaindo: "Bahasa Indonesia",
+  bahasaindonesia: "Bahasa Indonesia",
   binggris: "Bahasa Inggris",
   bahasainggris: "Bahasa Inggris",
   bahasaarab: "Bahasa Arab",
   matematika: "Matematika",
   mtk: "Matematika",
+  matematikatklanjut: "Matematika Tingkat Lanjut",
+  matematikatingkatlanjut: "Matematika Tingkat Lanjut",
   pai: "PAI",
   pendidikanagamaislam: "PAI",
+  pendidikanagamaislamdanbudipekerti: "PAI",
+  pendidikanaswaja: "Aswaja",
   ppkn: "PPKn",
   pkn: "PPKn",
+  pendidikanpancasila: "PPKn",
+  pendidikanpancasilapeminatan: "PPKn",
   pjok: "PJOK",
   penjas: "PJOK",
+  pendidikanjasmaniolahragadankesehatan: "PJOK",
   senibudaya: "Seni Budaya",
+  senibudayadanprakarya: "Seni Budaya",
   informatika: "Informatika",
   tik: "Informatika",
   muatanlokal: "Muatan Lokal",
@@ -262,19 +271,47 @@ export async function importNilaiFile(file: File, semesterDefault: number): Prom
   const tersentuh = new Set<string>();
 
   for (const sheetName of wb.SheetNames) {
-    const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[sheetName], {
+    const matrix = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[sheetName], {
+      header: 1,
       defval: "",
     });
+    if (!matrix.length) continue;
+
+    // Deteksi baris header otomatis (mendukung format standar baris ke-1 maupun leger baris ke-3)
+    let headerRowIdx = -1;
+    for (let r = 0; r < Math.min(8, matrix.length); r++) {
+      const cells = (matrix[r] ?? []).map((c) => key(c));
+      const hasIdentity = cells.some(
+        (k) => k === "nisn" || k === "nis" || k === "nama" || k === "namamurid" || k === "namasiswa" || k === "namalengkap",
+      );
+      const hasMapel = (matrix[r] ?? []).some((c) => cocokkanMapel(String(c ?? "")) !== null);
+      if (hasIdentity && hasMapel) {
+        headerRowIdx = r;
+        break;
+      }
+    }
+    const rawHeaders = headerRowIdx >= 0 ? matrix[headerRowIdx] : matrix[0];
+    const headers = rawHeaders.map((h) => String(h ?? "").trim());
+    const startIdx = headerRowIdx >= 0 ? headerRowIdx + 1 : 1;
+    const rows: Record<string, unknown>[] = [];
+    for (let r = startIdx; r < matrix.length; r++) {
+      const line = matrix[r] ?? [];
+      if (line.every((v) => String(v ?? "").trim() === "")) continue;
+      const obj: Record<string, unknown> = {};
+      headers.forEach((h, colIdx) => {
+        if (h) obj[h] = line[colIdx] ?? "";
+      });
+      rows.push(obj);
+    }
     if (!rows.length) continue;
 
-    const headers = Object.keys(rows[0]);
     const kolom: Record<string, string> = {};
     const mapelKolom: { header: string; mapel: string }[] = [];
     for (const h of headers) {
       const k = key(h);
       if (k === "nisn") kolom.nisn = h;
       else if (k === "nis") kolom.nis = h;
-      else if (k === "nama" || k === "namasiswa" || k === "namalengkap") kolom.nama = h;
+      else if (k === "nama" || k === "namamurid" || k === "namasiswa" || k === "namalengkap") kolom.nama = h;
       else if (k === "semester" || k === "smt") kolom.semester = h;
       else {
         const m = cocokkanMapel(h);
@@ -312,7 +349,7 @@ export async function importNilaiFile(file: File, semesterDefault: number): Prom
         if (!Number.isFinite(nilai) || nilai < 0 || nilai > 100) continue;
         override[siswa.id] ??= {};
         override[siswa.id][String(sem)] ??= {};
-        override[siswa.id][String(sem)][mapel] = Math.round(nilai * 10) / 10;
+        override[siswa.id][String(sem)][mapel] = Math.round(nilai * 100) / 100;
         hasil.nilaiTerupdate += 1;
         tersentuh.add(siswa.id);
       }

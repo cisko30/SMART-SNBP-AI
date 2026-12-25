@@ -40,6 +40,7 @@ import { getActiveJadwal, evaluateStatusJadwal, loadCustomJadwal, subscribeJadwa
 import { getNilaiVersion, setNilaiManual, subscribeNilai } from "@/lib/import-nilai";
 import {
   SISWA,
+  formatNilaiRapor,
   getSiswaVersion,
   mapelOf,
   perluDiperbaiki,
@@ -418,7 +419,7 @@ function HalamanNilai() {
                               type="number"
                               min={0}
                               max={100}
-                              step={0.1}
+                              step={0.01}
                               defaultValue={typeof v === "number" ? v : ""}
                               key={`${r.siswa.id}-${sem}-${m}-${nilaiVersion}`}
                               onBlur={(e) => {
@@ -446,7 +447,7 @@ function HalamanNilai() {
                                 !merah && !isHigh && "text-foreground",
                               )}
                             >
-                              {v.toFixed(1)}
+                              {formatNilaiRapor(v)}
                             </span>
                           ) : (
                             <span className="text-muted-foreground/50 font-mono">—</span>
@@ -620,7 +621,7 @@ function TranskripNilaiSiswaMandiri({
         (v): v is number => typeof v === "number",
       );
       const avg = scores.length
-        ? Number((scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1))
+        ? Number((scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(2))
         : null;
       return {
         sem: `Sem ${semNum}`,
@@ -872,7 +873,7 @@ function TranskripNilaiSiswaMandiri({
                           );
                         })}
                         <td className="px-3.5 py-2.5 text-center text-xs font-bold text-foreground">
-                          {avgMapel ? avgMapel.toFixed(1) : "—"}
+                          {avgMapel ? formatNilaiRapor(avgMapel) : "—"}
                         </td>
                       </>
                     ) : (

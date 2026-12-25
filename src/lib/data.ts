@@ -9,7 +9,7 @@ export type Jurusan = "IPA" | "IPS";
 export const TAHUN_PELAJARAN = "2026/2027";
 export const NAMA_SEKOLAH = "SMA NU Kaplongan";
 
-/** Semua mata pelajaran dipakai bersama (tidak dipisah IPA/IPS). */
+/** Daftar lengkap mata pelajaran per rumpun jurusan (Semester 3–5 Fase F). */
 export const MAPEL_UMUM = [
   "PAI",
   "PPKn",
@@ -33,10 +33,51 @@ export const MAPEL_UMUM = [
 
 export const MAPEL_IPA = ["Biologi", "Kimia", "Fisika"];
 export const MAPEL_IPS = ["Geografi", "Ekonomi", "Sosiologi"];
+export const MAPEL_IPA_LENGKAP = [
+  "PAI",
+  "PPKn",
+  "Bahasa Indonesia",
+  "Bahasa Inggris",
+  "Matematika",
+  "Matematika Tingkat Lanjut",
+  "Sejarah",
+  "Seni Budaya",
+  "PJOK",
+  "Aswaja",
+  "Bahasa Arab",
+  "Fisika",
+  "Kimia",
+  "Biologi",
+];
+export const MAPEL_IPS_LENGKAP = [
+  "PAI",
+  "PPKn",
+  "Bahasa Indonesia",
+  "Bahasa Inggris",
+  "Matematika",
+  "Sejarah",
+  "Seni Budaya",
+  "PJOK",
+  "Aswaja",
+  "Bahasa Arab",
+  "Ekonomi",
+  "Geografi",
+  "Sosiologi",
+  "Informatika",
+];
 export const MAPEL_SEMUA = MAPEL_UMUM;
 
-export function mapelOf(_jurusan?: Jurusan): string[] {
+export function mapelOf(jurusan?: Jurusan): string[] {
+  if (jurusan === "IPA") return MAPEL_IPA_LENGKAP;
+  if (jurusan === "IPS") return MAPEL_IPS_LENGKAP;
   return MAPEL_SEMUA;
+}
+
+/** Format nilai rapor agar angka bulat tampil 1 desimal (91.0) dan angka leger 2 desimal tampil presisi (93.25). */
+export function formatNilaiRapor(nilai: number): string {
+  return Math.abs(nilai * 10 - Math.round(nilai * 10)) < 1e-6
+    ? nilai.toFixed(1)
+    : nilai.toFixed(2);
 }
 
 export const SEMESTERS = [1, 2, 3, 4, 5] as const;
@@ -208,10 +249,7 @@ function buildSiswa(): Siswa[] {
     const n = i + 1;
     const nilai: Record<number, Record<string, number>> = {};
     SEMESTERS.forEach((s) => {
-      if (s === 5) {
-        // Nilai Semester 5 dikosongkan karena belum dimasukkan oleh guru
-        nilai[5] = {};
-      } else if (src.nilai[s] && Object.keys(src.nilai[s]).length > 0) {
+      if (src.nilai[s] && Object.keys(src.nilai[s]).length > 0) {
         nilai[s] = { ...src.nilai[s] };
       } else {
         nilai[s] = {};
@@ -222,15 +260,18 @@ function buildSiswa(): Siswa[] {
     let kelas = "XII IPA 1";
     let rombel = "Rombel 1";
 
-    if (i < 23) {
+    if (i < 25 || i === 54) {
+      // S001-S025 (Putra IPA) + S055 (MOHAMMAD ALAM MULYAQIN) -> XII IPA 1
       jurusan = "IPA";
       kelas = "XII IPA 1";
       rombel = "Rombel 1";
-    } else if (i < 46) {
+    } else if (i < 50) {
+      // S026-S050 (25 Putri IPA, 23 aktif setelah dikurangi S032/S033) -> XII IPA 3
       jurusan = "IPA";
       kelas = "XII IPA 3";
       rombel = "Rombel 2";
-    } else if (i < 69) {
+    } else if (i < 69 || i === 89) {
+      // S051-S069 (kecuali S055) + S090 (RAYHAN ANGGARA PUTRA) -> XII IPS 2
       jurusan = "IPS";
       kelas = "XII IPS 2";
       rombel = "Rombel 3";
@@ -726,9 +767,16 @@ export function updateSiswa(
     ...patch,
   };
 
-  // Sinkronisasi otomatis wali kelas jika kelas berubah
+  // Sinkronisasi otomatis wali kelas & rombel jika kelas berubah
   if (patch.kelas && !patch.waliKelas) {
     nextPatch.waliKelas = getNamaWali(patch.kelas);
+  }
+  if (patch.kelas) {
+    const kUpper = patch.kelas.toUpperCase();
+    if (kUpper === "XII IPA 1") nextPatch.rombel = "Rombel 1";
+    else if (kUpper === "XII IPA 3") nextPatch.rombel = "Rombel 2";
+    else if (kUpper === "XII IPS 2") nextPatch.rombel = "Rombel 3";
+    else if (kUpper === "XII IPS 4") nextPatch.rombel = "Rombel 4";
   }
 
   // Sinkronisasi jurusan otomatis jika kelas berubah tapi jurusan belum dipilih

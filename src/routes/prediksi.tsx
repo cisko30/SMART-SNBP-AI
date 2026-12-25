@@ -70,7 +70,9 @@ import {
   PTN_LIST,
   SEMESTERS,
   SEMESTER_TERAKHIR,
+  formatNilaiRapor,
   getSiswaVersion,
+  mapelOf,
   ptnById,
   subscribeSiswa,
   useProfilSekolah,
@@ -2778,11 +2780,13 @@ function HalamanPrediksi() {
           {/* PANEL 3: HEATMAP NILAI MAPEL PENDUKUNG */}
           <Panel
             title="Heatmap Nilai Mapel Pendukung"
-            description={`${prodi.nama} (${ptn.singkatan}) — Semester 1–4 (S5 Berjalan)`}
+            description={`${prodi.nama} (${ptn.singkatan}) — ${hasil.hasSem5 ? "Semester 1–5 Lengkap" : "Semester 1–4 (S5 Berjalan)"}`}
           >
             <div className="space-y-2.5">
               {prodi.mapelPendukung.map((m) => {
-                const punya = Object.keys(rekap.siswa.nilai[1] || {}).includes(m);
+                const punya =
+                  mapelOf(rekap.siswa.jurusan).includes(m) ||
+                  SEMESTERS.some((sem) => typeof rekap.siswa.nilai[sem]?.[m] === "number");
                 return (
                   <div key={m}>
                     <div className="mb-1 flex justify-between text-xs">
@@ -2809,14 +2813,14 @@ function HalamanPrediksi() {
                             title={
                               isS5Pending
                                 ? "Semester 5: Masih berlangsung / belum diinput oleh kurikulum sekolah"
-                                : `Semester ${s}: ${ada ? v.toFixed(1) : "Tidak ada nilai"}`
+                                : `Semester ${s}: ${ada ? formatNilaiRapor(v) : "Tidak ada nilai"}`
                             }
                           >
                             <span className="block text-[8.5px] font-normal opacity-70">
                               S{s}{isS5Pending ? "*" : ""}
                             </span>
                             {ada ? (
-                              v.toFixed(1)
+                              formatNilaiRapor(v)
                             ) : isS5Pending ? (
                               <span className="text-[9.5px] font-normal text-muted-foreground">Proses</span>
                             ) : (
