@@ -1,9 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   CheckCircle2,
   Download,
-  FileUp,
   Loader2,
   Plus,
   Printer,
@@ -246,7 +245,7 @@ function HalamanTKA() {
       {!isSiswa && (
         <>
           <MapelTKAPanel jurusan={jurusan as "IPA" | "IPS"} mapels={mapels} />
-          <ImportTKAPanel jurusan={jurusan as "IPA" | "IPS"} mapels={mapels} />
+          <ImportTKAPanel jurusan={jurusan as "IPA" | "IPS"} />
         </>
       )}
 
@@ -443,16 +442,20 @@ function MapelTKAPanel({ jurusan, mapels }: { jurusan: "IPA" | "IPS"; mapels: st
   );
 }
 
-function ImportTKAPanel({ jurusan, mapels }: { jurusan: "IPA" | "IPS"; mapels: string[] }) {
+function ImportTKAPanel({ jurusan }: { jurusan: "IPA" | "IPS" }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const inputId = useId();
+  const helpId = useId();
   const [loading, setLoading] = useState(false);
   const [hasil, setHasil] = useState<HasilImportTKA | null>(null);
+  const [fileName, setFileName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function handleFile(file: File) {
     setLoading(true);
     setError(null);
     setHasil(null);
+    setFileName(file.name);
     try {
       setHasil(await importTKAFile(file));
     } catch {
@@ -466,63 +469,73 @@ function ImportTKAPanel({ jurusan, mapels }: { jurusan: "IPA" | "IPS"; mapels: s
   return (
     <Panel
       title="Upload Nilai TKA"
-      description="Unggah file Excel/CSV berisi kolom NISN/NIS/Nama beserta kolom mata uji TKA."
-      className="mb-5"
-    >
-      <div
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => {
-          e.preventDefault();
-          const f = e.dataTransfer.files?.[0];
-          if (f) void handleFile(f);
-        }}
-        className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border bg-muted/30 px-4 py-8 text-center"
-      >
-        <span className="flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-          {loading ? <Loader2 className="size-5 animate-spin" /> : <FileUp className="size-5" />}
-        </span>
-        <div>
-          <p className="text-sm font-semibold">Tarik file nilai TKA ke sini atau pilih file</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Mapel pilihan {jurusan}: {mapels.length ? mapels.join(", ") : "belum ada"}
-          </p>
+      description="Unggah file Excel/CSV berisi kolom NISN/NIS/Nama beserta mata uji TKA."
+      className="mb-5 !p-4"
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => unduhTemplateTKA(jurusan)}
+          >
+            <Download className="size-3.5" /> Template {jurusan}
+          </Button>
+          {jumlahSiswaTKA() > 0 && (
+            <Button type="button" size="sm" variant="outline" onClick={() => resetTKA()}>
+              <RotateCcw className="size-3.5" /> Kosongkan Nilai
+            </Button>
+          )}
         </div>
+      }
+    >
+      <div className="flex flex-wrap items-center gap-3">
+        <label htmlFor={inputId} className="shrink-0 text-xs font-medium text-foreground">
+          Pilih File TKA:
+        </label>
         <input
           ref={inputRef}
+          id={inputId}
+          name="tkaFile"
           type="file"
           accept=".xlsx,.xls,.csv"
-          className="hidden"
+          aria-describedby={helpId}
+          aria-invalid={Boolean(error)}
+          disabled={loading}
           onChange={(e) => {
             const f = e.target.files?.[0];
             if (f) void handleFile(f);
           }}
+          className="block min-h-10 w-full max-w-md cursor-pointer rounded-lg border border-border bg-background px-2 py-1 text-sm text-muted-foreground file:mr-3 file:cursor-pointer file:rounded-md file:border file:border-border file:bg-muted file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-foreground hover:file:bg-muted/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
         />
-        <div className="flex flex-wrap justify-center gap-2">
-          <Button onClick={() => inputRef.current?.click()} disabled={loading}>
-            <FileUp className="size-4" /> Pilih File TKA
-          </Button>
-          <Button variant="outline" onClick={() => unduhTemplateTKA(jurusan)}>
-            <Download className="size-4" /> Template {jurusan}
-          </Button>
-          {jumlahSiswaTKA() > 0 && (
-            <Button variant="outline" onClick={() => resetTKA()}>
-              <RotateCcw className="size-4" /> Kosongkan Nilai TKA
-            </Button>
+        <span id={helpId} className="text-xs text-muted-foreground">
+          {loading ? (
+            <span className="inline-flex items-center gap-1.5 text-foreground">
+              <Loader2 className="size-3.5 animate-spin" /> Memproses berkas...
+            </span>
+          ) : (
+            ".xlsx, .xls, .csv"
           )}
-        </div>
+        </span>
       </div>
 
       {error && (
-        <p className="mt-3 flex items-center gap-2 rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          <TriangleAlert className="size-4" /> {error}
+        <p
+          role="alert"
+          className="mt-2.5 flex items-center gap-2 rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive"
+        >
+          <TriangleAlert className="size-4 shrink-0" /> {error}
         </p>
       )}
 
       {hasil && (
-        <div className="mt-3 space-y-2 text-sm">
+        <div role="status" aria-live="polite" className="mt-2.5 space-y-1.5 text-xs">
           <p className="flex items-center gap-2 rounded-xl bg-success/10 px-3 py-2 text-success">
-            <CheckCircle2 className="size-4" />
-            {hasil.nilaiTerupdate} nilai TKA diperbarui untuk {hasil.siswaTerupdate} siswa.
+            <CheckCircle2 className="size-4 shrink-0" />
+            <span>
+              {fileName ? <b>{fileName}: </b> : null}
+              {hasil.nilaiTerupdate} nilai TKA diperbarui untuk {hasil.siswaTerupdate} siswa.
+            </span>
           </p>
           {hasil.peringatan.map((p) => (
             <p key={p} className="text-xs text-muted-foreground">
