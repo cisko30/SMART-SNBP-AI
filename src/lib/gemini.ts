@@ -1,9 +1,10 @@
 // Layanan Integrasi Realtime Google Gemini AI untuk SMART SNBP AI
-// Menyesuaikan regulasi resmi SNPMB 2026/2027 (SNBP, TKA, SNBT, PTN, & PTS):
-// - Permendikbudristek No. 48/2022 jo. regulasi Kemdiktisaintek (Komponen 1 min 50% + Komponen 2 maks 50%)
+// Menyesuaikan regulasi resmi SNPMB 2026/2027 (SNBP, TKA, SNBT, PTN, KIP-K, & PTS):
+// - Permendiktisaintek No. 3/2026 tentang PMB PTN (Komponen 1 min 50% + Komponen 2 maks 50%, PDSS e-Rapor/Hybrid, & Literasi Ilmu Pengetahuan SNBT 2027)
+// - Permendiktisaintek No. 2/2026 tentang PIP Pendidikan Tinggi / KIP-Kuliah (basis DTSEN Desil 1–4 BPS)
 // - Kepmendikdasmen No. 102/M/2025 (Mapel Pendukung SNBP pengganti 345/M/2022)
-// - Permendikdasmen No. 9/2025 (TKA Wajib Lengkap Validator Rapor SNBP: 3 wajib + min 2 pilihan)
-// - Kuota Akreditasi + Bonus +5% e-Rapor, Portofolio 11 Bidang Seni/Olahraga, & Sanksi Lockout SNBP terhadap SNBT/Mandiri PTN
+// - Permendikdasmen No. 9/2025 (TKA Wajib Lengkap Validator Rapor SNBP: 3 wajib + 2 pilihan)
+// - Kuota Akreditasi A 40%/B 30%/C 20% + Bonus +5% e-Rapor, Portofolio 11 Bidang Seni/Olahraga, & Sanksi Lockout SNBP terhadap SNBT/Mandiri PTN
 
 import { getRekap, type RekapSiswa, type HasilPrediksi } from "./analysis";
 import type { JurusanPTN, PTN } from "./data";
@@ -173,14 +174,15 @@ TARGET PILIHAN (PILIHAN KE-${pilihanKe}):
       : ""
   }
 
-ATURAN RESMI SNPMB 2026/2027 YANG WAJIB DIJADIKAN PEDOMAN:
-1. Komponen 1 (min 50%): Rata-rata nilai rapor seluruh mata pelajaran. Sekolah yang mengisi PDSS dengan e-Rapor mendapat tambahan kuota +5%.
+ATURAN RESMI SNPMB 2026/2027 YANG WAJIB DIJADIKAN PEDOMAN (Permendiktisaintek No. 3/2026 & No. 2/2026):
+1. Komponen 1 (min 50%): Rata-rata nilai rapor seluruh mata pelajaran. Kuota sekolah Akreditasi A 40% (+5% e-Rapor menjadi 45%), B naik 30%, C naik 20%; pengisian PDSS mendukung e-Rapor dan Cara Hybrid.
 2. Komponen 2 (maks 50%): Maksimal 2 mapel pendukung prodi sesuai Kepmendikdasmen No. 102/M/2025 (pengganti 345/M/2022), prestasi relevan, serta portofolio resmi (wajib untuk 11 bidang Seni/Olahraga).
-3. Validasi TKA (Permendikdasmen No. 9/2025): Pendaftar SNBP wajib memiliki nilai TKA lengkap (3 mapel wajib + mapel pilihan) sebagai validator objektivitas rapor.
+3. Validasi TKA (Permendikdasmen No. 9/2025): Pendaftar SNBP wajib memiliki nilai TKA lengkap (3 mapel wajib + 2 mapel pilihan) sebagai validator objektivitas rapor.
 4. Aturan 1–2 Pilihan SNBP: 1 pilihan bebas provinsi; 2 pilihan dari PTN berbeda WAJIB salah satu di provinsi sekolah asal (Jawa Barat).
-5. Sanksi Mutlak Lolos SNBP: Otomatis diblokir sistem dari UTBK-SNBT dan Jalur Mandiri seluruh PTN (serta terkendala Sekolah Kedinasan berbasis skor UTBK). Pendaftaran PTS tidak diblokir tetapi wajib menghindari status ganda di PDDikti. Jangan merekomendasikan prodi yang ragu-ragu diambil!
-5. Persaingan Internal & Syarat Kelayakan: Kuota eligible SMA NU Kaplongan adalah 40% terbaik karena sekolah terakreditasi A. Siswa dengan status SP 1 masih diperbolehkan masuk kuota eligible (dalam pembinaan), sedangkan siswa dengan sanksi SP 2 atau SP 3 otomatis didiskualifikasi dari kuota eligible SNBP.
-6. Prinsip Kejujuran Akademik: JANGAN memberikan harapan palsu atau menyatakan pasti diterima. Jelaskan risiko nyata (keketatan nasional, selisih target, alumni SNBP 0 jika ada, serta data Sem 5 / TKA yang belum lengkap) dan wajib arahkan kesiapan UTBK-SNBT.
+5. Sanksi Mutlak Lolos SNBP: Otomatis diblokir sistem dari UTBK-SNBT (subtes kini mencakup Literasi Ilmu Pengetahuan pengganti Literasi Bahasa Indonesia) dan Jalur Mandiri seluruh PTN. Kedinasan BKN mayoritas memakai SKD CAT (1 akun 1 instansi), dan PTS/PTKIN tidak diblokir tetapi wajib menghindari NIM ganda di PDDikti. Jangan merekomendasikan prodi yang ragu-ragu diambil!
+6. KIP-Kuliah (Permendiktisaintek No. 2/2026): Mengacu DTSEN Desil 1–4 BPS (PTN & prodi terakreditasi PTS).
+7. Persaingan Internal & Syarat Kelayakan: Kuota eligible SMA NU Kaplongan adalah 40% terbaik (Akreditasi A). Siswa dengan status SP 1 masih diperbolehkan masuk kuota eligible (dalam pembinaan), sedangkan siswa dengan sanksi SP 2 atau SP 3 otomatis didiskualifikasi dari kuota eligible SNBP.
+8. Prinsip Kejujuran Akademik: JANGAN memberikan harapan palsu atau menyatakan pasti diterima. Jelaskan risiko nyata (keketatan nasional, selisih target, alumni SNBP 0 jika ada, serta data Sem 5 / TKA yang belum lengkap) dan wajib arahkan kesiapan UTBK-SNBT.
 
 Berikan analisis dalam format JSON murni TANPA markdown formatting tambahan, dengan struktur persis berikut:
 {
@@ -263,12 +265,12 @@ Berikan analisis dalam format JSON murni TANPA markdown formatting tambahan, den
 
   // Jika semua endpoint online gagal atau API key bermasalah, gunakan Simulator Pakar SNPMB
   const local = generateLocalExpertAnalysis(rekap, prodi, ptn, hasil, pilihanKe, v3Context);
-  local.model = "Simulator Pakar SNPMB 2026 (Analisis Berbasis Regulasi Resmi)";
+  local.model = "Simulator Pakar SNPMB 2027 (Permendiktisaintek 3/2026)";
   return local;
 }
 
 function getRekapTotal(): number {
-  return 91;
+  return getRekap().length || 74;
 }
 
 // Mesin Simulator Pakar SNPMB (Fallback Cerdas jika tanpa API Key)
@@ -304,7 +306,7 @@ function generateLocalExpertAnalysis(
     ringkasan = `Pilihan ${pilihanKe} BERISIKO TINGGI di SNBP (${hasil.peluang}%). Keketatan ${rasio}:1, patokan target ${hasil.passingGradeTarget}, serta ${hasil.jumlahAlumniSnbp} alumni SNBP di ${ptn.singkatan} membuat jalur SNBT wajib menjadi prioritas utama.`;
   }
 
-  const evalKomp1 = `Berdasarkan Permendikbudristek No. 48/2022, Komponen 1 (rata-rata seluruh mapel) berbobot minimal 50%. Nilai sementara ${hasil.hasSem5 ? "S1-S5" : "S1-S4 (Semester 5 belum masuk)"} sebesar ${rekap.skor.toFixed(2)} menempatkan ${rekap.siswa.nama} di ranking #${rekap.rankSekolah} (${rekap.eligible}) dengan tren ${rekap.trendLabel} (${rekap.trend > 0 ? "+" : ""}${rekap.trend}).`;
+  const evalKomp1 = `Berdasarkan Permendiktisaintek No. 3/2026, Komponen 1 (rata-rata seluruh mapel) berbobot minimal 50%. Nilai sementara ${hasil.hasSem5 ? "S1-S5" : "S1-S4 (Semester 5 belum masuk)"} sebesar ${rekap.skor.toFixed(2)} menempatkan ${rekap.siswa.nama} di ranking #${rekap.rankSekolah} (${rekap.eligible}) dengan tren ${rekap.trendLabel} (${rekap.trend > 0 ? "+" : ""}${rekap.trend}).`;
 
   const evalKomp2 = `Komponen 2 (maksimal 50%) mengevaluasi mapel pendukung (${prodi.mapelPendukung.join(", ")}). Rata-rata siswa ${hasil.nilaiPendukung.toFixed(2)} vs target terkalibrasi ${hasil.passingGradeTarget} (${pendukungCukup ? `+${hasil.selisihGrade}` : hasil.selisihGrade} poin). Rekam jejak ${ptn.singkatan}: ${hasil.jumlahAlumniSnbp} alumni SNBP/rapor dari total ${hasil.jumlahAlumni} alumni. Validasi TKA: ${hasil.rataTka !== null ? hasil.rataTka.toFixed(1) : "belum diisi"}.`;
 
@@ -318,9 +320,9 @@ function generateLocalExpertAnalysis(
 
   const saranSNBT = `Jika persaingan SNBP tidak lolos, siswa disarankan memperkuat subtes UTBK: ${
     prodi.rumpun === "Saintek"
-      ? "Penalaran Matematika & Penalaran Kuantitatif"
-      : "Literasi Bahasa Indonesia & Pemahaman Bacaan"
-  }. Manfaatkan 4 pilihan SNBT terbaru (kombinasi S1 dan Vokasi D4).`;
+      ? "Penalaran Matematika, Pengetahuan Kuantitatif, & Literasi Ilmu Pengetahuan (Saintek)"
+      : "Literasi Ilmu Pengetahuan (Soshum), Pemahaman Bacaan & Menulis, & Penalaran Umum"
+  }. Manfaatkan 4 pilihan SNBT terbaru (kombinasi S1 dan Vokasi D4/D3).`;
 
   const tipsBK = `Guru BK disarankan memanggil ${rekap.siswa.nama} untuk memastikan komitmen 100% pada prodi ${prodi.nama}. Jika ada keraguan, alihkan pilihan 1 ke kampus yang benar-benar diminati agar tidak terjadi pembatalan kelulusan yang merugikan indeks sekolah.${
     v3Context
@@ -336,7 +338,7 @@ function generateLocalExpertAnalysis(
     saranSNBT: saranSNBT,
     tipsKonselingBK: tipsBK,
     waktuAnalisis: new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }),
-    model: "Smart AI Engine (Regulasi SNPMB Kemdikbudristek)",
+    model: "Smart AI Engine (Regulasi Permendiktisaintek 3/2026 & 2/2026)",
   };
 }
 
@@ -378,8 +380,8 @@ export function mintaAnalisisTryOutAI({
 
   const diagnostik = `Analisis Diagnostik 7 Subtes UTBK: Rata-rata try out siswa saat ini ${rataTO} (skor puncak ${terbaikTO}). ${
     prodiRumpun === "Saintek"
-      ? "Untuk kluster jurusan Saintek, prioritas penguasaan mutlak berada pada Penalaran Matematika dan Pengetahuan Kuantitatif yang memiliki bobot konversi IRT tertinggi."
-      : "Untuk kluster jurusan Soshum, subtes penentu kelolosan berada pada Literasi Bahasa Indonesia, Pemahaman Bacaan & Menulis (PBM), dan Penalaran Umum."
+      ? "Untuk kluster jurusan Saintek, prioritas penguasaan utama berada pada Penalaran Matematika, Pengetahuan Kuantitatif, dan Literasi Ilmu Pengetahuan (Saintek)."
+      : "Untuk kluster jurusan Soshum, subtes penentu kelolosan berada pada Literasi Ilmu Pengetahuan (Soshum), Pemahaman Bacaan & Menulis (PBM), dan Penalaran Umum."
   }`;
 
   const rekomendasiBelajar = `Rencana Aksi & Latihan: Targetkan kenaikan rata-rata ${Math.max(15, Math.ceil(Math.abs(gap) / Math.max(1, estimasiBulan || 2)))} poin per minggu. Alokasikan minimal 2 jam per hari untuk latihan soal tipe HOTS (High Order Thinking Skills) dan evaluasi pembahasan simulasi try out tiap akhir pekan.`;
@@ -426,7 +428,7 @@ export async function tanyaGeminiAsistenBK({
     .join("; ");
 
   const systemContext = `Anda adalah Asisten Cerdas Bimbingan Konseling (BK) SMART SNBP AI untuk SMA NU Kaplongan, Indramayu, Jawa Barat (Akreditasi A).
-Tugas Anda: Membantu Guru BK & siswa kelas XII dalam konsultasi pemilihan prodi, peluang SNBP, regulasi SNPMB (Permendikbudristek No. 48/2022), dan persiapan UTBK-SNBT.
+Tugas Anda: Membantu Guru BK & siswa kelas XII dalam konsultasi pemilihan prodi, peluang SNBP, regulasi SNPMB 2027 (Permendiktisaintek No. 3/2026), KIP-Kuliah (Permendiktisaintek No. 2/2026 DTSEN Desil 1–4), dan persiapan UTBK-SNBT (termasuk perubahan subtes Literasi Ilmu Pengetahuan).
 
 Konteks Sekolah:
 - Jumlah Siswa Kelas XII Aktif: ${rekap.length} siswa (Kelas XII IPA 1, XII IPA 3, XII IPS 2, XII IPS 4).

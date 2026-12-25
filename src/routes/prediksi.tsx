@@ -697,7 +697,7 @@ function LembarCetakPrediksi({
         {/* Peringatan Penguncian */}
         <div className="mt-2 space-y-1 text-[9px] leading-relaxed text-neutral-800">
           <p>
-            <strong>Peringatan Regulasi Keras SNPMB:</strong> Siswa yang dinyatakan LOLOS SNBP <u>otomatis diblokir sistem dari UTBK-SNBT maupun Seleksi Mandiri</u> di seluruh PTN se-Indonesia (serta terkendala Kedinasan berbasis skor UTBK). Pendaftar SNBP wajib memiliki nilai TKA lengkap (Permendikdasmen 9/2025){hasil.wajibPortofolio ? ` serta wajib mengunggah Portofolio Resmi bidang ${hasil.wajibPortofolio}` : ""}.
+            <strong>Peringatan Regulasi Keras SNPMB:</strong> Siswa yang dinyatakan LOLOS SNBP <u>otomatis diblokir sistem dari UTBK-SNBT maupun Seleksi Mandiri</u> di seluruh PTN se-Indonesia (Permendiktisaintek No. 3/2026). Pendaftar SNBP wajib memiliki nilai TKA lengkap (Permendikdasmen 9/2025){hasil.wajibPortofolio ? ` serta wajib mengunggah Portofolio Resmi bidang ${hasil.wajibPortofolio}` : ""}.
           </p>
         </div>
       </div>
@@ -778,8 +778,8 @@ function LembarCetakPrediksi({
           <strong>Rencana Aksi UTBK-SNBT:</strong>{" "}
           {geminiResult?.saranSNBT ||
             (prodi.rumpun === "Saintek"
-              ? "Perkuat subtes Penalaran Matematika, Literasi Bahasa Inggris, dan Pengetahuan Kuantitatif. Maksimalkan 4 opsi pilihan SNBT (kombinasi S1 dan Vokasi D4)."
-              : "Perkuat subtes Penalaran Umum, Literasi Bahasa Indonesia, dan Pemahaman Bacaan. Maksimalkan 4 opsi pilihan SNBT (kombinasi S1 dan Vokasi D4).")}
+              ? "Perkuat subtes Penalaran Matematika, Literasi Ilmu Pengetahuan (Saintek), Literasi B. Inggris, dan Pengetahuan Kuantitatif. Maksimalkan 4 opsi pilihan SNBT (kombinasi S1 dan Vokasi D4/D3)."
+              : "Perkuat subtes Penalaran Umum, Literasi Ilmu Pengetahuan (Soshum), dan Pemahaman Bacaan & Menulis. Maksimalkan 4 opsi pilihan SNBT (kombinasi S1 dan Vokasi D4/D3).")}
         </div>
       </div>
 
@@ -1023,7 +1023,7 @@ function SuratKomitmenCetak({
             <strong>Tanggung Jawab Proses Daftar Ulang:</strong> Bahwa kami bertanggung jawab penuh atas seluruh proses daftar ulang, pemenuhan persyaratan akademik dan administrasi, serta kepatuhan terhadap seluruh ketentuan perguruan tinggi tujuan.
           </li>
           <li>
-            <strong>Pemahaman Regulasi Kunci SNPMB &amp; TKA Validator:</strong> Bahwa kami memahami sepenuhnya regulasi resmi Panitia SNPMB (Permendikbudristek No. 48/2022 jo. aturan Kemdiktisaintek, Permendikdasmen No. 9/2025 tentang kewajiban nilai TKA lengkap, dan Kepmendikdasmen No. 102/M/2025), di mana siswa yang telah dinyatakan lolos seleksi jalur SNBP secara otomatis <strong>DIKUNCI OLEH SISTEM / TIDAK DAPAT MENDAFTAR</strong> pada jalur UTBK-SNBT maupun Jalur Mandiri di seluruh PTN di Indonesia (termasuk Sekolah Kedinasan berbasis skor UTBK).
+            <strong>Pemahaman Regulasi Kunci SNPMB &amp; TKA Validator:</strong> Bahwa kami memahami sepenuhnya regulasi resmi Panitia SNPMB (Permendiktisaintek No. 3/2026 tentang PMB PTN, Permendikdasmen No. 9/2025 tentang kewajiban nilai TKA lengkap, dan Kepmendikdasmen No. 102/M/2025), di mana siswa yang telah dinyatakan lolos seleksi jalur SNBP secara otomatis <strong>DIKUNCI OLEH SISTEM / TIDAK DAPAT MENDAFTAR</strong> pada jalur UTBK-SNBT maupun Jalur Mandiri di seluruh PTN di Indonesia.
           </li>
           <li>
             <strong>Tanggung Jawab Moral terhadap Almamater:</strong> Bahwa kami menyadari kelulusan SNBP yang disia-siakan (tidak diambil/mengundurkan diri) berdampak fatal terhadap dijatuhkannya <strong>sanksi penurunan indeks sekolah dan pemotongan kuota (blacklist)</strong> oleh PTN terkait, yang akan merugikan kesempatan adik-adik kelas {profil.nama} pada tahun-tahun berikutnya.

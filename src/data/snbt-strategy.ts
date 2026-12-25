@@ -118,12 +118,14 @@ export const UTBK_SUBTEST_SPECS: UtbkSubtestSpec[] = [
   {
     key: "LBI",
     kelompok: "Literasi",
-    nama: "Literasi dalam Bahasa Indonesia",
+    nama: "Literasi Ilmu Pengetahuan",
     jumlahSoal: 30,
     durasiMenit: 42.5,
     detikPerSoal: 85,
+    subBlokInfo:
+      "Resmi berganti nama dari 'Literasi dalam Bahasa Indonesia' mulai UTBK-SNBT 2027 (Permendiktisaintek No. 3/2026); skor dilaporkan dalam kategori Saintek & Soshum.",
     bentukSoal: ["Pilihan Ganda (5 opsi)", "Pilihan Majemuk Kompleks (Benar/Salah dari Teks)"],
-    fokusUji: "Memahami wacana ilmiah populer, sastra, kebijakan publik, menarik inferensi tersirat, membandingkan klaim dua teks, dan memvalidasi data.",
+    fokusUji: "Literasi sains (Saintek) & sosial humaniora (Soshum) dalam bahasa Indonesia: wacana ilmiah populer, kebijakan publik, inferensi tersirat, perbandingan klaim dua teks, dan validasi data.",
     taktikHariH:
       "Baca batang soal terlebih dahulu sebelum memindai teks panjang (700+ kata). Untuk soal Benar/Salah 4–5 pernyataan, cari bukti kata kunci eksplisit satu per satu di paragraf target.",
     jebakanUmum: "Memilih pernyataan yang benar menurut fakta umum dunia nyata padahal tidak tercantum di dalam teks bacaan.",
@@ -212,17 +214,17 @@ export const SNBT_OFFICIAL_FACTS: SnbtOfficialFact[] = [
   },
   {
     id: "snbp-lock-rule",
-    judul: "Aturan Kunci Lulus SNBP, Kedinasan, & PTS",
-    inti: "Siswa yang lulus SNBP (tahun berjalan maupun ketentuan multi-tahun SNPMB) dikunci sistem sehingga tidak bisa mendaftar UTBK-SNBT maupun Mandiri PTN, serta otomatis terkendala pada Sekolah Kedinasan yang mensyaratkan skor UTBK (STAN, STIS, IPDN, STMKG). Pengumuman SNBP dijadwalkan 30 Maret (15.00 WIB).",
+    judul: "Aturan Kunci Lulus SNBP, Kedinasan, Poltekkes, & PTS",
+    inti: "Sesuai Permendiktisaintek No. 3/2026, siswa yang lulus SNBP 2027 dikunci sistem dari UTBK-SNBT dan Seleksi Mandiri seluruh PTN. Mayoritas Sekolah Kedinasan BKN (STAN, IPDN, STIS, STMKG, SSN) memakai SKD CAT BKN (bukan lagi skor UTBK; 1 akun maks 1 instansi), sedangkan Poltekkes Kemenkes lewat PMDP/CBT. Pengumuman SNBP dijadwalkan 30 Maret (15.00 WIB).",
     dampakStrategis:
-      "Siswa eligible dengan peluang moderat/ketat wajib tetap menyiapkan akun SNPMB & 7 subtes sejak dini. Lulusan SNBP masih dapat mendaftar PTS (wajib undur diri resmi PTN jika pindah agar tidak ganda PDDikti).",
+      "Siswa eligible berpeluang ketat wajib tetap menyiapkan akun SNPMB & 7 subtes sejak dini. Lulusan SNBP masih dapat mendaftar PTS (wajib undur diri resmi PTN jika pindah agar tidak ganda PDDikti).",
   },
   {
     id: "fee-and-kipk",
-    judul: "Biaya UTBK Rp200.000 & Bebas KIP-Kuliah",
-    inti: "Biaya pendaftaran UTBK-SNBT ditetapkan Rp200.000 via bank mitra (Mandiri, BNI, BRI, BTN, BSI). Peserta pemegang KIP-Kuliah yang sinkron & terverifikasi bebas biaya UTBK.",
+    judul: "Biaya UTBK Rp200.000 & Bebas KIP-K (Permendiktisaintek 2/2026)",
+    inti: "Biaya pendaftaran UTBK-SNBT ditetapkan Rp200.000 via bank mitra (Mandiri, BNI, BRI, BTN, BSI). Peserta pemegang KIP-Kuliah DTSEN Desil 1–4 yang sinkron & terverifikasi bebas biaya UTBK, bebas pungutan tambahan kuliah, & berlaku pula di PTS mitra.",
     dampakStrategis:
-      "Pastikan sinkronisasi nomor pendaftaran KIP-Kuliah selesai sebelum mengunci pendaftaran UTBK di portal SNPMB agar pembebasan biaya terbaca otomatis.",
+      "Pastikan sinkronisasi nomor pendaftaran KIP-Kuliah (serta cek status desil di dtsen-form.bps.go.id bila perlu) sebelum mengunci pendaftaran UTBK di portal SNPMB.",
   },
 ];
 
@@ -431,9 +433,9 @@ export const UTBK_ADMIN_STEPS: UtbkAdminStep[] = [
   {
     id: "adm-2-biodata",
     urutan: 2,
-    judul: "Verifikasi Biodata & Sinkronisasi KIP-Kuliah",
-    ringkas: "Pilih menu Pendaftaran UTBK-SNBT, lengkapi data diri/orang tua/tanggungan, lalu cek status KIP-Kuliah (jika mendaftar) sebelum Simpan Permanen Biodata.",
-    syaratPenting: "Peserta KIP-Kuliah yang terdata & tersinkronisasi dibebaskan dari biaya pendaftaran UTBK Rp200.000.",
+    judul: "Verifikasi Biodata & Sinkronisasi KIP-Kuliah (DTSEN)",
+    ringkas: "Pilih menu Pendaftaran UTBK-SNBT, lengkapi data diri/orang tua/tanggungan, lalu cek status KIP-Kuliah berbasis DTSEN Desil 1–4 (jika mendaftar) sebelum Simpan Permanen Biodata.",
+    syaratPenting: "Peserta KIP-Kuliah (Permendiktisaintek No. 2/2026) yang terdata & tersinkronisasi dibebaskan dari biaya pendaftaran UTBK Rp200.000.",
   },
   {
     id: "adm-3-prodi",

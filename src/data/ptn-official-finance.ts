@@ -1,8 +1,8 @@
 // Database Referensi Resmi Pembiayaan Kampus Indonesia (UKT, IPI, BKT/SSBOPT, KIP-K, & Biaya Hidup)
 // Dihimpun dari berbagai sumber resmi:
-// 1. Permendikbudristek No. 2/2024 & Kepmendikbudristek No. 54/P/2024 (Standar Satuan Biaya Operasional Pendidikan Tinggi / BKT)
-// 2. Keputusan Menteri Agama (KMA) RI No. 368/2024 (UKT PTKIN Nasional Kelompok 1–7)
-// 3. Pedoman Puslapdik KIP-Kuliah Kemdiktisaintek & Indeks Kemahalan Wilayah / Susenas BPS (5 Klaster Bantuan Biaya Hidup)
+// 1. Permendiktisaintek No. 3/2026 & Kepmendikbudristek No. 54/P/2024 (Aturan PMB PTN & Standar BKT/UKT)
+// 2. Permendiktisaintek No. 2/2026 & Inpres No. 4/2025 (KIP-Kuliah berbasis DTSEN Desil 1–4 BPS & 5 Klaster Biaya Hidup)
+// 3. Keputusan Menteri Agama (KMA) RI No. 368/2024 (UKT PTKIN Nasional Kelompok 1–7)
 // 4. SK Rektor & Laman Resmi PMB/Admisi Masing-Masing PTN, Politeknik, PTKIN, dan Kedinasan
 // 5. Direktori Resmi PDDikti Kemdiktisaintek (https://pddikti.kemdiktisaintek.go.id)
 

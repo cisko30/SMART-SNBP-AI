@@ -631,11 +631,11 @@ export function prediksi(
   }
 
   const regulasi = [
-    "Kuota sekolah SNBP: Akreditasi A 40% (dapat +5% menjadi 45% bila PDSS memakai e-Rapor), B 30%, C 20%. SP 1 masih berhak masuk kuota (dalam pembinaan), sedangkan SP 2 dan SP 3 menggugurkan hak eligible.",
-    "Pendaftar SNBP wajib memiliki nilai lengkap TKA (Permendikdasmen No. 9/2025: 3 mapel wajib + mapel pilihan) sebagai validator objektivitas nilai rapor lintas sekolah.",
+    "Kuota sekolah SNBP 2027 (Permendiktisaintek No. 3/2026): Akreditasi A 40% (+5% menjadi 45% bila PDSS e-Rapor; tersedia metode PDSS Hybrid), B naik menjadi 30%, C naik menjadi 20%. SP 1 masih berhak masuk kuota (dalam pembinaan), sedangkan SP 2 dan SP 3 menggugurkan hak eligible.",
+    "Pendaftar SNBP wajib memiliki nilai lengkap TKA (Permendikdasmen No. 9/2025: 3 mapel wajib + 2 mapel pilihan) sebagai validator objektivitas nilai rapor lintas sekolah.",
     "Setiap siswa memilih maksimal 2 program studi; jika memilih 2 PTN, salah satunya WAJIB berada di provinsi yang sama dengan sekolah asal (Jawa Barat).",
     "Penilaian SNBP minimal 50% rata-rata rapor seluruh mapel + maksimal 50% mapel pendukung prodi sesuai Kepmendikdasmen No. 102/M/2025 (pengganti 345/M/2022), prestasi, serta portofolio (wajib untuk 11 bidang Seni/Olahraga).",
-    "Sanksi Lolos SNBP: Diblokir sistem dari UTBK-SNBT & Jalur Mandiri seluruh PTN (termasuk Sekolah Kedinasan berbasis skor UTBK). Pendaftaran PTS tidak diblokir, namun wajib undur diri resmi bila pindah agar status PDDikti tidak ganda.",
+    "Sanksi Lolos SNBP: Diblokir sistem dari UTBK-SNBT & Jalur Mandiri seluruh PTN. Kedinasan BKN kini mayoritas memakai SKD CAT (1 akun = 1 instansi) dan PTS/PTKIN tetap terpisah, namun melepas SNBP dapat merusak indeks sekolah & memicu status ganda PDDikti.",
     "Pilihan 1 diprioritaskan penuh pada seleksi tahap 1; Pilihan 2 hanya dipertimbangkan jika prodi bersangkutan masih memiliki sisa kuota belum terpenuhi.",
   ];
 

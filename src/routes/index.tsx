@@ -520,8 +520,8 @@ function Dashboard() {
               <LineChartIcon className="mt-0.5 size-4 shrink-0 text-info" />
               <span>
                 {rekap.filter((r) => r.trendLabel === "Turun").length} siswa mengalami tren nilai
-                menurun dari semester 1 ke semester 4. Jadwalkan konseling akademik sebelum input
-                nilai semester 4 final.
+                menurun hingga semester berjalan. Jadwalkan konseling akademik sebelum finalisasi
+                PDSS Semester 5 (e-Rapor / Cara Hybrid).
               </span>
             </li>
             <li className="flex gap-3">
@@ -534,8 +534,9 @@ function Dashboard() {
             <li className="flex gap-3">
               <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />
               <span>
-                {cadangan.length} siswa berstatus cadangan — kenaikan nilai murni semester 4 dapat
-                mengubah status eligible mereka. Gunakan menu simulasi nilai pada AI Prediksi.
+                {cadangan.length} siswa berstatus cadangan — kelengkapan &amp; penguatan nilai murni
+                Semester 5 dapat mengubah status eligible mereka. Gunakan menu simulasi nilai pada AI
+                Prediksi.
               </span>
             </li>
           </ul>

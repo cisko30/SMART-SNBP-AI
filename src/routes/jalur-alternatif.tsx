@@ -653,8 +653,14 @@ function HalamanJalurAlternatif() {
             </label>
             <div className="mb-4 rounded-xl border border-border/80 bg-muted/20 p-3 text-xs space-y-2">
               <p className="font-bold text-foreground">
-                Matriks Aturan Lintas Jalur SNPMB (Jika Dinyatakan Lulus SNBP)
+                Aturan Terbaru DIKDIN BKN, Poltekkes Kemenkes, &amp; Dampak Lintas Jalur SNBP
               </p>
+              {ATURAN_PTN_PTKIN_PTS.filter((r) => r.kategori === "Kedinasan/Poltekkes").map((rule) => (
+                <div key={rule.id} className="rounded-lg border border-sky-500/25 bg-sky-500/5 p-2.5 space-y-1">
+                  <p className="font-bold text-foreground">{rule.judul}</p>
+                  <p className="text-[11px] text-muted-foreground leading-snug">{rule.aturanInti}</p>
+                </div>
+              ))}
               <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-3">
                 {MATRIKS_LINTAS_JALUR_LULUS_SNBP.map((m) => (
                   <div key={m.jalur} className="rounded-lg border bg-background p-2.5 space-y-1">

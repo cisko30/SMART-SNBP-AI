@@ -36,7 +36,8 @@ import {
   rekomendasiBeasiswaUntukSiswa,
   resolveBeasiswaResmiList,
 } from "@/data/beasiswa-resmi";
-import { buildCycleJadwal } from "../jadwal";
+import { buildCycleJadwal, getActiveJadwal } from "../jadwal";
+import { SUBTES } from "../tryout";
 import {
   isCacheStale,
   parseFeeAnnouncementLocally,
@@ -817,7 +818,7 @@ describe("aturan resmi SNPMB 2026/2027, TKA validator, PTN, & PTS", () => {
     expect(ATURAN_RESMI_SNPMB_2027.some((r) => r.ringkasan.includes("+5%"))).toBe(true);
     expect(MATRIKS_LINTAS_JALUR_LULUS_SNBP.some((m) => m.statusSetelahLolosSnbp === "Diblokir Sistem")).toBe(true);
     expect(MATRIKS_LINTAS_JALUR_LULUS_SNBP.some((m) => m.statusSetelahLolosSnbp === "Diperbolehkan")).toBe(true);
-    expect(ATURAN_PTN_PTKIN_PTS.some((a) => a.kategori === "KIP-K" && a.aturanInti.includes("Desil 4"))).toBe(true);
+    expect(ATURAN_PTN_PTKIN_PTS.some((a) => a.kategori === "KIP-K" && a.aturanInti.includes("DTSEN") && /Desil (1–4|1-4|4)/i.test(a.aturanInti))).toBe(true);
     expect(ATURAN_PTN_PTKIN_PTS.some((a) => a.kategori === "PTS" && a.aturanInti.includes("LAM-PTKes"))).toBe(true);
     expect(PTS_MITRA_RESMI.every((p) => Array.isArray(p.jalurMasukResmi) && p.jalurMasukResmi.length >= 1)).toBe(true);
   });
@@ -1116,5 +1117,47 @@ describe("pemisahan mapel IPA/IPS & Semester 5 khusus XII IPA 3 (LEGER K12-3 + G
       expect(st?.kelas).not.toBe("XII IPA 3");
       expect(Object.keys(st?.nilai[5] ?? {})).toHaveLength(0);
     }
+  });
+});
+
+describe("pembaruan regulasi PTN, PTKIN, Kedinasan/Poltekkes, KIP-K, & PTS 2026/2027", () => {
+  it("memuat Permendiktisaintek No. 3/2026, No. 2/2026 (DTSEN), PDSS Hybrid, dan subtes Literasi Ilmu Pengetahuan", () => {
+    const lbiSpec = UTBK_SUBTEST_SPECS.find((s) => s.key === "LBI");
+    expect(lbiSpec?.nama).toBe("Literasi Ilmu Pengetahuan");
+    expect(lbiSpec?.jumlahSoal).toBe(30);
+    expect(SUBTES.find((s) => s.key === "LBI")?.nama).toBe("Literasi Ilmu Pengetahuan");
+
+    const kuotaRule = ATURAN_RESMI_SNPMB_2027.find((r) => r.id === "kuota-erapor");
+    expect(kuotaRule?.rujukan).toContain("Permendiktisaintek No. 3/2026");
+    expect(kuotaRule?.ringkasan).toContain("Hybrid");
+
+    const kipkRule = ATURAN_PTN_PTKIN_PTS.find((r) => r.id === "kipk-dtsen-desil4");
+    expect(kipkRule?.judul).toContain("Permendiktisaintek 2/2026");
+    expect(kipkRule?.aturanInti).toContain("dtsen-form.bps.go.id");
+
+    const kedinasanPoltekkesRule = ATURAN_PTN_PTKIN_PTS.find(
+      (r) => r.id === "kedinasan-poltekkes",
+    );
+    expect(kedinasanPoltekkesRule?.aturanInti).toContain("dikdin.bkn.go.id");
+    expect(kedinasanPoltekkesRule?.aturanInti).toContain("spmb-poltekkes.kemkes.go.id");
+    expect(MATRIKS_LINTAS_JALUR_LULUS_SNBP.some((m) => m.jalur.includes("Poltekkes"))).toBe(true);
+  });
+
+  it("menyertakan jadwal aktif SPAN-PTKIN, Kedinasan, Poltekkes, & 10 PTS mitra Jabar/Nasional", () => {
+    expect(PTS_MITRA_RESMI.length).toBeGreaterThanOrEqual(10);
+    expect(PTS_MITRA_RESMI.some((p) => p.id === "unpas")).toBe(true);
+    expect(PTS_MITRA_RESMI.some((p) => p.id === "ubp-karawang")).toBe(true);
+
+    const dec25 = new Date("2026-12-25T10:00:00+07:00");
+    const jadwal = getActiveJadwal(dec25);
+    const categories = new Set(jadwal.items.map((j) => j.kategori));
+    expect(categories.has("SNBP")).toBe(true);
+    expect(categories.has("SNBT")).toBe(true);
+    expect(categories.has("PTKIN")).toBe(true);
+    expect(categories.has("Poltekkes")).toBe(true);
+    expect(categories.has("Kedinasan")).toBe(true);
+    expect(categories.has("KIP-K")).toBe(true);
+    expect(categories.has("PTS")).toBe(true);
+    expect(jadwal.items.some((j) => j.id === "span-akun-sekolah-2027")).toBe(true);
   });
 });

@@ -55,6 +55,8 @@ const KATEGORI_TABS: ("Semua" | KategoriJadwal)[] = [
   "SNBP",
   "SNBT",
   "PTKIN",
+  "Poltekkes",
+  "Kedinasan",
   "KIP-K",
   "Beasiswa",
   "Mandiri PTN",
@@ -250,9 +252,10 @@ function HalamanJadwal() {
       <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-sky-500/30 bg-sky-500/5 p-3 text-xs text-muted-foreground">
         <Info className="mt-0.5 size-4 shrink-0 text-sky-600" />
         <span>
-          <strong className="text-foreground">Acuan Waktu Resmi SNPMB &amp; Kuota Sekolah:</strong> Seluruh
-          tahapan jadwal SNBP &amp; UTBK-SNBT resmi di <code>snpmb.id</code> <b>dimulai dan diakhiri pukul 15.00 WIB</b>.
-          Sekolah pengisi PDSS berbasis <b>e-Rapor</b> memperoleh tambahan kuota <b>+5%</b>, sementara pengumuman SPAN-PTKIN/UM-PTKIN dan gelombang PMB PTS diperbarui mengikuti jadwal instansi terkait.
+          <strong className="text-foreground">Acuan Regulasi Resmi SNPMB 2027, KIP-K, PTKIN, &amp; PTS:</strong> Seluruh
+          tahapan jadwal SNBP &amp; UTBK-SNBT di <code>snpmb.id</code> (Permendiktisaintek No. 3/2026) <b>dimulai dan diakhiri pukul 15.00 WIB</b>.
+          Kuota sekolah Akreditasi A 40% (B naik jadi 30%, C naik jadi 20%) + bonus <b>+5% e-Rapor</b> (tersedia <b>PDSS Hybrid</b>).
+          KIP-K beracuan <b>Permendiktisaintek No. 2/2026</b> (DTSEN Desil 1–4 BPS) dan mencakup prodi terakreditasi di PTN maupun PTS.
         </span>
       </div>
 
@@ -415,6 +418,8 @@ function HalamanJadwal() {
                   <option value="SNBP">SNBP</option>
                   <option value="SNBT">SNBT</option>
                   <option value="PTKIN">PTKIN</option>
+                  <option value="Poltekkes">Poltekkes Kemenkes</option>
+                  <option value="Kedinasan">Sekolah Kedinasan</option>
                   <option value="KIP-K">KIP-K</option>
                   <option value="Beasiswa">Beasiswa Resmi</option>
                 </select>

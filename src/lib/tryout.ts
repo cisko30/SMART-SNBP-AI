@@ -10,7 +10,7 @@ export const SUBTES = [
   { key: "PPU", nama: "Pengetahuan & Pemahaman Umum" },
   { key: "PBM", nama: "Pemahaman Bacaan & Menulis" },
   { key: "PK", nama: "Pengetahuan Kuantitatif" },
-  { key: "LBI", nama: "Literasi B. Indonesia" },
+  { key: "LBI", nama: "Literasi Ilmu Pengetahuan" },
   { key: "LBE", nama: "Literasi B. Inggris" },
   { key: "PM", nama: "Penalaran Matematika" },
 ] as const;

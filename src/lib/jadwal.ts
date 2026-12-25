@@ -6,6 +6,8 @@ export type KategoriJadwal =
   | "SNBP"
   | "SNBT"
   | "PTKIN"
+  | "Kedinasan"
+  | "Poltekkes"
   | "KIP-K"
   | "Beasiswa"
   | "Mandiri PTN"
@@ -219,7 +221,7 @@ export function buildCycleJadwal(now = new Date()): ItemJadwal[] {
       penting: true,
       penyelenggara: "SNPMB Kemdiktisaintek",
       sasaran: "Sekolah / Kurikulum / BK",
-      catatan: "Input nilai rapor semester 1–5 & daftar eligible. Integrasi e-Rapor membuka bonus kuota +5%. Wajib selaras nilai TKA lengkap (Permendikdasmen 9/2025).",
+      catatan: "Input nilai rapor S1–S5 & daftar eligible. Mendukung metode e-Rapor (+5% kuota) maupun Metode Hybrid (tarik e-Rapor + lengkapi manual). Wajib TKA lengkap.",
       portalUrl: "https://portal.snpmb.id",
     },
     {
@@ -335,7 +337,7 @@ export function buildCycleJadwal(now = new Date()): ItemJadwal[] {
       penting: true,
       penyelenggara: "SNPMB / Pusat UTBK PTN",
       sasaran: "Peserta UTBK-SNBT",
-      catatan: "160 soal · 195 menit · 7 subtes IRT tanpa nilai minus. Bawa Kartu Peserta, KTP/Kartu Pelajar, dan SKL/Surat Ket. Kelas XII.",
+      catatan: "160 soal · 195 menit · 7 subtes IRT no minus (Literasi Bahasa Indonesia kini bernama Literasi Ilmu Pengetahuan 30 soal). Bawa Kartu, KTP/Kartu Pelajar & SKL.",
       portalUrl: "https://snpmb.id",
     },
     {
@@ -378,16 +380,29 @@ export function buildCycleJadwal(now = new Date()): ItemJadwal[] {
 
     // ================= SPAN & UM-PTKIN =================
     {
+      id: `span-akun-sekolah-${endYear}`,
+      kategori: "PTKIN",
+      judul: `Registrasi Akun Sekolah SPAN-PTKIN ${endYear}`,
+      periodeLabel: `1 Desember ${startYear} – 31 Januari ${endYear}`,
+      mulaiISO: `${startYear}-12-01`,
+      selesaiISO: `${endYear}-01-31`,
+      penting: true,
+      penyelenggara: "Panitia PMB PTKIN (Kemenag)",
+      sasaran: "Operator Sekolah / Kurikulum / BK",
+      catatan: "Pendaftaran akun sekolah PDSS SPAN-PTKIN resmi dibuka sejak 1 Desember; siapkan verval data & NPSN sebelum pengisian nilai rapor dimulai 4 Januari.",
+      portalUrl: "https://pdss.ptkin.ac.id",
+    },
+    {
       id: `span-pdss-${endYear}`,
       kategori: "PTKIN",
       judul: `Pengisian & Finalisasi PDSS SPAN-PTKIN ${endYear}`,
-      periodeLabel: `4 – 31 Januari ${endYear} (Akun Sekolah s.d. 31 Jan)`,
+      periodeLabel: `4 – 31 Januari ${endYear}`,
       mulaiISO: `${endYear}-01-04`,
       selesaiISO: `${endYear}-01-31`,
       penyelenggara: "Panitia PMB PTKIN (Kemenag)",
       sasaran: "Sekolah / BK",
-      catatan: "Registrasi akun sekolah mulai 1 Des dan pengisian PDSS rapor X Sem 1 s.d. XII Sem 1 untuk UIN/IAIN/STAIN tanpa ujian tulis.",
-      portalUrl: "https://span.ptkin.ac.id",
+      catatan: "Pengisian PDSS nilai rapor kelas X S1–S2, XI S1–S2, dan XII S1 serta KKTP untuk UIN/IAIN/STAIN tanpa ujian tulis.",
+      portalUrl: "https://pdss.ptkin.ac.id",
     },
     {
       id: `span-siswa-${endYear}`,
@@ -450,8 +465,8 @@ export function buildCycleJadwal(now = new Date()): ItemJadwal[] {
       selesaiISO: `${endYear}-10-31`,
       penting: true,
       penyelenggara: "Kemdiktisaintek RI / Puslapdik",
-      sasaran: "Siswa Kurang Mampu Berprestasi",
-      catatan: "Bebas UKT + bantuan biaya hidup 5 klaster BPS (Rp800 rb–Rp1,4 jt/bln). Wajib sinkron SNBP, SNBT, Mandiri, maupun PTS.",
+      sasaran: "Siswa PTN & PTS (Permendiktisaintek 2/2026 · DTSEN Desil 1–4)",
+      catatan: "Prioritas DTSEN Desil 1–4 BPS (cek/sanggah di dtsen-form.bps.go.id atau SKTM kampus). Bebas biaya UTS/UAS/skripsi + uang hidup Rp800 rb–1,4 jt/bln untuk PTN & PTS terakreditasi.",
       portalUrl: "https://kip-kuliah.kemdiktisaintek.go.id",
     },
     {
@@ -559,6 +574,58 @@ export function buildCycleJadwal(now = new Date()): ItemJadwal[] {
       portalUrl: "https://www.id.emb-japan.go.jp",
     },
 
+    // ================= POLTEKKES KEMENKES & SEKOLAH KEDINASAN =================
+    {
+      id: `poltekkes-pmdp-${endYear}`,
+      kategori: "Poltekkes",
+      judul: `SPMB Poltekkes Kemenkes — Jalur Prestasi / PMDP ${endYear}`,
+      periodeLabel: `Estimasi 15 Januari – 20 Februari ${endYear}`,
+      mulaiISO: `${endYear}-01-15`,
+      selesaiISO: `${endYear}-02-20`,
+      penting: true,
+      penyelenggara: "Kementerian Kesehatan RI (Poltekkes)",
+      sasaran: "Siswa Kelas XII (Rapor & Bebas Buta Warna)",
+      catatan: "Jalur prestasi tanpa ujian tulis (bukan ikatan dinas). Wajib sehat, tidak buta warna total/parsial, serta memenuhi syarat tinggi badan di prodi keperawatan/kebidanan tertentu.",
+      portalUrl: "https://spmb-poltekkes.kemkes.go.id",
+    },
+    {
+      id: `poltekkes-bersama-${endYear}`,
+      kategori: "Poltekkes",
+      judul: `SPMB Poltekkes Kemenkes — Jalur Bersama CBT (SIMAMA) ${endYear}`,
+      periodeLabel: `Estimasi 25 Februari – 15 April ${endYear}`,
+      mulaiISO: `${endYear}-02-25`,
+      selesaiISO: `${endYear}-04-15`,
+      penyelenggara: "Kementerian Kesehatan RI (Poltekkes)",
+      sasaran: "Siswa SMA/MA/SMK Lulusan 3 Thn Terakhir",
+      catatan: "Seleksi CBT serentak (boleh memilih 2–3 prodi Poltekkes se-Indonesia & ujian CBT di Poltekkes domisili terdekat). Materi TPA, B. Inggris, Matematika, IPA Kesehatan.",
+      portalUrl: "https://spmb-poltekkes.kemkes.go.id",
+    },
+    {
+      id: `poltekkes-mandiri-${endYear}`,
+      kategori: "Poltekkes",
+      judul: `SPMB Poltekkes Kemenkes — Jalur Mandiri ${endYear}`,
+      periodeLabel: `Estimasi 1 Juni – 25 Juli ${endYear}`,
+      mulaiISO: `${endYear}-06-01`,
+      selesaiISO: `${endYear}-07-25`,
+      penyelenggara: "Masing-masing Satker Poltekkes Kemenkes",
+      sasaran: "Pendaftar Jalur Mandiri Kesehatan",
+      catatan: "Dibuka oleh masing-masing Poltekkes (mis. Tasikmalaya Kampus Cirebon, Bandung, Semarang, Jakarta). Cek jadwal & ketentuan uji kesehatan lokal.",
+      portalUrl: "https://spmb-poltekkes.kemkes.go.id",
+    },
+    {
+      id: `kedinasan-dikdin-${endYear}`,
+      kategori: "Kedinasan",
+      judul: `Seleksi Sekolah Kedinasan BKN (SSCASN-DIKDIN ${endYear})`,
+      periodeLabel: `Estimasi Mei – Juni ${endYear}`,
+      mulaiISO: `${endYear}-05-01`,
+      selesaiISO: `${endYear}-06-15`,
+      penting: true,
+      penyelenggara: "BKN & Kementerian PANRB (STAN, IPDN, STIS, STMKG, SSN, Kemenhub)",
+      sasaran: "Lulusan SMA/MA (1 Akun Hanya Boleh Pilih 1 Instansi)",
+      catatan: "Pendaftaran terpusat lewat dikdin.bkn.go.id. Mayoritas seleksi awal memakai SKD CAT BKN (bukan UTBK), diikuti psikotes, kesehatan, & kesamaptaan.",
+      portalUrl: "https://dikdin.bkn.go.id",
+    },
+
     // ================= MANDIRI PTN =================
     {
       id: `mandiri-ptn-${endYear}`,
@@ -570,44 +637,46 @@ export function buildCycleJadwal(now = new Date()): ItemJadwal[] {
       penting: true,
       penyelenggara: "Masing-masing PTN / Konsorsium",
       sasaran: "Lulusan SMA/MA (Tidak Lolos SNBP)",
-      catatan: "Meliputi SMUP UNPAD, SM UPI, SPMB Mandiri UNSOED, SIMAK UI, SM ITB, UMPN Politeknik. Banyak yang memakai skor UTBK atau tes mandiri kampus.",
+      catatan: "Meliputi SMUP UNPAD, SM UPI, SPMB Mandiri UNSOED, SIMAK UI, SM ITB, SPMB POLINDRA. Sesuai Permendiktisaintek 3/2026: PTN-BH maks 50%, BLU/Satker maks 30%.",
     },
 
     // ================= PMB PTS (SWASTA) =================
     {
       id: `pts-gel-1-${endYear}`,
       kategori: "PTS",
-      judul: `PMB PTS Gelombang 1 (Jalur Rapor & Beasiswa Dini)`,
+      judul: `PMB PTS Gelombang 1 / Early Bird (Telkom JPA · UMY · UNPAS · UGJ · UBP · UNWIR)`,
       periodeLabel: `1 Oktober ${startYear} – 28 Februari ${endYear}`,
       mulaiISO: `${startYear}-10-01`,
       selesaiISO: `${endYear}-02-28`,
       penting: true,
-      penyelenggara: "Masing-masing PTS",
-      sasaran: "Siswa Kelas XII (Jalur Prestasi / Tanpa Tes)",
-      catatan: "Waktu terbaik mengunci beasiswa awal & potongan biaya gedung. Cek pmb.[kampus].ac.id (mis. Telkom Univ, UII, UMS, Binus, UAD, serta PTS wilayah Cirebon/Jabar).",
+      penyelenggara: "PTS Mitra LLDIKTI & APERTI BUMN",
+      sasaran: "Siswa Kelas XII (Jalur Rapor / Undangan / Beasiswa Dini)",
+      catatan: "Telkom Univ (JPA 1 Rapor), UMY (JNR/PSB sejak Sep), UNPAS (Early Bird Nov–Des), UNWIR Indramayu (Undangan Prestasi Nov–Apr potong DPP), UGJ Cirebon, & UBP Karawang sudah buka untuk TA 2027/2028.",
+      portalUrl: "https://smb.telkomuniversity.ac.id",
     },
     {
       id: `pts-gel-2-${endYear}`,
       kategori: "PTS",
-      judul: `PMB PTS Gelombang 2 (Reguler / Pra-Kelulusan)`,
+      judul: `PMB PTS Gelombang 2 (Jalur Rapor S1–S5 & CBT Daring)`,
       periodeLabel: `1 Februari – 31 Mei ${endYear}`,
       mulaiISO: `${endYear}-02-01`,
       selesaiISO: `${endYear}-05-31`,
-      penyelenggara: "Masing-masing PTS",
+      penyelenggara: "Masing-masing PTS (LLDIKTI)",
       sasaran: "Siswa Menunggu Kelulusan / Hasil SNBP",
-      catatan: "Sebagian PTS membuka seleksi memakai rapor S1–S5 atau tes CBT daring; kuota prodi favorit biasanya masih cukup longgar.",
+      catatan: "Seleksi memakai rapor S1–S4/S5 atau tes CBT daring; kuota prodi favorit dan beasiswa yayasan/tahfidz umumnya masih tersedia.",
     },
     {
       id: `pts-gel-3-${endYear}`,
       kategori: "PTS",
-      judul: `PMB PTS Gelombang 3 (Akhir / Pasca-SNBT)`,
+      judul: `PMB PTS Gelombang 3 (Jalur Skor UTBK-SNBT & KIP-Kuliah PTS)`,
       periodeLabel: `1 Juni – 30 September ${endYear}`,
       mulaiISO: `${endYear}-06-01`,
       selesaiISO: `${endYear}-09-30`,
       penting: true,
-      penyelenggara: "Masing-masing PTS",
-      sasaran: "Pendaftar Pasca-SNBT & Mandiri",
-      catatan: "Banyak PTS menerima pendaftaran memakai nilai sertifikat UTBK-SNBT tanpa tes tambahan selama kuota program studi masih tersedia.",
+      penyelenggara: "PTS Mitra Kemdiktisaintek & LLDIKTI",
+      sasaran: "Pendaftar Pasca-SNBT, Mandiri & Penerima KIP-K PTS",
+      catatan: "Banyak PTS membebaskan tes CBT dengan sertifikat UTBK-SNBT dan membuka kuota KIP-Kuliah Seleksi Mandiri PTS bagi prodi terakreditasi resmi.",
+      portalUrl: "https://kip-kuliah.kemdiktisaintek.go.id",
     },
   ];
 }
