@@ -209,6 +209,93 @@ export default {
     }
 
     // =========================================================================
+    // 2.7 PROXY AI KONSELOR BK SERVER-SIDE (OPSIONAL VIA ENV GEMINI_API_KEY)
+    // =========================================================================
+    if (url.pathname === "/api/ai/konselor" && request.method === "POST") {
+      const aiHeaders = new Headers({
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store, no-cache, must-revalidate",
+      });
+      applySecurityHeaders(aiHeaders);
+
+      const serverKey = (
+        (env as { GEMINI_API_KEY?: string } | undefined)?.GEMINI_API_KEY ||
+        (typeof process !== "undefined" ? process.env?.GEMINI_API_KEY : undefined) ||
+        ""
+      ).trim();
+
+      if (!serverKey) {
+        return new Response(JSON.stringify({ ok: false, configured: false }), {
+          status: 200,
+          headers: aiHeaders,
+        });
+      }
+
+      try {
+        const rawBody = await request.text();
+        if (!rawBody || rawBody.length > 24_576) {
+          return new Response(JSON.stringify({ ok: false, error: "Payload terlalu besar" }), {
+            status: 400,
+            headers: aiHeaders,
+          });
+        }
+        const parsed = JSON.parse(rawBody) as {
+          contents?: unknown;
+          temperature?: number;
+          maxOutputTokens?: number;
+        };
+        if (!Array.isArray(parsed?.contents) || parsed.contents.length === 0) {
+          return new Response(JSON.stringify({ ok: false, error: "Format prompt tidak valid" }), {
+            status: 400,
+            headers: aiHeaders,
+          });
+        }
+
+        const models = ["gemini-2.0-flash", "gemini-2.5-flash", "gemini-1.5-flash-latest"];
+        for (const modelName of models) {
+          try {
+            const upstream = await fetch(
+              `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${serverKey}`,
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  contents: parsed.contents,
+                  generationConfig: {
+                    temperature: typeof parsed.temperature === "number" ? parsed.temperature : 0.55,
+                    maxOutputTokens: typeof parsed.maxOutputTokens === "number" ? parsed.maxOutputTokens : 1200,
+                  },
+                }),
+              },
+            );
+            if (!upstream.ok) continue;
+            const json = (await upstream.json()) as {
+              candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+            };
+            const text = json?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+            if (text) {
+              return new Response(JSON.stringify({ ok: true, text, model: `Google ${modelName}` }), {
+                status: 200,
+                headers: aiHeaders,
+              });
+            }
+          } catch {
+            // lanjut coba model berikutnya
+          }
+        }
+        return new Response(JSON.stringify({ ok: false, configured: true }), {
+          status: 200,
+          headers: aiHeaders,
+        });
+      } catch {
+        return new Response(JSON.stringify({ ok: false, error: "Gagal memproses AI konselor" }), {
+          status: 400,
+          headers: aiHeaders,
+        });
+      }
+    }
+
+    // =========================================================================
     // 3. LAYER EKSEKUSI APLIKASI & PEMBUNGKUSAN RESPON DENGAN SECURITY HEADERS
     // =========================================================================
     try {

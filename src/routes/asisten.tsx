@@ -1,37 +1,65 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  CalendarCheck2,
   CheckCircle2,
   Key,
   Loader2,
   RotateCcw,
   Send,
   Sparkles,
-  X,
+  UserCheck,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { PageHeader, Panel, Pill } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { getRekap, prediksi, rekomendasiAlternatif } from "@/lib/analysis";
-import { PRODI_LIST, PTN_LIST, ptnById, SEMESTER_TERAKHIR } from "@/lib/data";
-import { tanyaGeminiAsistenBK } from "@/lib/gemini";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { useAuth } from "@/lib/auth";
+import { getRekap, getRekapVersion, subscribeRekap } from "@/lib/analysis";
+import { getProfilSekolah, useProfilSekolah } from "@/lib/data";
+import { getPilihanTargetSiswa, subscribeTargetPilihan } from "@/lib/adapter-v1";
+import { getGeminiApiKey, removeGeminiApiKey, saveGeminiApiKey, tanyaGeminiAsistenBK } from "@/lib/gemini";
+import {
+  bangunKonteksGeminiRole,
+  getContohPertanyaanBK,
+  getSambutanKonselorBK,
+  jawabKonselorBK,
+  type AksiKonselor,
+  type BarisKonselor,
+  type KonteksPribadiSiswa,
+} from "@/lib/konselor-bk";
+import { dengarHasilSiswa, type RiasecHasilDoc } from "@/lib/riasec-firestore";
+import { evaluasiKelengkapanTKASnbp, getTKAVersion, subscribeTKA } from "@/lib/tka";
+import { rekapTO, getTOVersion, subscribeTO } from "@/lib/tryout";
 import { useDataV2 } from "@/lib/use-data-v2";
-import type { BarisPemantauan } from "@/lib/pemantauan-filter";
+import {
+  dengarPsikotesSiswa,
+  dengarSemuaParentAlignment,
+  simpanWellbeingCheckin,
+} from "@/lib/v3-store";
+import type { ParentAlignment, PsikotesRecord, WellbeingCheckin } from "@/types/v3";
 
 export const Route = createFileRoute("/asisten")({
   head: () => ({
     meta: [
-      { title: "AI Assistant Guru BK — SMART SNBP AI" },
+      { title: "AI Guru BK Pengganti — SMART SNBP AI" },
       {
         name: "description",
         content:
-          "Tanya data siswa dengan bahasa sehari-hari: ranking, siswa eligible, nilai turun, hingga peluang prodi tertentu.",
+          "Konsultasi Bimbingan Konseling cerdas sebagai Guru BK pengganti: evaluasi rapor, TKA, Try Out, RIASEC, strategi PTN/PTS, hingga pendampingan siswa.",
       },
-      { property: "og:title", content: "AI Assistant Guru BK — SMART SNBP AI" },
+      { property: "og:title", content: "AI Guru BK Pengganti — SMART SNBP AI" },
       {
         property: "og:description",
-        content: "Asisten AI untuk menelusuri data nilai murni, eligible, ranking, dan peluang PTN.",
+        content: "Asisten konselor BK & pendamping siswa SMA NU Kaplongan.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -40,199 +68,212 @@ export const Route = createFileRoute("/asisten")({
   component: Asisten,
 });
 
-const CONTOH = [
-  "Tampilkan seluruh siswa IPA dengan peluang di atas 80%",
-  "Tampilkan siswa IPS yang nilai Matematikanya turun",
-  "Tampilkan ranking semester 4",
-  "Tampilkan peluang Kedokteran UGM",
-  "Tampilkan siswa yang cocok masuk Teknik Informatika",
-  "Cek profil Dava Nuril Fadillah",
-  "Tampilkan siswa Early Warning berisiko",
-];
-
 interface Pesan {
+  id: string;
   role: "user" | "ai";
   teks: string;
-  rows?: { nama: string; detail: string; nilai: string }[];
+  rows?: BarisKonselor[];
+  aksi?: AksiKonselor[];
+  saranLanjutan?: string[];
+  tawarkanBookingBK?: boolean;
+  bookingTopicDefault?: string;
+  bookingStressorDefault?: WellbeingCheckin["primaryStressor"];
   model?: string;
   waktu?: string;
 }
 
-function jawab(q: string, barisMap?: Map<string, BarisPemantauan>): Pesan {
-  const t = q.toLowerCase();
-  const rekap = getRekap();
-  const jur = t.includes("ips") ? "IPS" : t.includes("ipa") ? "IPA" : null;
-  const scoped = jur ? rekap.filter((r) => r.siswa.jurusan === jur) : rekap;
-
-  // Pencarian nama siswa spesifik
-  const kataKunci = t.replace(/^(cek|analisis|profil|bagaimana|lihat|tampilkan|data|nilai|peluang)\s+/gi, "").trim();
-  const matchSiswa = rekap.find((r) => {
-    const n = r.siswa.nama.toLowerCase();
-    return n === kataKunci || (kataKunci.length >= 4 && n.includes(kataKunci));
+function formatInlineRich(line: string) {
+  const tokens = line.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
+  return tokens.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-foreground">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
+      return (
+        <em key={idx} className="italic">
+          {part.slice(1, -1)}
+        </em>
+      );
+    }
+    return <span key={idx}>{part}</span>;
   });
-  if (matchSiswa) {
-    const s = matchSiswa.siswa;
-    const b = barisMap?.get(s.id);
-    const v3Notes = [
-      b?.kodeRiasec ? `RIASEC: ${b.kodeRiasec}` : null,
-      b?.gayaBelajar ? `Gaya Belajar: ${b.gayaBelajar}` : null,
-      b?.pilihan1Label ? `Target P1: ${b.pilihan1Label} (${b.pilihan1Peluang ?? "-"}%)` : null,
-      b?.rataTO != null ? `TO Terakhir: ${b.rataTO}` : null,
-      b?.expectationGap ? `Keselarasan Ortu: ${b.expectationGap}` : null,
-      b?.jalurUtamaV3 ? `Jalur v3: ${b.jalurUtamaV3}` : null,
-    ]
-      .filter(Boolean)
-      .join(" · ");
-    const topRek = rekomendasiAlternatif(matchSiswa, PRODI_LIST[0], 4, b?.kodeRiasec ?? undefined);
-    return {
-      role: "ai",
-      teks: `Profil & Analisis AI untuk ${s.nama} (${s.kelas} · ${s.jurusan} · Wali: ${s.waliKelas}): Ranking Sekolah #${matchSiswa.rankSekolah} (${matchSiswa.eligible}), Skor: ${matchSiswa.skor}, Tren Nilai: ${matchSiswa.trendLabel} (${matchSiswa.trend > 0 ? "+" : ""}${matchSiswa.trend}), Mapel Terkuat: ${matchSiswa.terkuat.mapel} (${matchSiswa.terkuat.nilai}), Terlemah: ${matchSiswa.terlemah.mapel} (${matchSiswa.terlemah.nilai}).${v3Notes ? ` [${v3Notes}]` : ""} Rekomendasi PTN & Prodi strategis:`,
-      rows: topRek.map(({ prodi: p, ptn, hasil: h, tag }) => ({
-        nama: `${p.nama} — ${ptn.singkatan}`,
-        detail: `${ptn.provinsi} · ${tag} · Keketatan ${(p.peminat / p.diterima).toFixed(1)}:1`,
-        nilai: `${h.peluang}% (${h.kategori})`,
-      })),
-    };
-  }
+}
 
-  // Early warning siswa berisiko
-  if (t.includes("risiko") || t.includes("early warning") || t.includes("peringatan")) {
-    const berisiko = scoped.filter((r) => r.risiko).slice(0, 10);
-    return {
-      role: "ai",
-      teks: `Ditemukan ${berisiko.length} siswa dengan status Early Warning (penurunan nilai > 2 poin atau skor di bawah ambang batas aman):`,
-      rows: berisiko.map((r) => ({
-        nama: r.siswa.nama,
-        detail: `${r.siswa.kelas} · Tren ${r.trend} · Terlemah: ${r.terlemah.mapel}`,
-        nilai: `Skor ${r.skor.toFixed(1)}`,
-      })),
-    };
-  }
-
-  // Kampus PTN Favorit
-  if (t.includes("ptn") && (t.includes("favorit") || t.includes("terbaik") || t.includes("kampus"))) {
-    return {
-      role: "ai",
-      teks: "Daftar 6 Perguruan Tinggi Negeri terfavorit dengan sebaran kuota dan program studi unggulan:",
-      rows: PTN_LIST.slice(0, 6).map((p) => ({
-        nama: `${p.nama} (${p.singkatan})`,
-        detail: `${p.provinsi} · Akreditasi ${p.akreditasi} · Jenis: ${p.jenis}`,
-        nilai: `${PRODI_LIST.filter((pr) => pr.ptnId === p.id).length} Prodi`,
-      })),
-    };
-  }
-
-  const prodiCocok = PRODI_LIST.find((p) => t.includes(p.nama.toLowerCase()));
-  if (prodiCocok) {
-    const ptn = [...new Set(PRODI_LIST.filter((p) => p.nama === prodiCocok.nama).map((p) => p.ptnId))].find(
-      (id) => t.includes((ptnById(id)?.singkatan ?? "").toLowerCase()),
-    );
-    const target =
-      PRODI_LIST.find((p) => p.nama === prodiCocok.nama && (!ptn || p.ptnId === ptn)) ?? prodiCocok;
-    const hasil = scoped
-      .map((r) => ({ r, h: prediksi(r, target) }))
-      .sort((a, b) => b.h.peluang - a.h.peluang)
-      .slice(0, 10);
-    return {
-      role: "ai",
-      teks: `Estimasi peluang ${target.nama} — ${ptnById(target.ptnId)?.nama} (keketatan ${(target.peminat / target.diterima).toFixed(1)}:1). 10 siswa dengan peluang tertinggi:`,
-      rows: hasil.map(({ r, h }) => ({
-        nama: r.siswa.nama,
-        detail: `${r.siswa.kelas} · rank #${r.rankSekolah} · ${r.eligible}`,
-        nilai: `${h.peluang}% (${h.kategori})`,
-      })),
-    };
-  }
-
-  const mapelTurun = /turun/.test(t);
-  if (mapelTurun) {
-    const mapel = Object.keys(rekap[0].siswa.nilai[1]).find((m) => t.includes(m.toLowerCase()));
-    const rows = scoped
-      .map((r) => ({
-        r,
-        delta: mapel
-          ? Math.round(((r.siswa.nilai[SEMESTER_TERAKHIR]?.[mapel] ?? 0) - (r.siswa.nilai[1]?.[mapel] ?? 0)) * 10) / 10
-          : r.trend,
-      }))
-      .filter((x) => x.delta < 0)
-      .sort((a, b) => a.delta - b.delta)
-      .slice(0, 12);
-    return {
-      role: "ai",
-      teks: `Ditemukan ${rows.length} siswa ${jur ?? ""} dengan penurunan nilai ${mapel ?? "keseluruhan"} dari semester 1 ke semester 4:`,
-      rows: rows.map(({ r, delta }) => ({
-        nama: r.siswa.nama,
-        detail: `${r.siswa.kelas} · terlemah ${r.terlemah.mapel}`,
-        nilai: `${delta} poin`,
-      })),
-    };
-  }
-
-  if (t.includes("ranking") || t.includes("peringkat")) {
-    const semMatch = t.match(/semester\s*([1-4])/);
-    const sem = semMatch ? Number(semMatch[1]) : 4;
-    const rows = [...scoped]
-      .sort((a, b) => b.perSemester[sem - 1].nilai - a.perSemester[sem - 1].nilai)
-      .slice(0, 15);
-    return {
-      role: "ai",
-      teks: `Ranking berdasarkan nilai murni semester ${sem}${jur ? ` jurusan ${jur}` : ""}:`,
-      rows: rows.map((r, i) => ({
-        nama: `${i + 1}. ${r.siswa.nama}`,
-        detail: `${r.siswa.kelas} · ${r.eligible}`,
-        nilai: r.perSemester[sem - 1].nilai.toFixed(2),
-      })),
-    };
-  }
-
-  if (t.includes("eligible") || t.includes("peluang")) {
-    const ambang = Number(t.match(/(\d{2})\s*%/)?.[1] ?? 0);
-    const rows = scoped
-      .map((r) => {
-        const rumpun = r.siswa.jurusan === "IPA" ? "Saintek" : "Soshum";
-        const best = PRODI_LIST.filter((p) => p.rumpun === rumpun)
-          .map((p) => ({ p, h: prediksi(r, p) }))
-          .sort((a, b) => b.h.peluang - a.h.peluang)[0];
-        return { r, best };
-      })
-      .filter((x) => x.best.h.peluang >= ambang)
-      .sort((a, b) => b.best.h.peluang - a.best.h.peluang)
-      .slice(0, 15);
-    return {
-      role: "ai",
-      teks: `Siswa ${jur ?? ""} dengan peluang terbaik${ambang ? ` di atas ${ambang}%` : ""}:`,
-      rows: rows.map(({ r, best }) => ({
-        nama: r.siswa.nama,
-        detail: `${best.p.nama} — ${ptnById(best.p.ptnId)?.singkatan}`,
-        nilai: `${best.h.peluang}%`,
-      })),
-    };
-  }
-
-  const eligible = scoped.filter((r) => r.eligible === "Eligible");
-  return {
-    role: "ai",
-    teks: `Ringkasan data: ${scoped.length} siswa${jur ? ` ${jur}` : ""}, ${eligible.length} eligible, ${scoped.filter((r) => r.trendLabel === "Turun").length} tren menurun. Coba tanyakan ranking semester, peluang prodi tertentu, atau siswa dengan nilai turun.`,
-    rows: eligible.slice(0, 8).map((r) => ({
-      nama: r.siswa.nama,
-      detail: `${r.siswa.kelas} · rank #${r.rankSekolah}`,
-      nilai: r.skor.toFixed(2),
-    })),
-  };
+function renderFormattedMessage(teks: string) {
+  const lines = teks.split("\n");
+  return (
+    <div className="space-y-1.5 text-sm leading-relaxed">
+      {lines.map((raw, idx) => {
+        const line = raw.trimEnd();
+        if (!line.trim()) {
+          return <div key={idx} className="h-1" />;
+        }
+        if (line.trimStart().startsWith("> ")) {
+          return (
+            <blockquote
+              key={idx}
+              className="rounded-lg border-l-2 border-primary/50 bg-muted/40 px-3 py-1.5 text-xs text-foreground/90"
+            >
+              {formatInlineRich(line.trimStart().slice(2))}
+            </blockquote>
+          );
+        }
+        return <p key={idx}>{formatInlineRich(line)}</p>;
+      })}
+    </div>
+  );
 }
 
 function Asisten() {
+  const { session } = useAuth();
+  const profil = useProfilSekolah();
+  const showEligible = Boolean(profil.tampilkanEligible);
+  const role = session?.role ?? "admin_bk";
+  const isSiswa = role === "siswa";
+  const isBK = role === "admin_bk";
+
+  const { user, baris } = useDataV2();
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const { user, baris } = useDataV2();
-  const [pesan, setPesan] = useState<Pesan[]>([
-    {
-      role: "ai",
-      teks: "Halo Bu/Pak Guru BK. Saya asisten cerdas SMART SNBP AI yang terhubung langsung dengan database nilai murni SMA NU Kaplongan & regulasi resmi SNPMB. Tanyakan apa saja tentang profil siswa, ranking, kuota eligible, peluang prodi PTN, atau rekomendasi tindakan bimbingan konseling.",
-      model: "Smart AI Engine (Konseling BK)",
-      waktu: new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }),
-    },
-  ]);
+  const [aktifSiswaId, setAktifSiswaId] = useState<string | null>(null);
+  const [bookedIds, setBookedIds] = useState<Record<string, boolean>>({});
+  const [bookingBusyId, setBookingBusyId] = useState<string | null>(null);
+
+  // Langganan versi data lokal agar konteks siswa & BK selalu akurat
+  const [rekapVer, setRekapVer] = useState(() => getRekapVersion());
+  const [tkaVer, setTkaVer] = useState(() => getTKAVersion());
+  const [toVer, setToVer] = useState(() => getTOVersion());
+  const [targetVer, setTargetVer] = useState(0);
+  useEffect(() => {
+    const u1 = subscribeRekap(() => setRekapVer(getRekapVersion()));
+    const u2 = subscribeTKA(() => setTkaVer(getTKAVersion()));
+    const u3 = subscribeTO(() => setToVer(getTOVersion()));
+    const u4 = subscribeTargetPilihan(() => setTargetVer((v) => v + 1));
+    return () => {
+      u1();
+      u2();
+      u3();
+      u4();
+    };
+  }, []);
+
+  // Langganan konteks pribadi khusus ketika login sebagai siswa
+  const [riasecSiswa, setRiasecSiswa] = useState<RiasecHasilDoc[]>([]);
+  const [psikotesSiswa, setPsikotesSiswa] = useState<PsikotesRecord | undefined>(undefined);
+  const [parentMap, setParentMap] = useState<Map<string, ParentAlignment>>(new Map());
+  useEffect(() => {
+    if (!isSiswa || !session?.siswaId) return undefined;
+    const u1 = dengarHasilSiswa(session.siswaId, setRiasecSiswa);
+    const u2 = dengarPsikotesSiswa(session.siswaId, setPsikotesSiswa);
+    const u3 = dengarSemuaParentAlignment(setParentMap);
+    return () => {
+      u1();
+      u2();
+      u3();
+    };
+  }, [isSiswa, session?.siswaId]);
+
+  const siswaRekap = useMemo(() => {
+    void rekapVer;
+    if (!isSiswa || !session?.siswaId) return undefined;
+    return getRekap().find((r) => r.siswa.id === session.siswaId);
+  }, [isSiswa, session?.siswaId, rekapVer]);
+
+  const latestRiasec = useMemo(() => riasecSiswa.filter((h) => !h.flagTesUlang).at(-1), [riasecSiswa]);
+
+  const konteksSiswa: KonteksPribadiSiswa | undefined = useMemo(() => {
+    if (!isSiswa || !session?.siswaId) return undefined;
+    return {
+      kodeRiasec: latestRiasec?.kode ?? null,
+      profilDatar: latestRiasec ? latestRiasec.diferensiasi < 20 : null,
+      psikotes: psikotesSiswa ?? null,
+      parentAlignment: parentMap.get(session.siswaId) ?? null,
+    };
+  }, [isSiswa, session?.siswaId, latestRiasec, psikotesSiswa, parentMap]);
+
+  const ringkasPribadiBar = useMemo(() => {
+    void tkaVer;
+    void toVer;
+    void targetVer;
+    if (!isSiswa || !siswaRekap) return null;
+    const to = rekapTO(siswaRekap.siswa.id);
+    const tka = evaluasiKelengkapanTKASnbp(siswaRekap.siswa.id, siswaRekap.siswa.jurusan);
+    const trg = getPilihanTargetSiswa(siswaRekap.siswa.id);
+    return {
+      skor: siswaRekap.skor,
+      trendLabel: siswaRekap.trendLabel,
+      tkaReady: tka.siapValidatorSnbp,
+      tkaCount: tka.terisiCount,
+      toCount: to.jumlah,
+      toLast: to.terakhir,
+      kodeRiasec: latestRiasec?.kode ?? null,
+      hasTarget: Boolean(trg?.p1ProdiId),
+    };
+  }, [isSiswa, siswaRekap, tkaVer, toVer, targetVer, latestRiasec]);
+
+  // Modal Pengaturan Gemini API Key (khusus Guru BK)
+  const [keyModalOpen, setKeyModalOpen] = useState(false);
+  const [apiKeyDraft, setApiKeyDraft] = useState(() => (typeof window !== "undefined" ? getGeminiApiKey() : ""));
+  const [hasClientKey, setHasClientKey] = useState(() => (typeof window !== "undefined" ? Boolean(getGeminiApiKey()) : false));
+
+  const buildGreetingMessage = (): Pesan => ({
+    id: `init-${Date.now()}`,
+    role: "ai",
+    teks: getSambutanKonselorBK({
+      role,
+      namaUser: session?.nama,
+      siswa: siswaRekap,
+      showEligible,
+    }),
+    model: isSiswa ? "AI Guru BK Pengganti · Pendamping Siswa" : "Smart Konselor BK Engine",
+    waktu: new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }),
+    saranLanjutan: getContohPertanyaanBK(role).slice(0, 3),
+  });
+
+  const [pesan, setPesan] = useState<Pesan[]>(() => [buildGreetingMessage()]);
+
+  // Segarkan sapaan awal jika peran atau identitas sesi baru dimuat dan chat masih kosong
+  const lastRoleRef = useRef(`${role}:${session?.siswaId ?? ""}`);
+  useEffect(() => {
+    const sig = `${role}:${session?.siswaId ?? ""}`;
+    if (lastRoleRef.current !== sig) {
+      lastRoleRef.current = sig;
+      setAktifSiswaId(null);
+      setPesan([buildGreetingMessage()]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [role, session?.siswaId, siswaRekap?.skor, showEligible]);
+
+  const scrollEndRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    scrollEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [pesan.length, loading]);
+
+  const contohPertanyaan = useMemo(() => getContohPertanyaanBK(role), [role]);
+
+  const kirimBookingBK = async (msgItem: Pesan) => {
+    if (!isSiswa || !session?.siswaId || bookingBusyId) return;
+    setBookingBusyId(msgItem.id);
+    try {
+      await simpanWellbeingCheckin({
+        siswaId: session.siswaId,
+        moodLevel: 2,
+        primaryStressor: msgItem.bookingStressorDefault ?? "akademik",
+        selfEfficacyScore: 3,
+        requestedBookingTopic: msgItem.bookingTopicDefault || "Konsultasi dengan Guru BK via AI Asisten",
+        preferredDurationMin: 15,
+        bookingStatus: "requested",
+        createdAt: new Date().toISOString(),
+      });
+      setBookedIds((prev) => ({ ...prev, [msgItem.id]: true }));
+    } finally {
+      setBookingBusyId(null);
+    }
+  };
 
   const kirim = async (teks: string) => {
     const q = teks.trim();
@@ -242,71 +283,112 @@ function Asisten() {
       hour: "2-digit",
       minute: "2-digit",
     });
-    const pesanBaruUser: Pesan = { role: "user", teks: q, waktu: waktuSekarang };
-
-    const riwayatTerkini = [...pesan, pesanBaruUser];
+    const pesanUser: Pesan = { id: `u-${Date.now()}`, role: "user", teks: q, waktu: waktuSekarang };
+    const riwayatTerkini = [...pesan, pesanUser];
     setPesan(riwayatTerkini);
     setInput("");
     setLoading(true);
 
     const barisMap = new Map(baris.map((b) => [b.siswaId, b]));
+    const rombelBinaan = user?.rombelBinaan;
+
     try {
-      const fallbackLocal = jawab(q, barisMap);
-
-      const isBK = user?.peran === "admin_bk";
-      const riasecSummary = baris
-        .filter((b) => b.kodeRiasec || b.pilihan1Label || b.gayaBelajar)
-        .slice(0, 12)
-        .map((b) => {
-          const parts = [
-            b.kodeRiasec ? `RIASEC=${b.kodeRiasec}` : "",
-            b.gayaBelajar ? `VAK=${b.gayaBelajar}` : "",
-            b.pilihan1Label ? `Target=${b.pilihan1Label}` : "",
-            b.expectationGap ? `OrtuGap=${b.expectationGap}` : "",
-            isBK && b.careFlags?.length ? `Care=${b.careFlags.join("/")}` : "",
-          ].filter(Boolean);
-          return `${b.nama} (${parts.join(", ")})`;
-        })
-        .join("; ");
-
-      const geminiText = await tanyaGeminiAsistenBK({
+      const konselorLokal = jawabKonselorBK({
         pertanyaan: q,
-        riwayat: riwayatTerkini,
-        konteksTambahan: riasecSummary || undefined,
+        role,
+        namaUser: session?.nama,
+        siswaId: session?.siswaId,
+        rombelBinaan,
+        barisMap,
+        konteksSiswa,
+        aktifSiswaId,
+        showEligible: Boolean(getProfilSekolah().tampilkanEligible),
       });
 
-      if (geminiText) {
+      if (konselorLokal.aktifSiswaId !== undefined) {
+        setAktifSiswaId(konselorLokal.aktifSiswaId ?? null);
+      }
+
+      const konteksGemini = bangunKonteksGeminiRole({
+        role,
+        namaUser: session?.nama,
+        siswaId: session?.siswaId,
+        rombelBinaan,
+        barisMap,
+        konteksSiswa,
+        showEligible: Boolean(getProfilSekolah().tampilkanEligible),
+      });
+
+      const geminiRes = await tanyaGeminiAsistenBK({
+        pertanyaan: q,
+        riwayat: riwayatTerkini.map((m) => ({ role: m.role, teks: m.teks })),
+        role,
+        namaUser: session?.nama,
+        konteksTambahan: konteksGemini,
+      });
+
+      const tgl = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+
+      if (geminiRes) {
         setPesan((prev) => [
           ...prev,
           {
+            id: `ai-${Date.now()}`,
             role: "ai",
-            teks: geminiText,
-            rows: fallbackLocal.rows,
-            model: "Google Gemini 2.0 (Realtime Live AI)",
-            waktu: new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }),
+            teks: geminiRes.teks,
+            rows: konselorLokal.rows,
+            aksi: konselorLokal.aksi,
+            saranLanjutan: konselorLokal.saranLanjutan,
+            tawarkanBookingBK: konselorLokal.tawarkanBookingBK,
+            bookingTopicDefault: konselorLokal.bookingTopicDefault,
+            bookingStressorDefault: konselorLokal.bookingStressorDefault,
+            model: geminiRes.model,
+            waktu: tgl,
           },
         ]);
       } else {
         setPesan((prev) => [
           ...prev,
           {
+            id: `ai-${Date.now()}`,
             role: "ai",
-            teks: fallbackLocal.teks,
-            rows: fallbackLocal.rows,
-            model: "Smart Database Query Engine",
-            waktu: new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }),
+            teks: konselorLokal.teks,
+            rows: konselorLokal.rows,
+            aksi: konselorLokal.aksi,
+            saranLanjutan: konselorLokal.saranLanjutan,
+            tawarkanBookingBK: konselorLokal.tawarkanBookingBK,
+            bookingTopicDefault: konselorLokal.bookingTopicDefault,
+            bookingStressorDefault: konselorLokal.bookingStressorDefault,
+            model: isSiswa ? "AI Guru BK Pengganti · Smart Konselor" : "Smart Konselor BK Engine",
+            waktu: tgl,
           },
         ]);
       }
     } catch {
-      const fallbackLocal = jawab(q, barisMap);
+      const fallback = jawabKonselorBK({
+        pertanyaan: q,
+        role,
+        namaUser: session?.nama,
+        siswaId: session?.siswaId,
+        rombelBinaan,
+        barisMap,
+        konteksSiswa,
+        aktifSiswaId,
+        showEligible: Boolean(getProfilSekolah().tampilkanEligible),
+      });
       setPesan((prev) => [
         ...prev,
         {
+          id: `ai-${Date.now()}`,
           role: "ai",
-          teks: fallbackLocal.teks,
-          rows: fallbackLocal.rows,
-          model: "Smart Database Query Engine",
+          teks: fallback.teks,
+          rows: fallback.rows,
+          aksi: fallback.aksi,
+          saranLanjutan: fallback.saranLanjutan,
+          tawarkanBookingBK: fallback.tawarkanBookingBK,
+          bookingTopicDefault: fallback.bookingTopicDefault,
+          bookingStressorDefault: fallback.bookingStressorDefault,
+          model: isSiswa ? "AI Guru BK Pengganti · Smart Konselor" : "Smart Konselor BK Engine",
           waktu: new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }),
         },
       ]);
@@ -318,75 +400,118 @@ function Asisten() {
   return (
     <AppShell>
       <PageHeader
-        title="AI Assistant Bimbingan Konseling"
-        description="Konsultasi cerdas bimbingan karier dan analisis seleksi PTN."
-        badge="AI Konseling"
+        title={isSiswa ? "AI Guru BK Pengganti" : "AI Assistant Bimbingan Konseling"}
+        description={
+          isSiswa
+            ? "Pendamping pribadi bimbingan konseling, pemilihan prodi, kesiapan SNBP/SNBT, beasiswa, hingga curhat belajar secara privat."
+            : role === "wali_kelas"
+              ? "Co-Pilot Konselor BK untuk analisis siswa kelas binaan, penurunan nilai, SP, dan draf komunikasi orang tua."
+              : "Rekan Konselor BK Senior yang tersinkron dengan Rapor, TKA, Try Out, RIASEC, SP, Care Radar, & regulasi SNPMB 2027."
+        }
+        badge={isSiswa ? "Pendamping BK Siswa" : role === "wali_kelas" ? "Co-Pilot Wali Kelas" : "AI Konseling BK"}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {isBK && (
+              <Button variant="outline" size="sm" onClick={() => setKeyModalOpen(true)}>
+                <Key className="mr-1.5 size-3.5" />
+                {hasClientKey ? "Gemini AI Aktif" : "API Key Gemini"}
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"
               onClick={() => {
-                setPesan([
-                  {
-                    role: "ai",
-                    teks: "Halo Bu/Pak Guru BK. Sesi percakapan telah direset. Silakan tanyakan data siswa atau strategi pemilihan PTN.",
-                    model: "Smart AI Engine (Konseling BK)",
-                    waktu: new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }),
-                  },
-                ]);
+                setAktifSiswaId(null);
+                setPesan([buildGreetingMessage()]);
               }}
-              className="border-border/80 hover:bg-muted/70 shadow-2xs font-medium"
             >
-              <RotateCcw className="size-3.5 mr-1 text-muted-foreground" />
+              <RotateCcw className="mr-1.5 size-3.5 text-muted-foreground" />
               Reset Sesi
             </Button>
           </div>
         }
       />
 
-      <div className="grid gap-5 lg:grid-cols-4">
+      <div className="grid gap-5 lg:grid-cols-4 lg:items-start">
         <Panel className="lg:col-span-3">
-          {/* Status Bar Model AI */}
-          <div className="mb-3 flex items-center justify-between border-b border-border/60 pb-2.5 text-xs">
+          {/* Status Bar Model AI & Konteks Peran */}
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2.5 text-xs">
             <div className="flex items-center gap-2">
-              <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="size-2 rounded-full bg-emerald-500 shrink-0" />
               <span className="font-semibold text-foreground">
-                Smart AI Konseling BK (Engine Terhubung & Siap)
+                {isSiswa
+                  ? `Ruang Konsultasi Pribadi · ${session?.nama}`
+                  : isBK
+                    ? "Smart AI Konselor BK (Terhubung 74 Siswa Aktif & Regulasi 2027)"
+                    : `Co-Pilot Pembinaan · Wali Kelas (${user?.rombelBinaan?.join(", ") || session?.kelas || "XII"})`}
               </span>
             </div>
+            {aktifSiswaId && !isSiswa && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-medium text-primary">
+                <UserCheck className="size-3" /> Konteks siswa aktif terjaga
+              </span>
+            )}
           </div>
 
-          <div className="flex max-h-[60vh] flex-col gap-4 overflow-auto pr-1">
-            {pesan.map((m, i) =>
+          {/* Strip Konteks Singkat untuk Siswa */}
+          {isSiswa && ringkasPribadiBar && (
+            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-border/70 bg-muted/30 px-3 py-2 text-xs">
+              <span className="text-muted-foreground">
+                Rapor: <strong className="text-foreground tabular-nums">{ringkasPribadiBar.skor.toFixed(1)}</strong> ({ringkasPribadiBar.trendLabel})
+              </span>
+              <span className="text-border">·</span>
+              <span className="text-muted-foreground">
+                TKA: <strong className="text-foreground tabular-nums">{ringkasPribadiBar.tkaReady ? "Lengkap" : `${ringkasPribadiBar.tkaCount} mapel`}</strong>
+              </span>
+              <span className="text-border">·</span>
+              <span className="text-muted-foreground">
+                Try Out: <strong className="text-foreground tabular-nums">{ringkasPribadiBar.toCount ? `${ringkasPribadiBar.toCount}× (Akhir ${ringkasPribadiBar.toLast})` : "Belum ada"}</strong>
+              </span>
+              <span className="text-border">·</span>
+              <span className="text-muted-foreground">
+                Minat RIASEC: <strong className="text-foreground">{ringkasPribadiBar.kodeRiasec ?? "Belum tes"}</strong>
+              </span>
+            </div>
+          )}
+
+          {/* Area Percakapan */}
+          <div
+            role="log"
+            aria-label="Riwayat konsultasi AI Guru BK Pengganti"
+            aria-live="polite"
+            tabIndex={0}
+            className="flex max-h-[58vh] flex-col gap-4 overflow-y-auto custom-scrollbar pr-1.5"
+          >
+            {pesan.map((m) =>
               m.role === "user" ? (
-                <div key={i} className="flex justify-end">
-                  <div className="max-w-[80%] rounded-2xl bg-primary px-4 py-2.5 text-sm text-primary-foreground shadow-xs">
-                    <p>{m.teks}</p>
+                <div key={m.id} className="flex justify-end">
+                  <div className="max-w-[85%] rounded-2xl bg-primary px-4 py-2.5 text-sm text-primary-foreground shadow-2xs">
+                    <p className="whitespace-pre-line leading-relaxed">{m.teks}</p>
                     {m.waktu && (
-                      <span className="mt-1 block text-right text-[10px] text-primary-foreground/70">
+                      <span className="mt-1 block text-right text-[11px] text-primary-foreground/75 tabular-nums">
                         {m.waktu}
                       </span>
                     )}
                   </div>
                 </div>
               ) : (
-                <div key={i} className="flex gap-3">
-                  <span className="gradient-brand mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl shadow-xs">
-                    <Sparkles className="size-4 text-primary-foreground" />
+                <div key={m.id} className="flex gap-3">
+                  <span className="gradient-brand mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl shadow-2xs">
+                    <Sparkles className="size-4 text-primary-foreground" aria-hidden="true" />
                   </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="rounded-2xl border border-border bg-card p-3.5 text-sm text-foreground shadow-2xs">
-                      <p className="whitespace-pre-line leading-relaxed">{m.teks}</p>
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <div className="rounded-2xl border border-border bg-card p-3.5 text-foreground shadow-2xs">
+                      {renderFormattedMessage(m.teks)}
+
                       {m.rows?.length ? (
                         <ul className="mt-3 space-y-1.5 border-t border-border/60 pt-2.5">
                           {m.rows.map((r, j) => (
                             <li
                               key={j}
-                              className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/40 px-3 py-2 text-sm"
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 bg-muted/35 px-3 py-2 text-sm"
                             >
-                              <span className="min-w-0">
-                                <span className="block truncate font-medium">{r.nama}</span>
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate font-medium text-foreground">{r.nama}</span>
                                 <span className="block text-xs text-muted-foreground">{r.detail}</span>
                               </span>
                               <Pill tone="primary">{r.nilai}</Pill>
@@ -394,38 +519,98 @@ function Asisten() {
                           ))}
                         </ul>
                       ) : null}
+
+                      {/* Tombol Aksi Langsung ke Modul Terkait */}
+                      {m.aksi?.length ? (
+                        <div className="mt-3 flex flex-wrap gap-2 border-t border-border/60 pt-2.5">
+                          {m.aksi.map((act, k) => (
+                            <Button key={k} asChild variant="outline" size="sm">
+                              <Link to={act.to} search={act.search}>
+                                {act.label} →
+                              </Link>
+                            </Button>
+                          ))}
+                        </div>
+                      ) : null}
+
+                      {/* Eskalasi 1-Klik ke Guru BK Manusia (khusus Siswa) */}
+                      {m.tawarkanBookingBK && isSiswa && (
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs">
+                          {bookedIds[m.id] ? (
+                            <span className="flex items-center gap-2 font-medium text-emerald-800 dark:text-emerald-300">
+                              <CheckCircle2 className="size-4 shrink-0" />
+                              Permintaan sesi konseling privat ({m.bookingTopicDefault || "Umum"}) berhasil dikirim ke antrean Guru BK.
+                            </span>
+                          ) : (
+                            <>
+                              <div className="min-w-0">
+                                <p className="font-semibold text-foreground">Perlu bicara langsung dengan Guru BK SMA NU Kaplongan?</p>
+                                <p className="text-muted-foreground">
+                                  Topik: {m.bookingTopicDefault || "Konsultasi Pribadi"} · Sesi privat 15 menit (rahasia terjaga).
+                                </p>
+                              </div>
+                              <Button
+                                type="button"
+                                size="sm"
+                                disabled={bookingBusyId === m.id}
+                                onClick={() => kirimBookingBK(m)}
+                              >
+                                <CalendarCheck2 className="mr-1.5 size-3.5" />
+                                {bookingBusyId === m.id ? "Mengirim..." : "Ajukan Jadwal ke Guru BK"}
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Saran Tindak Lanjut Cepat */}
+                      {m.saranLanjutan?.length ? (
+                        <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-border/50 pt-2.5">
+                          <span className="text-[11px] font-medium text-muted-foreground mr-1">Lanjut tanya:</span>
+                          {m.saranLanjutan.map((saran) => (
+                            <button
+                              key={saran}
+                              type="button"
+                              disabled={loading}
+                              onClick={() => kirim(saran)}
+                              className="rounded-lg border border-border bg-muted/40 px-2.5 py-1 text-[11px] font-medium text-foreground hover:border-primary/40 hover:bg-primary/5 transition-colors disabled:opacity-50"
+                            >
+                              {saran}
+                            </button>
+                          ))}
+                        </div>
+                      ) : null}
                     </div>
 
-                    <div className="mt-1.5 flex items-center gap-2 px-1 text-[10.5px] text-muted-foreground">
-                      <span className="inline-flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400">
-                        <Sparkles className="size-3" />
-                        {m.model || "SMART AI"}
+                    <div className="flex items-center gap-2 px-1 text-[11px] text-muted-foreground">
+                      <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400">
+                        <Sparkles className="size-3" aria-hidden="true" />
+                        {m.model || "Smart Konselor BK Engine"}
                       </span>
-                      {m.waktu && <span>· {m.waktu}</span>}
+                      {m.waktu && <span className="tabular-nums">· {m.waktu}</span>}
                     </div>
                   </div>
                 </div>
               ),
             )}
 
-            {/* Indikator Loading / Mengetik */}
+            {/* Indikator Loading */}
             {loading && (
-              <div className="flex gap-3 animate-in fade-in">
-                <span className="gradient-brand mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl animate-pulse">
-                  <Sparkles className="size-4 text-primary-foreground" />
+              <div className="flex gap-3">
+                <span className="gradient-brand mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl">
+                  <Sparkles className="size-4 text-primary-foreground" aria-hidden="true" />
                 </span>
-                <div className="min-w-0 flex-1">
-                  <div className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs font-medium text-emerald-800 dark:text-emerald-300">
-                    <Loader2 className="size-3.5 animate-spin text-emerald-600" />
-                    <span>Sedang memproses dan menganalisis dengan Gemini AI...</span>
-                  </div>
+                <div className="inline-flex items-center gap-2 rounded-xl border border-primary/25 bg-primary/5 px-3.5 py-2 text-xs font-medium text-foreground">
+                  <Loader2 className="size-3.5 animate-spin text-primary" />
+                  <span>Guru BK Pengganti sedang menelaah data dan menyiapkan saran...</span>
                 </div>
               </div>
             )}
+            <div ref={scrollEndRef} />
           </div>
 
           <form
-            className="mt-4 flex gap-2"
+            className="mt-4 flex gap-2 border-t border-border/60 pt-3"
             onSubmit={(e) => {
               e.preventDefault();
               kirim(input);
@@ -435,37 +620,135 @@ function Asisten() {
               autoFocus
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Tanyakan data siswa, ranking, kuota, atau strategi prodi SNBP..."
+              placeholder={
+                isSiswa
+                  ? "Tanyakan nilai, jurusan cocok, beasiswa, atau ceritakan kebingunganmu..."
+                  : "Tanyakan analisis siswa, prioritas Early Warning, aturan SNPMB, atau draf WA ortu..."
+              }
               disabled={loading}
               className="text-sm"
             />
-            <Button
-              type="submit"
-              disabled={loading || !input.trim()}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white"
-            >
+            <Button type="submit" disabled={loading || !input.trim()} aria-label="Kirim pesan konsultasi">
               {loading ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
             </Button>
           </form>
         </Panel>
 
-        <Panel title="Contoh Pertanyaan Cepat">
-          <ul className="space-y-2">
-            {CONTOH.map((c) => (
-              <li key={c}>
-                <button
-                  type="button"
-                  onClick={() => kirim(c)}
-                  disabled={loading}
-                  className="w-full rounded-xl border border-border bg-muted/40 px-3 py-2 text-left text-xs text-foreground transition-all hover:border-emerald-500/50 hover:bg-emerald-500/5"
-                >
-                  {c}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </Panel>
+        <div className="space-y-4">
+          <Panel compact title="Konsultasi Cepat" description={isSiswa ? "Klik topik untuk langsung berdiskusi" : "Klik pertanyaan siap pakai"}>
+            <ul className="space-y-2">
+              {contohPertanyaan.map((c) => (
+                <li key={c}>
+                  <button
+                    type="button"
+                    onClick={() => kirim(c)}
+                    disabled={loading}
+                    className="w-full rounded-xl border border-border/80 bg-muted/35 px-3 py-2 text-left text-xs text-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 disabled:opacity-50"
+                  >
+                    {c}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+
+          <Panel compact title={isSiswa ? "Layanan BK Lainnya" : "Rujukan Modul Cepat"}>
+            <div className="flex flex-col gap-2">
+              {isSiswa ? (
+                <>
+                  <Button asChild variant="outline" size="sm" className="justify-start">
+                    <Link to="/student-care">Student Care & Booking Sesi →</Link>
+                  </Button>
+                  <Button asChild variant="outline" size="sm" className="justify-start">
+                    <Link to="/parent-align" search={{ siswa: session?.siswaId }}>
+                      Hub Keselarasan Orang Tua →
+                    </Link>
+                  </Button>
+                  <Button asChild variant="outline" size="sm" className="justify-start">
+                    <Link to="/riasec/tes">Tes Minat Karir RIASEC →</Link>
+                  </Button>
+                  <Button asChild variant="outline" size="sm" className="justify-start">
+                    <Link to="/jalur-alternatif">18 Beasiswa & Jalur Alternatif →</Link>
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button asChild variant="outline" size="sm" className="justify-start">
+                    <Link to="/pemantauan">Ruang Pemantauan Terpadu →</Link>
+                  </Button>
+                  {isBK && (
+                    <Button asChild variant="outline" size="sm" className="justify-start">
+                      <Link to="/student-care">Radar Student Care & Booking →</Link>
+                    </Button>
+                  )}
+                  <Button asChild variant="outline" size="sm" className="justify-start">
+                    <Link to="/prediksi" search={{ siswa: aktifSiswaId ?? undefined }}>
+                      Simulasi AI Prediksi PTN →
+                    </Link>
+                  </Button>
+                </>
+              )}
+            </div>
+          </Panel>
+        </div>
       </div>
+
+      {/* Dialog Pengaturan Gemini API Key Opsional (Guru BK) */}
+      {isBK && (
+        <Dialog open={keyModalOpen} onOpenChange={setKeyModalOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Konfigurasi Gemini API Key (Opsional)</DialogTitle>
+              <DialogDescription>
+                Tanpa API key pun, <strong>Smart Konselor BK Engine</strong> sudah aktif penuh. Jika Anda memasukkan Google Gemini API key pribadi, percakapan akan diperkaya dengan generasi kalimat langsung dari Google Gemini.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-2 py-2">
+              <label htmlFor="gemini-api-key-input" className="text-xs font-semibold text-foreground">
+                Google Gemini API Key
+              </label>
+              <Input
+                id="gemini-api-key-input"
+                type="password"
+                value={apiKeyDraft}
+                onChange={(e) => setApiKeyDraft(e.target.value)}
+                placeholder="AIzaSy..."
+              />
+            </div>
+            <DialogFooter className="gap-2">
+              {hasClientKey && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    removeGeminiApiKey();
+                    setApiKeyDraft("");
+                    setHasClientKey(false);
+                    setKeyModalOpen(false);
+                  }}
+                >
+                  Hapus Key
+                </Button>
+              )}
+              <Button
+                type="button"
+                onClick={() => {
+                  if (apiKeyDraft.trim()) {
+                    saveGeminiApiKey(apiKeyDraft);
+                    setHasClientKey(true);
+                  } else {
+                    removeGeminiApiKey();
+                    setHasClientKey(false);
+                  }
+                  setKeyModalOpen(false);
+                }}
+              >
+                Simpan Pengaturan
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </AppShell>
   );
 }

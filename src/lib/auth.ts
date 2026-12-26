@@ -102,7 +102,8 @@ export const ROLE_CONFIG: Record<
     label: "Peserta Didik (SMA NU Kaplongan)",
     badgeLabel: "Siswa",
     tone: "success",
-    deskripsi: "Akses pribadi siswa untuk Nilai Murni, TKA, Try Out, AI Prediksi PTN, Tes Minat, Psikotes, Persiapan SNBT, Jalur Alternatif, dan Student Care.",
+    deskripsi:
+      "Akses pribadi siswa untuk Nilai Murni, TKA, Try Out, AI Prediksi PTN, Tes Minat, Psikotes, Persiapan SNBT, Jalur Alternatif, Student Care, dan AI Guru BK Pengganti.",
     menuDiizinkan: [
       "/nilai",
       "/tka",
@@ -116,6 +117,7 @@ export const ROLE_CONFIG: Record<
       "/psikotes",
       "/student-care",
       "/parent-align",
+      "/asisten",
     ],
   },
 };

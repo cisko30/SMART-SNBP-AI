@@ -110,7 +110,7 @@ const NAV_CATEGORIES: NavCategory[] = [
       { to: "/riasec/tes", label: "Tes Minat RIASEC", icon: Sparkles },
       { to: "/ptn", label: "Database PTN & UKT", icon: GraduationCap },
       { to: "/jadwal", label: "Jadwal PTN & PTS", icon: CalendarDays },
-      { to: "/asisten", label: "AI Assistant", icon: MessagesSquare },
+      { to: "/asisten", label: "AI Guru BK", icon: MessagesSquare, badge: "BK" },
     ],
   },
   {
@@ -333,6 +333,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       "/ptn",
       "/jadwal",
       "/student-care",
+      "/asisten",
     ];
     const siswaItems = ALL_NAV_FLAT.filter((item) => allowed.includes(item.to));
     return [

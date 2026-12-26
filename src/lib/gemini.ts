@@ -7,6 +7,9 @@
 // - Kuota Akreditasi A 40%/B 30%/C 20% + Bonus +5% e-Rapor, Portofolio 11 Bidang Seni/Olahraga, & Sanksi Lockout SNBP terhadap SNBT/Mandiri PTN
 
 import { getRekap, type RekapSiswa, type HasilPrediksi } from "./analysis";
+import { getActiveJadwal } from "./jadwal";
+import { getProfilSekolah } from "./profil-sekolah";
+import type { UserRole } from "./auth";
 import type { JurusanPTN, PTN } from "./data";
 
 const STORAGE_KEY_GEMINI = "smartsnbp_gemini_api_key";
@@ -401,115 +404,157 @@ export function mintaAnalisisTryOutAI({
   };
 }
 
+export interface HasilGeminiAsisten {
+  teks: string;
+  model: string;
+}
+
 export async function tanyaGeminiAsistenBK({
   pertanyaan,
   riwayat = [],
   apiKey,
+  role = "admin_bk",
+  namaUser,
   konteksTambahan,
 }: {
   pertanyaan: string;
   riwayat?: { role: "user" | "ai"; teks: string }[];
   apiKey?: string;
+  role?: UserRole;
+  namaUser?: string;
   konteksTambahan?: string;
-}): Promise<string> {
+}): Promise<HasilGeminiAsisten | null> {
   const keyToUse = (apiKey || getGeminiApiKey()).trim();
-  if (!keyToUse) {
-    return "";
-  }
-
   const rekap = getRekap();
+  const profil = getProfilSekolah();
+  const showEligible = Boolean(profil.tampilkanEligible);
   const eligibleCount = rekap.filter((r) => r.eligible === "Eligible").length;
-  const topSiswa = rekap
-    .slice(0, 10)
-    .map(
-      (r) =>
-        `#${r.rankSekolah} ${r.siswa.nama} (${r.siswa.kelas}, skor ${r.skor.toFixed(1)}, tren ${r.trendLabel})`,
-    )
+  const jadwalAktif = getActiveJadwal()
+    .items.slice(0, 5)
+    .map((j) => `${j.judul} (${j.periodeLabel})`)
     .join("; ");
 
-  const systemContext = `Anda adalah Asisten Cerdas Bimbingan Konseling (BK) SMART SNBP AI untuk SMA NU Kaplongan, Indramayu, Jawa Barat (Akreditasi A).
-Tugas Anda: Membantu Guru BK & siswa kelas XII dalam konsultasi pemilihan prodi, peluang SNBP, regulasi SNPMB 2027 (Permendiktisaintek No. 3/2026), KIP-Kuliah (Permendiktisaintek No. 2/2026 DTSEN Desil 1–4), dan persiapan UTBK-SNBT (termasuk perubahan subtes Literasi Ilmu Pengetahuan).
+  const roleInstruction =
+    role === "siswa"
+      ? `LAWAN BICARA ADALAH SISWA (${namaUser || "Peserta Didik"}). Berperanlah penuh sebagai Guru BK Pengganti yang hangat, empatik, suportif, praktis, dan menjaga kerahasiaan teman sebaya.
+ATURAN PRIVASI KERAS UNTUK SISWA:
+- JANGAN PERNAH mengungkap nilai, peringkat, status SP, atau catatan konseling siswa lain. Jika siswa bertanya tentang temannya, tolak dengan santun atas nama kode etik kerahasiaan BK dan arahkan ke perkembangan dirinya sendiri.
+- ${showEligible ? "Status eligible sekolah sudah diumumkan resmi." : "Status peringkat & penetapan eligible sekolah BELUM diumumkan secara resmi (disembunyikan). Dilarang menyebutkan atau menebak apakah siswa ini eligible/ranking tertentu; fokuslah pada tren nilai, TKA, Try Out, minat RIASEC, dan peluang prodi."}`
+      : role === "wali_kelas"
+        ? `LAWAN BICARA ADALAH WALI KELAS (${namaUser || "Wali Kelas"}). Berperanlah sebagai Co-Pilot Konselor BK untuk membantu pembinaan siswa pada kelas binaan beliaunya. Jangan menyebut catatan rahasia Pulse Care/emosional siswa.`
+        : `LAWAN BICARA ADALAH GURU BK (${namaUser || "Guru BK"}). Berperanlah sebagai rekan konselor BK senior & analis data SNPMB untuk mendiagnosis siswa, triase Early Warning/Care, mediasi orang tua, hingga draf komunikasi konseling.`;
 
-Konteks Sekolah:
-- Jumlah Siswa Kelas XII Aktif: ${rekap.length} siswa (Kelas XII IPA 1, XII IPA 3, XII IPS 2, XII IPS 4).
-- Kuota Siswa Eligible SNBP (Akreditasi A = 40%): ${eligibleCount} siswa teratas.
-- Top 10 Siswa: ${topSiswa}.${konteksTambahan ? `\n- Ringkasan Ekosistem Siswa (RIASEC, Target PTN, Psikotes & Care): ${konteksTambahan}` : ""}
-- Ketentuan Pilihan 2 PTN: Salah satu PTN WAJIB berlokasi di Jawa Barat (domisili sekolah asal).
-- Sanksi Lolos SNBP: Siswa yang lolos SNBP terkunci permanen, tidak bisa mendaftar UTBK-SNBT maupun Mandiri di PTN mana pun.
+  const teacherCohortContext =
+    role === "siswa"
+      ? ""
+      : `\n- Jumlah Siswa Kelas XII Aktif: ${rekap.length} siswa (XII IPA 1, XII IPA 3, XII IPS 2, XII IPS 4).\n- Kuota Sekolah (Akreditasi A 40%): ${eligibleCount} kursi proyeksi.\n- Top Siswa Referensi: ${rekap
+          .slice(0, 8)
+          .map((r) => `#${r.rankSekolah} ${r.siswa.nama} (${r.siswa.kelas}, skor ${r.skor.toFixed(1)}, ${r.statusSP})`)
+          .join("; ")}.`;
 
-Gaya Bahasa & Panduan:
-- Bahasa Indonesia yang ramah, santun, taktis, objektif, dan suportif ala konselor BK profesional.
-- Jawaban ringkas, padat, dan terstruktur (gunakan bullet points jika menjabarkan poin penting).
-- Tekankan kehati-hatian dalam menentukan pilihan 1 & 2 serta kesiapan cadangan SNBT.`;
+  const systemContext = `Anda adalah **AI Guru BK Pengganti — Konselor Bimbingan & Konseling SMA NU Kaplongan**, Kabupaten Indramayu, Jawa Barat (Akreditasi A).
 
-  const conversationParts: Array<{ role: string; parts: Array<{ text: string }> }> = [];
+${roleInstruction}
 
-  conversationParts.push({
-    role: "user",
-    parts: [{ text: systemContext }],
-  });
-  conversationParts.push({
-    role: "model",
-    parts: [
-      {
-        text: "Siap, saya adalah Asisten AI Bimbingan Konseling SMA NU Kaplongan. Saya siap membantu Bu/Pak Guru BK dan siswa dalam menelaah data akademik, regulasi SNPMB, serta strategi kelolosan PTN.",
-      },
-    ],
-  });
+PENGETAHUAN WAJIB SEKOLAH & REGULASI RESMI 2026/2027:
+- Regulasi PMB (Permendiktisaintek No. 3/2026): Kuota SNBP Akreditasi A 40% (+5% e-Rapor = 45%), PDSS Hybrid, Komponen 1 min 50% (rata rapor seluruh mapel), Komponen 2 maks 50% (maks 2 mapel pendukung Kepmendikdasmen 102/M/2025, prestasi, & portofolio 11 bidang Seni/Olahraga).
+- Validator TKA (Permendikdasmen No. 9/2025): Pendaftar SNBP wajib punya nilai TKA lengkap (3 mapel wajib: Bahasa Indonesia, Matematika, Bahasa Inggris + min. 2 mapel pilihan).
+- Ketentuan Pilihan SNBP: 1 pilihan bebas provinsi; 2 pilihan PTN berbeda WAJIB salah satu berada di Jawa Barat (domisili SMA NU Kaplongan).
+- Sanksi Mutlak Lolos SNBP: Otomatis diblokir sistem dari UTBK-SNBT (kini mencakup Literasi Ilmu Pengetahuan pengganti LBI) & Jalur Mandiri PTN manapun.
+- Aturan Kedisiplinan Sekolah: Status SP 1 masih diperbolehkan masuk pemeringkatan eligible dengan pembinaan; SP 2 dan SP 3 didiskualifikasi dari kuota eligible SNBP dan diarahkan ke UTBK-SNBT / PTKIN / Kedinasan / PTS Mitra.
+- KIP-Kuliah (Permendiktisaintek No. 2/2026): Prioritas basis DTSEN Desil 1–4 BPS (PTN & PTS terakreditasi; SNBP/SNBT gratis IPI/uang pangkal).
+- Jadwal Aktif PTN/PTS Terdekat: ${jadwalAktif || "Lihat kalender Jadwal PTN & PTS"}.${teacherCohortContext}${konteksTambahan ? `\n\nKONTEKS PROFIL & DATA AKTUAL SAAT INI:\n${konteksTambahan}` : ""}
 
-  for (const item of riwayat.slice(-6)) {
+PRINSIP KOMUNIKASI KONSELOR BK:
+1. Validasi perasaan/situasi pengguna secara hangat dan realistis tanpa memberi harapan palsu atau mengarang angka yang tidak tertera.
+2. Selalu berikan 3–4 langkah taktis yang jelas, terstruktur (bullet poin ringkas), dan mudah langsung ditindaklanjuti.
+3. Jika pengguna tampak tertekan, bingung memilih jurusan, atau berbeda pendapat dengan orang tua, tawarkan langkah lanjutan konseling dengan Guru BK melalui menu Student Care / Hub Orang Tua.`;
+
+  const conversationParts: Array<{ role: string; parts: Array<{ text: string }> }> = [
+    { role: "user", parts: [{ text: systemContext }] },
+    {
+      role: "model",
+      parts: [
+        {
+          text:
+            role === "siswa"
+              ? "Baik, saya siap menjadi AI Guru BK Pengganti yang hangat, objektif, dan menjaga kerahasiaanmu."
+              : "Siap, saya siap mendampingi tugas bimbingan konseling di SMA NU Kaplongan secara holistik dan berbasis regulasi SNPMB terbaru.",
+        },
+      ],
+    },
+  ];
+
+  for (const item of riwayat.slice(-8)) {
     conversationParts.push({
       role: item.role === "user" ? "user" : "model",
       parts: [{ text: item.teks }],
     });
   }
 
-  conversationParts.push({
-    role: "user",
-    parts: [{ text: pertanyaan }],
-  });
+  conversationParts.push({ role: "user", parts: [{ text: pertanyaan }] });
 
-  const availableModels = cachedActiveModel
-    ? [cachedActiveModel, ...(await getAvailableGeminiModels(keyToUse)).filter((m) => m !== cachedActiveModel)]
-    : await getAvailableGeminiModels(keyToUse);
+  // 1. Jika ada API Key lokal dari Guru BK, gunakan langsung ke Gemini API
+  if (keyToUse) {
+    const availableModels = cachedActiveModel
+      ? [cachedActiveModel, ...(await getAvailableGeminiModels(keyToUse)).filter((m) => m !== cachedActiveModel)]
+      : await getAvailableGeminiModels(keyToUse);
 
-  const apiVersions = ["v1beta", "v1"];
-
-  for (const apiVer of apiVersions) {
-    for (const modelName of availableModels) {
-      try {
-        const response = await fetch(
-          `https://generativelanguage.googleapis.com/${apiVer}/models/${modelName}:generateContent?key=${keyToUse}`,
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
+    for (const apiVer of ["v1beta", "v1"]) {
+      for (const modelName of availableModels) {
+        try {
+          const response = await fetch(
+            `https://generativelanguage.googleapis.com/${apiVer}/models/${modelName}:generateContent?key=${keyToUse}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                contents: conversationParts,
+                generationConfig: { temperature: 0.6, maxOutputTokens: 1200 },
+              }),
             },
-            body: JSON.stringify({
-              contents: conversationParts,
-              generationConfig: {
-                temperature: 0.7,
-                maxOutputTokens: 1200,
-              },
-            }),
-          },
-        );
-
-        if (!response.ok) continue;
-
-        const data = await response.json();
-        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (text) {
-          cachedActiveModel = modelName;
-          return text.trim();
+          );
+          if (!response.ok) continue;
+          const data = await response.json();
+          const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (text) {
+            cachedActiveModel = modelName;
+            return { teks: text.trim(), model: `Google ${modelName} (Realtime Live AI)` };
+          }
+        } catch {
+          // lanjut coba fallback berikutnya
         }
-      } catch {
-        // lanjut coba fallback berikutnya
       }
     }
   }
 
-  return "";
+  // 2. Coba endpoint server (/api/ai/konselor) bila GEMINI_API_KEY diset di Cloudflare Pages env
+  if (typeof window !== "undefined") {
+    try {
+      const srv = await fetch("/api/ai/konselor", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: conversationParts,
+          temperature: 0.6,
+          maxOutputTokens: 1200,
+        }),
+      });
+      if (srv.ok) {
+        const json = (await srv.json()) as { ok?: boolean; text?: string; model?: string };
+        if (json?.ok && json.text) {
+          return {
+            teks: json.text.trim(),
+            model: `${json.model || "Gemini Live"} (Server BK Terproteksi)`,
+          };
+        }
+      }
+    } catch {
+      // fallback ke Smart Konselor BK Engine lokal
+    }
+  }
+
+  return null;
 }
 
 /**
