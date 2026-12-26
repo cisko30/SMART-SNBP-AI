@@ -349,7 +349,7 @@ function HalamanTryOut() {
           description="Simulasi skor UTBK dan pemetaan menuju ambang prodi pilihan."
           badge="Simulasi UTBK"
           actions={
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 lg:justify-end">
               <Button
                 variant="default"
                 size="sm"
@@ -425,7 +425,7 @@ function HalamanTryOut() {
                     if (firstProdi) setProdiId(firstProdi.id);
                   }
                 }}
-                className="h-8 rounded-lg border border-input bg-card px-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring/40"
+                className="h-9 rounded-lg border border-input bg-card px-2.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring/40"
               >
                 <option value="Semua">Semua Jenis ({PTN_LIST.length})</option>
                 <option value="Universitas">Universitas & Institut</option>
@@ -455,7 +455,7 @@ function HalamanTryOut() {
                     if (firstProdi) setProdiId(firstProdi.id);
                   }
                 }}
-                className="h-8 rounded-lg border border-input bg-card px-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring/40"
+                className="h-9 rounded-lg border border-input bg-card px-2.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring/40"
               >
                 {provinsiList.map((pr) => (
                   <option key={pr} value={pr}>
@@ -508,7 +508,7 @@ function HalamanTryOut() {
               onChange={(v) => setProdiId(v)}
               options={prodiOptions.map((p) => ({
                 value: p.id,
-                label: `${p.nama} · ${p.rumpun} (Keketatan: ${(p.peminat / p.diterima).toFixed(1)}:1)`,
+                label: `${p.nama} (${p.rumpun} · ${(p.peminat / p.diterima).toFixed(1)}:1)`,
               }))}
             />
           </div>
@@ -538,17 +538,19 @@ function HalamanTryOut() {
               <Pill tone="muted">UKT ≤ {formatRupiahJuta(finProdi.uktMax)}</Pill>
               {finProdi.acceptsKipk && <Pill tone="success">KIP-K</Pill>}
               {kongProdi && <Pill tone={kongProdi === "Tinggi" ? "success" : "warning"}>Minat: {kongProdi}</Pill>}
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
                 onClick={() => {
                   savePilihanTargetSiswa(siswa.id, { p1PtnId: ptn.id, p1ProdiId: prodi.id });
                   setSyncTargetMsg(`Target ${ptn.singkatan} · ${prodi.nama} disinkronkan ke Prediksi & Pemantauan.`);
                   setTimeout(() => setSyncTargetMsg(""), 3000);
                 }}
-                className="rounded-md border border-primary/40 bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/20"
+                className="h-8 border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 text-xs font-semibold"
               >
                 Jadikan Pilihan 1 SNBP
-              </button>
+              </Button>
             </div>
           </div>
           {syncTargetMsg && (
@@ -649,7 +651,7 @@ function HalamanTryOut() {
           <div className="mb-5 flex flex-col sm:flex-row items-center justify-between gap-3 rounded-2xl border border-emerald-500/25 bg-gradient-to-r from-emerald-500/5 via-card to-teal-500/5 p-4 shadow-2xs">
             <div className="flex items-center gap-3">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-                <Sparkles className="size-5 animate-pulse" />
+                <Sparkles className="size-5" />
               </span>
               <div>
                 <p className="text-xs sm:text-sm font-bold text-foreground">
@@ -720,7 +722,7 @@ function HalamanTryOut() {
             className="lg:col-span-1"
           >
             <div className="text-center">
-              <p className="font-display text-4xl font-bold text-primary">
+              <p className="font-display text-4xl font-bold text-primary tabular-nums">
                 {a.rekap.jumlah > 0 ? (a.gap > 0 ? `+${a.gap}` : a.gap) : "—"}
               </p>
               <p className="mt-1 text-xs text-muted-foreground">

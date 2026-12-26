@@ -2,6 +2,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AppShell } from "@/components/AppShell";
+import { PageHeader, Panel } from "@/components/kit";
+import { Button } from "@/components/ui/button";
 import { acakButir, SKALA_LIKERT, VERSI_INSTRUMEN_AKTIF } from "@/lib/riasec-items";
 import { hitungSkor, cekKualitas, NAMA_TIPE, type HasilRiasec, type Tipe } from "@/lib/riasec";
 import { dengarSesi, dengarHasilSiswa, simpanHasilRiasec, type RiasecSesi, type RiasecHasilDoc } from "@/lib/riasec-firestore";
@@ -51,20 +53,25 @@ function HalamanTes() {
   return (
     <AppShell>
     <div className="mx-auto max-w-3xl space-y-6">
-      <header>
-        <h1 className="text-2xl font-semibold">Tes Minat Karir (RIASEC)</h1>
-        <p className="text-sm text-muted-foreground">Tidak ada jawaban benar atau salah. Pilih sesuai seberapa kamu menyukai kegiatan tersebut, bukan seberapa pandai kamu melakukannya.</p>
-      </header>
+      <PageHeader
+        title="Tes Minat Karir (RIASEC)"
+        description="Tidak ada jawaban benar atau salah. Pilih sesuai seberapa kamu menyukai kegiatan tersebut, bukan seberapa pandai kamu melakukannya."
+        badge="Instrumen RIASEC"
+      />
       {user.peran === "admin_bk" ? (
-        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm">
-          Mode pratinjau Guru BK: Siswa mengerjakan 60 butir pertanyaan RIASEC dengan simpan otomatis jawaban ke perangkat bila jaringan terputus. Untuk membuka sesi kelas, buka menu <strong>Profil Minat</strong>.
-        </div>
+        <Panel compact className="border-amber-500/30 bg-amber-500/10">
+          <p className="text-sm text-foreground">
+            Mode pratinjau Guru BK: Siswa mengerjakan 60 butir pertanyaan RIASEC dengan simpan otomatis jawaban ke perangkat bila jaringan terputus. Untuk membuka sesi kelas, buka menu <strong>Profil Minat</strong>.
+          </p>
+        </Panel>
       ) : aktif && !sudahDiSesi && user.siswaId ? (
         <FormTes siswaId={user.siswaId} sesi={aktif} tingkat={user.tingkat ?? "XII"} />
       ) : terakhir ? (
         <HasilTampil hasil={{ ...hitungUlang(terakhir) }} tanggal={terakhir.tanggal.toDate()} riwayat={riwayat} />
       ) : (
-        <p className="rounded-lg border p-4 text-sm">Belum ada sesi tes yang dibuka untuk kelasmu. Guru BK akan memberi tahu jadwalnya.</p>
+        <Panel compact>
+          <p className="text-sm text-muted-foreground">Belum ada sesi tes yang dibuka untuk kelasmu. Guru BK akan memberi tahu jadwalnya.</p>
+        </Panel>
       )}
     </div>
     </AppShell>
@@ -138,13 +145,13 @@ function FormTes({ siswaId, sesi, tingkat }: { siswaId: string; sesi: RiasecSesi
         ))}
       </ol>
       <div className="flex items-center justify-between gap-2">
-        <button type="button" disabled={hal === 0} onClick={() => setHal((h) => h - 1)} className="rounded-md border px-4 py-2 text-sm disabled:opacity-40">Sebelumnya</button>
+        <Button type="button" variant="outline" disabled={hal === 0} onClick={() => setHal((h) => h - 1)}>Sebelumnya</Button>
         {!terakhir ? (
-          <button type="button" disabled={!halLengkap} onClick={() => { setHal((h) => h + 1); window.scrollTo({ top: 0 }); }}
-            className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground disabled:opacity-40">Lanjut</button>
+          <Button type="button" disabled={!halLengkap} onClick={() => { setHal((h) => h + 1); window.scrollTo({ top: 0 }); }}>Lanjut</Button>
         ) : (
-          <button type="button" disabled={terjawab < total || kirim === "proses"} onClick={selesai}
-            className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground disabled:opacity-40">{kirim === "proses" ? "Menyimpan…" : "Kirim jawaban"}</button>
+          <Button type="button" disabled={terjawab < total || kirim === "proses"} onClick={selesai}>
+            {kirim === "proses" ? "Menyimpan…" : "Kirim jawaban"}
+          </Button>
         )}
       </div>
       {kirim === "gagal" && <p className="text-sm text-destructive">Jawaban belum terkirim karena koneksi bermasalah. Jawabanmu tetap tersimpan di perangkat ini; tekan Kirim jawaban lagi.</p>}
@@ -157,17 +164,17 @@ function HasilTampil({ hasil, tanggal, riwayat }: { hasil: HasilRiasec; tanggal:
   const sebelumnya = riwayat.filter((h) => !h.flagTesUlang).slice(0, -1);
   return (
     <div className="space-y-5">
-      <section className="rounded-lg border p-4">
+      <Panel compact>
         <p className="text-sm text-muted-foreground">Hasil tes {tanggal.toLocaleDateString("id-ID", { dateStyle: "long" })}</p>
         <p className="mt-1 text-4xl font-bold tracking-wide">{hasil.kode}</p>
         <p className="text-sm">{huruf.map((t) => NAMA_TIPE[t].nama).join(" – ")}</p>
         <RadarRiasec seri={[{ nama: "Skor kamu", skor: hasil.skor }]} />
-        {hasil.profilDatar && <p className="rounded-md bg-muted p-3 text-sm">Minatmu masih tersebar merata. Itu wajar; ngobrol dengan Guru BK bisa membantu menemukan arah yang paling cocok.</p>}
-      </section>
+        {hasil.profilDatar && <p className="rounded-xl bg-muted p-3 text-sm">Minatmu masih tersebar merata. Itu wajar; ngobrol dengan Guru BK bisa membantu menemukan arah yang paling cocok.</p>}
+      </Panel>
       <section className="space-y-3">
         {huruf.map((t) => (
-          <div key={t} className="rounded-lg border p-3">
-            <p className="font-medium">{t} · {NAMA_TIPE[t].nama}</p>
+          <div key={t} className="rounded-xl border border-border/80 bg-card p-3.5 shadow-2xs">
+            <p className="font-semibold">{t} · {NAMA_TIPE[t].nama}</p>
             <p className="text-sm text-muted-foreground">{NAMA_TIPE[t].ringkas}</p>
             <p className="mt-1 text-sm">Contoh prodi: {CONTOH_PRODI[t].join(", ")}</p>
           </div>

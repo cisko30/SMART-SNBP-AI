@@ -455,7 +455,7 @@ function HalamanJalurAlternatif() {
           description="Routing PTKIN, Mandiri Ramah Biaya, Vokasi/Kedinasan, PTS + Beasiswa, Kerja/Wirausaha, dan generator CV PDF 1-Klik."
           badge="5 Jalur + CV A4"
           actions={
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2 lg:justify-end">
               <Button variant="outline" size="sm" onClick={() => setShowCvPrint((v) => !v)}>
                 {showCvPrint ? "Tutup Preview CV" : "1-Klik Buat CV A4 (PDF)"}
               </Button>

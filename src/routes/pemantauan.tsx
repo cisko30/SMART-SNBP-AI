@@ -247,7 +247,7 @@ export function KontenPemantauan({
             badge="Pemantauan v3"
             className="mb-2 pb-3"
             actions={
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 lg:justify-end">
                 {isBK && (
                   <Link
                     to="/riasec/riset"

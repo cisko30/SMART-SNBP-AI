@@ -114,7 +114,7 @@ function HalamanRiset() {
           badge="Riset Terpadu"
           className="print:hidden"
           actions={
-            <div className="flex flex-wrap gap-2 print:hidden">
+            <div className="flex flex-wrap items-center gap-2 lg:justify-end print:hidden">
               <Button type="button" variant="outline" size="sm" onClick={eksporExcel}>
                 Ekspor Excel 6-Sheet (.xlsx)
               </Button>

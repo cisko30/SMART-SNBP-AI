@@ -1448,7 +1448,7 @@ function HalamanPrediksi() {
           title="AI Prediksi Peluang PTN"
           description="Estimasi peluang kelulusan prodi dan rekomendasi alternatif PTN."
           actions={
-            <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap whitespace-nowrap">
+            <div className="flex flex-wrap items-center gap-2 lg:justify-end">
               <Button
                 variant="default"
                 size="sm"
@@ -1463,7 +1463,7 @@ function HalamanPrediksi() {
                   </>
                 ) : (
                   <>
-                    <Sparkles className="size-3.5 mr-1.5 animate-pulse text-emerald-200" />
+                    <Sparkles className="size-3.5 mr-1.5 text-emerald-200" />
                     <span>Analisis Cerdas AI</span>
                   </>
                 )}

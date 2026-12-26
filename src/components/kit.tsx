@@ -17,30 +17,32 @@ export function PageHeader({
   return (
     <div
       className={cn(
-        "relative mb-5 sm:mb-6 flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between border-b border-border/60 pb-4",
+        "relative mb-5 sm:mb-6 flex flex-col gap-3.5 lg:flex-row lg:items-start lg:justify-between lg:gap-6 border-b border-border/60 pb-4",
         className,
       )}
     >
-      <div className="min-w-0 max-w-full">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground font-display xl:whitespace-nowrap">
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground font-display text-balance">
             {title}
           </h1>
           {badge && (
-            <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[10.5px] font-medium text-emerald-800 dark:text-emerald-300">
-              <span className="size-1 rounded-full bg-emerald-500 shrink-0" />
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800 dark:text-emerald-300">
+              <span className="size-1.5 rounded-full bg-emerald-500 shrink-0" />
               {badge}
             </span>
           )}
         </div>
         {description ? (
-          <p className="mt-1 text-xs text-muted-foreground leading-normal max-w-2xl">
+          <p className="text-xs sm:text-[13px] text-muted-foreground leading-relaxed max-w-2xl text-pretty">
             {description}
           </p>
         ) : null}
       </div>
       {actions ? (
-        <div className="flex items-center gap-2 max-w-full overflow-x-auto py-0.5">{actions}</div>
+        <div className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:justify-end lg:max-w-[54%] xl:max-w-[50%] pt-0.5">
+          {actions}
+        </div>
       ) : null}
     </div>
   );

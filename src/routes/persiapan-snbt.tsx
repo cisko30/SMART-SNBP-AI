@@ -419,7 +419,7 @@ function HalamanPersiapanSnbt() {
               : "Rapid Transition Mode (4–6 Mg)"
           }
           actions={
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2 lg:justify-end">
               {savedTargetPrediksi?.p1ProdiId && (
                 <Button variant="outline" size="sm" onClick={imporTargetDariPrediksi}>
                   Impor Target Prediksi
