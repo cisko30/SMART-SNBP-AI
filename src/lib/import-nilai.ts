@@ -2,6 +2,7 @@
 // Nilai hasil upload disimpan di Firebase Cloud Firestore & cache lokal lalu di-overlay ke dataset siswa.
 import * as XLSX from "xlsx";
 import {
+  MAPEL_SEMUA,
   SEMESTERS,
   SISWA,
   mapelOf,
@@ -338,9 +339,13 @@ export async function importNilaiFile(file: File, semesterDefault: number): Prom
     }
 
     for (const row of rows) {
-      // Lewati baris penomoran kolom leger (misal baris berisi 1, 2, 3, 4, ... di bawah header)
+      // Lewati baris header berulang di tengah sheet (misal blok kedua berisi "NAMA")
+      // serta baris penomoran kolom leger (misal 1, 2, 3, 4, ...)
       const rawNamaVal = kolom.nama ? norm(row[kolom.nama]) : "";
       const rawNisnVal = kolom.nisn ? norm(row[kolom.nisn]) : "";
+      if (key(rawNamaVal) === "nama") {
+        continue;
+      }
       if (
         rawNamaVal &&
         /^\d{1,3}$/.test(rawNamaVal) &&
@@ -359,17 +364,19 @@ export async function importNilaiFile(file: File, semesterDefault: number): Prom
       const sem = SEMESTERS.includes(semRaw as (typeof SEMESTERS)[number])
         ? semRaw
         : effectiveDefaultSem;
-      const mapelValid = mapelOf(siswa.jurusan);
+      // Semester 1 & 2 memakai struktur Fase E (semua 17 mapel umum lintas IPA/IPS)
+      const mapelValid = sem <= 2 ? MAPEL_SEMUA : mapelOf(siswa.jurusan);
 
       for (const { header, mapel } of mapelKolom) {
         if (!mapelValid.includes(mapel)) continue;
         const raw = norm(row[header]).replace(",", ".");
         if (!raw) continue;
         const nilai = Number(raw);
-        if (!Number.isFinite(nilai) || nilai < 0 || nilai > 100) continue;
+        if (!Number.isFinite(nilai) || nilai <= 0 || nilai > 100) continue;
+        const rounded = Math.round(nilai * 100) / 100;
         override[siswa.id] ??= {};
         override[siswa.id][String(sem)] ??= {};
-        override[siswa.id][String(sem)][mapel] = Math.round(nilai * 100) / 100;
+        override[siswa.id][String(sem)][mapel] = rounded;
         hasil.nilaiTerupdate += 1;
         tersentuh.add(siswa.id);
       }

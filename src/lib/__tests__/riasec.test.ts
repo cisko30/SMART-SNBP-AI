@@ -1162,6 +1162,46 @@ describe("sinkronisasi Nilai Murni Semester 3 & 4 XII IPA 1 (by nama & leger Exc
     expect(Object.keys(byId.get("S025")?.nilai[3] ?? {})).toHaveLength(12);
     expect(byId.get("S025")?.nilai[3]["Kimia"]).toBe(75);
     expect(Object.keys(byId.get("S025")?.nilai[4] ?? {}).sort()).toEqual([...MAPEL_IPA_LENGKAP].sort());
+
+    // S005: AGIS ALFIANSAH (Sem 1: 17 mapel lengkap, Sem 2: 16 mapel tanpa Seni Budaya sesuai leger Sem 1 & 2)
+    expect(Object.keys(byId.get("S005")?.nilai[1] ?? {})).toHaveLength(17);
+    expect(byId.get("S005")?.nilai[1]["PAI"]).toBe(87);
+    expect(byId.get("S005")?.nilai[1]["Sosiologi"]).toBe(80);
+    expect(byId.get("S005")?.nilai[1]["Bahasa Arab"]).toBe(82);
+    expect(Object.keys(byId.get("S005")?.nilai[2] ?? {})).toHaveLength(16);
+    expect(byId.get("S005")?.nilai[2]["PAI"]).toBe(88);
+    expect(byId.get("S005")?.nilai[2]["PJOK"]).toBe(89);
+    expect(byId.get("S005")?.nilai[2]["Seni Budaya"]).toBeUndefined();
+  });
+
+  it("importNilaiFile mendukung leger Semester 1 & 2 lintas mapel Fase E, melewati header berulang dan nilai 0", async () => {
+    const aoa = [
+      ["NAMA", "LP", "PAI", "PKN", "Bhs. INDONESIA", "Sosiologi", "Fisika"],
+      [4, 5, 6, 7, 8, 14, 17],
+      ["AGIS ALFIANSAH", "L", 87, 84, 83, 80, 82],
+      ["NAMA", "LP", "PAI", "PKN", "Bhs. INDONESIA", "Sosiologi", "Fisika"],
+      ["ABIDZAR AL GHIFARI", "L", 85, 85, 85, 82, 82],
+      ["ABIL HABIBURAHMAN ALKAHFI", "L", 0, 84, 83, 82, 82],
+    ];
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Sheet1");
+    const rawBuf = XLSX.write(wb, { type: "array", bookType: "xlsx" }) as ArrayBuffer;
+    const mockFile = {
+      name: "Semester 1 Kelas XII IPA 1.xlsx",
+      arrayBuffer: async () => rawBuf,
+    } as unknown as File;
+
+    try {
+      const res = await importNilaiFile(mockFile, 5);
+      expect(res.barisTidakDikenal).toEqual([]);
+      // 5 sel AGIS + 5 sel ABIDZAR + 4 sel non-nol ABIL = 14 (header NAMA berulang & nilai 0 dilewati)
+      expect(res.nilaiTerupdate).toBe(14);
+      expect(SISWA.find((s) => s.id === "S001")?.nilai[1]["PAI"]).toBe(88);
+      expect(SISWA.find((s) => s.id === "S051")?.nilai[1]["Fisika"]).toBe(82);
+    } finally {
+      resetNilaiRapor();
+    }
   });
 
   it("importNilaiFile mengenali header leger Bhs. INDONESIA/PKN/MTK T.Lanjut dan mencocokkan nama siswa XII IPA 1", async () => {
