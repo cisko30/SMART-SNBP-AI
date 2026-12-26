@@ -67,6 +67,8 @@ import {
   getSyncStatus,
   subscribeSyncStatus,
 } from "../firebase-sync";
+import * as XLSX from "xlsx";
+import { importNilaiFile, resetNilaiRapor } from "../import-nilai";
 import {
   ATURAN_PTN_PTKIN_PTS,
   ATURAN_RESMI_SNPMB_2027,
@@ -1116,6 +1118,78 @@ describe("pemisahan mapel IPA/IPS & Semester 5 khusus XII IPA 3 (LEGER K12-3 + G
       expect(st).toBeDefined();
       expect(st?.kelas).not.toBe("XII IPA 3");
       expect(Object.keys(st?.nilai[5] ?? {})).toHaveLength(0);
+    }
+  });
+});
+
+describe("sinkronisasi Nilai Murni Semester 3 & 4 XII IPA 1 (by nama & leger Excel)", () => {
+  it("memuat nilai remedi/lengkap Semester 3 dan Semester 4 XII IPA 1 ke SISWA tanpa mengubah Semester 5", () => {
+    const byId = new Map(SISWA.map((s) => [s.id, s]));
+
+    // S004: AEP SAEFULLAH YUSUP (Excel: AEP SAEPULLAH YUSUP)
+    expect(byId.get("S004")?.kelas).toBe("XII IPA 1");
+    expect(byId.get("S004")?.nilai[3]["Bahasa Inggris"]).toBe(88);
+    expect(byId.get("S004")?.nilai[3]["Kimia"]).toBe(88);
+    expect(byId.get("S004")?.nilai[4]["Bahasa Inggris"]).toBe(88);
+
+    // S005: AGIS ALFIANSAH (semula tidak lengkap di Sem 3)
+    expect(Object.keys(byId.get("S005")?.nilai[3] ?? {}).sort()).toEqual([...MAPEL_IPA_LENGKAP].sort());
+    expect(byId.get("S005")?.nilai[3]["PAI"]).toBe(86);
+    expect(byId.get("S005")?.nilai[3]["Bahasa Indonesia"]).toBe(85);
+    expect(byId.get("S005")?.nilai[3]["Seni Budaya"]).toBe(86);
+    expect(byId.get("S005")?.nilai[3]["Kimia"]).toBe(86);
+    expect(byId.get("S005")?.nilai[3]["Bahasa Arab"]).toBe(88);
+
+    // S011: FAHRI PAISHA AMIN & S012: FAIRUS NADHIR AMRULLAH & S015: HAFIIZH AKBAR THABARANI
+    expect(byId.get("S011")?.nilai[3]["Bahasa Indonesia"]).toBe(88);
+    expect(byId.get("S011")?.nilai[3]["Bahasa Inggris"]).toBe(40);
+    expect(byId.get("S011")?.nilai[3]["Seni Budaya"]).toBe(88);
+    expect(byId.get("S011")?.nilai[3]["Kimia"]).toBe(88);
+    expect(byId.get("S012")?.nilai[3]["Seni Budaya"]).toBe(88);
+    expect(byId.get("S015")?.nilai[3]["Bahasa Indonesia"]).toBe(88);
+
+    // S055: MOHAMMAD ALAM MULYAQIN (Excel: MOHAMMAD ALAMMULYAQIN)
+    expect(byId.get("S055")?.kelas).toBe("XII IPA 1");
+    expect(byId.get("S055")?.nilai[3]["Bahasa Inggris"]).toBe(88);
+    expect(byId.get("S055")?.nilai[3]["Seni Budaya"]).toBe(88);
+    expect(byId.get("S055")?.nilai[4]["Bahasa Inggris"]).toBe(90);
+    expect(byId.get("S055")?.nilai[4]["Sejarah"]).toBe(90);
+    expect(byId.get("S055")?.nilai[4]["Kimia"]).toBe(90);
+    expect(byId.get("S055")?.nilai[4]["Aswaja"]).toBe(90);
+    expect(byId.get("S055")?.nilai[4]["Seni Budaya"]).toBe(77);
+
+    // S025: SYATHIR AN NAFI RISWANTO (12 mapel Sem 3 sesuai sel terisi Excel, 14 mapel Sem 4)
+    expect(Object.keys(byId.get("S025")?.nilai[3] ?? {})).toHaveLength(12);
+    expect(byId.get("S025")?.nilai[3]["Kimia"]).toBe(75);
+    expect(Object.keys(byId.get("S025")?.nilai[4] ?? {}).sort()).toEqual([...MAPEL_IPA_LENGKAP].sort());
+  });
+
+  it("importNilaiFile mengenali header leger Bhs. INDONESIA/PKN/MTK T.Lanjut dan mencocokkan nama siswa XII IPA 1", async () => {
+    const aoa = [
+      ["NISN", "NAMA", "LP", "PAI", "PKN", "Bhs. INDONESIA", "Bahasa Inggris", "Matematika", "MTK T.Lanjut", "Kimia"],
+      ["", "", "", "", "", "", "", "", "", ""],
+      [3, 4, 5, 6, 7, 8, 9, 10, 17, 15],
+      ["97621258", "AEP SAEPULLAH YUSUP", "L", 89, 90, 87, 88, 88, 88, 88],
+      ["92410476", "MOHAMMAD ALAMMULYAQIN", "L", 90, 89, 88, 88, 88, 88, 88],
+    ];
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Sheet1");
+    const rawBuf = XLSX.write(wb, { type: "array", bookType: "xlsx" }) as ArrayBuffer;
+    const mockFile = {
+      name: "Semester 3 Kelas XII IPA 1.xlsx",
+      arrayBuffer: async () => rawBuf,
+    } as unknown as File;
+
+    try {
+      const res = await importNilaiFile(mockFile, 5);
+      expect(res.siswaTerupdate).toBe(2);
+      expect(res.nilaiTerupdate).toBe(14);
+      expect(res.barisTidakDikenal).toEqual([]);
+      expect(SISWA.find((s) => s.id === "S004")?.nilai[3]["Matematika Tingkat Lanjut"]).toBe(88);
+      expect(SISWA.find((s) => s.id === "S055")?.nilai[3]["Bahasa Indonesia"]).toBe(88);
+    } finally {
+      resetNilaiRapor();
     }
   });
 });

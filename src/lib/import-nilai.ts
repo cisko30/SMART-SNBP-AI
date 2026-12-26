@@ -153,13 +153,21 @@ const key = (v: unknown) => norm(v).toLowerCase().replace(/[^a-z0-9]/g, "");
 
 const ALIAS: Record<string, string> = {
   bindo: "Bahasa Indonesia",
+  bhsindo: "Bahasa Indonesia",
+  bhsindonesia: "Bahasa Indonesia",
   bahasaindo: "Bahasa Indonesia",
   bahasaindonesia: "Bahasa Indonesia",
   binggris: "Bahasa Inggris",
+  bhsinggris: "Bahasa Inggris",
   bahasainggris: "Bahasa Inggris",
+  bhsarab: "Bahasa Arab",
   bahasaarab: "Bahasa Arab",
   matematika: "Matematika",
   mtk: "Matematika",
+  mtktlanjut: "Matematika Tingkat Lanjut",
+  mtklanjut: "Matematika Tingkat Lanjut",
+  matematikatl: "Matematika Tingkat Lanjut",
+  matematikalanjut: "Matematika Tingkat Lanjut",
   matematikatklanjut: "Matematika Tingkat Lanjut",
   matematikatingkatlanjut: "Matematika Tingkat Lanjut",
   pai: "PAI",
@@ -170,6 +178,7 @@ const ALIAS: Record<string, string> = {
   pkn: "PPKn",
   pendidikanpancasila: "PPKn",
   pendidikanpancasilapeminatan: "PPKn",
+  pendidikanpancasiladankewarganegaraan: "PPKn",
   pjok: "PJOK",
   penjas: "PJOK",
   pendidikanjasmaniolahragadankesehatan: "PJOK",
@@ -329,9 +338,20 @@ export async function importNilaiFile(file: File, semesterDefault: number): Prom
     }
 
     for (const row of rows) {
+      // Lewati baris penomoran kolom leger (misal baris berisi 1, 2, 3, 4, ... di bawah header)
+      const rawNamaVal = kolom.nama ? norm(row[kolom.nama]) : "";
+      const rawNisnVal = kolom.nisn ? norm(row[kolom.nisn]) : "";
+      if (
+        rawNamaVal &&
+        /^\d{1,3}$/.test(rawNamaVal) &&
+        (!rawNisnVal || /^\d{1,3}$/.test(rawNisnVal))
+      ) {
+        continue;
+      }
+
       const siswa = cariSiswa(row, kolom);
       if (!siswa) {
-        const label = norm(row[kolom.nama]) || norm(row[kolom.nisn]) || norm(row[kolom.nis]);
+        const label = rawNamaVal || rawNisnVal || norm(row[kolom.nis]);
         if (label) hasil.barisTidakDikenal.push(label);
         continue;
       }
