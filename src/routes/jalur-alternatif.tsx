@@ -467,11 +467,12 @@ function HalamanJalurAlternatif() {
         />
 
         {!isSiswa && (
-          <Panel title="Pilih Siswa">
+          <Panel compact title="Pilih Siswa">
             <select
+              aria-label="Pilih siswa untuk jalur alternatif"
               value={siswaId}
               onChange={(e) => setSiswaId(e.target.value)}
-              className="w-full max-w-md rounded-md border bg-background px-3 py-2 text-sm"
+              className="h-9 w-full max-w-md rounded-lg border border-input bg-card px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring/40"
             >
               {rekapAll.map((r) => (
                 <option key={r.siswa.id} value={r.siswa.id}>
@@ -483,6 +484,7 @@ function HalamanJalurAlternatif() {
         )}
 
         <Panel
+          compact
           title="Penetapan Jalur Utama & Progres Siswa"
           description={
             parentAlign || snbtPlan
@@ -492,11 +494,11 @@ function HalamanJalurAlternatif() {
         >
           <div className="grid gap-3 md:grid-cols-3 text-xs">
             <label className="space-y-1">
-              <span className="font-semibold text-muted-foreground">Jalur Alternatif Fokus</span>
+              <span className="block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Jalur Alternatif Fokus</span>
               <select
                 value={primaryPath}
                 onChange={(e) => setPrimaryPath(e.target.value as AlternativePrimaryPath)}
-                className="w-full rounded-md border bg-background px-2.5 py-2"
+                className="h-9 w-full rounded-lg border border-input bg-card px-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring/40"
               >
                 <option value="PTKIN">SPAN-PTKIN &amp; UM-PTKIN</option>
                 <option value="MANDIRI">Seleksi Mandiri PTN Ramah Biaya</option>
@@ -507,11 +509,11 @@ function HalamanJalurAlternatif() {
               </select>
             </label>
             <label className="space-y-1">
-              <span className="font-semibold text-muted-foreground">Status Kesiapan</span>
+              <span className="block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Status Kesiapan</span>
               <select
                 value={readiness}
                 onChange={(e) => setReadiness(e.target.value as AlternativePathway["readinessStatus"])}
-                className="w-full rounded-md border bg-background px-2.5 py-2"
+                className="h-9 w-full rounded-lg border border-input bg-card px-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring/40"
               >
                 <option value="belum_mulai">Belum Mulai</option>
                 <option value="proses">Sedang Riset &amp; Berkas</option>
@@ -520,12 +522,12 @@ function HalamanJalurAlternatif() {
               </select>
             </label>
             <label className="space-y-1">
-              <span className="font-semibold text-muted-foreground">Catatan Rencana Karir</span>
+              <span className="block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Catatan Rencana Karir</span>
               <input
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="cth: Fokus UIN Cirebon & JFLS"
-                className="w-full rounded-md border bg-background px-2.5 py-2"
+                className="h-9 w-full rounded-lg border border-input bg-card px-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring/40"
               />
             </label>
           </div>

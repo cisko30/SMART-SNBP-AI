@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   BookOpen,
   CheckCircle2,
+  ClipboardList,
   Download,
   FileSpreadsheet,
   Plus,
@@ -186,8 +187,8 @@ function HalamanTKA() {
       {isSiswa && session && (
         <div className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs text-foreground flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="flex size-7 items-center justify-center rounded-lg bg-emerald-600 text-white font-bold text-xs">
-              📝
+            <span className="flex size-7 items-center justify-center rounded-lg bg-emerald-600 text-white">
+              <ClipboardList className="size-4" aria-hidden="true" />
             </span>
             <div>
               <p className="font-semibold text-emerald-950 dark:text-emerald-200">
@@ -306,7 +307,7 @@ function HalamanTKA() {
                 {stats.belumLengkap} siswa belum lengkap: masih ada mapel pilihan {jurusan} yang kosong.
               </p>
             )}
-            <div className="overflow-auto rounded-xl border border-border">
+            <div tabIndex={0} role="region" aria-label="Tabel nilai TKA siswa" className="overflow-auto rounded-xl border border-border">
               <table className="w-full min-w-[900px] text-sm">
                 <thead className="bg-muted/70">
                   <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">

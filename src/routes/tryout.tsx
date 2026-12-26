@@ -364,7 +364,7 @@ function HalamanTryOut() {
                   </>
                 ) : (
                   <>
-                    <Sparkles className="mr-1.5 size-3.5 text-emerald-200 animate-pulse" />
+                    <Sparkles className="mr-1.5 size-3.5 text-emerald-200" />
                     <span>Analisis Cerdas AI UTBK</span>
                   </>
                 )}
@@ -393,7 +393,7 @@ function HalamanTryOut() {
         />
 
         {/* Selector Panel Terstruktur (Siswa -> PTN Berfilter -> Prodi Khusus Kampus) */}
-        <Panel className="mb-5">
+        <Panel compact className="mb-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-3">
             <div className="flex items-center gap-2">
               <Target className="size-4 text-primary" />

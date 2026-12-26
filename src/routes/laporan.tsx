@@ -354,7 +354,7 @@ Siswa berisiko (Early Warning): ${risiko.length}`;
         {/* ============================================================== */}
         {tabAktif === "laporan" && (
           <>
-            <Panel className="mb-5">
+            <Panel compact className="mb-5">
               <div className="grid gap-3 sm:grid-cols-2">
                 <Select
                   label="Filter Jurusan"
@@ -503,9 +503,9 @@ Siswa berisiko (Early Warning): ${risiko.length}`;
             </div>
 
             <Panel className="mt-5" title="Pratinjau Laporan Siswa" description={`${rekap.length} siswa ditampilkan`}>
-              <div className="max-h-[60vh] overflow-auto rounded-xl border border-border">
+              <div tabIndex={0} role="region" aria-label="Tabel pratinjau laporan siswa" className="max-h-[60vh] overflow-auto rounded-xl border border-border">
                 <table className="w-full min-w-[800px] text-sm">
-                  <thead className="sticky top-0 bg-muted/90 backdrop-blur">
+                  <thead className="sticky top-0 bg-muted/95">
                     <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
                       <th className="px-3 py-2.5">Rank</th>
                       <th className="px-3 py-2.5">NIS</th>

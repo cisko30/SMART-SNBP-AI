@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
 import { Timestamp } from "firebase/firestore";
 import { AppShell } from "@/components/AppShell";
+import { PageHeader, Panel } from "@/components/kit";
+import { Button } from "@/components/ui/button";
 import { useDataV2 } from "@/lib/use-data-v2";
 import { useDaftarProdi } from "@/lib/adapter-v1";
 import {
@@ -47,57 +49,57 @@ function HalamanRiasec() {
 
   return (
     <AppShell>
-    <div className="space-y-8">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Profil Minat RIASEC</h1>
-          <p className="text-sm text-muted-foreground">Tes minat kelas X, XI, dan XII serta hasil psikotes siswa.</p>
-        </div>
-        {isBK && (
-          <div className="flex flex-wrap gap-2">
-            <Link to="/riasec/tes" className="rounded-md border px-3 py-2 text-sm hover:bg-muted">
-              Pratinjau tes siswa
-            </Link>
-            <Link to="/riasec/riset" className="rounded-md border px-3 py-2 text-sm hover:bg-muted">
-              Buka laporan riset
-            </Link>
-          </div>
-        )}
-      </header>
+    <div className="space-y-6">
+      <PageHeader
+        title="Profil Minat RIASEC"
+        description="Tes minat kelas X, XI, dan XII serta hasil psikotes siswa."
+        badge="Asesmen RIASEC"
+        actions={
+          isBK ? (
+            <div className="flex flex-wrap gap-2">
+              <Button asChild variant="outline" size="sm">
+                <Link to="/riasec/tes">Pratinjau tes siswa</Link>
+              </Button>
+              <Button asChild variant="outline" size="sm">
+                <Link to="/riasec/riset">Buka laporan riset</Link>
+              </Button>
+            </div>
+          ) : undefined
+        }
+      />
 
       {isBK && <PanelSesi sesi={sesi} rombelSemua={[...new Set(baris.map((b) => b.rombel))].sort()} oleh={user.uid} />}
 
-      <section>
-        <h2 className="mb-2 text-lg font-semibold">Progres pengerjaan</h2>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <Panel compact title="Progres pengerjaan">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[...perRombel].sort().map(([r, p]) => (
-            <div key={r} className="rounded-lg border p-3">
-              <p className="text-sm font-medium">{r}</p>
-              <p className="text-xs text-muted-foreground">{p.sudah} dari {p.total} siswa sudah punya profil</p>
-              <div className="mt-2 h-1.5 rounded bg-muted"><div className="h-full rounded bg-primary" style={{ width: `${(p.sudah / Math.max(1, p.total)) * 100}%` }} /></div>
+            <div key={r} className="rounded-xl border border-border/80 bg-muted/20 p-3">
+              <p className="text-sm font-semibold text-foreground">{r}</p>
+              <p className="text-xs text-muted-foreground tabular-nums">{p.sudah} dari {p.total} siswa sudah punya profil</p>
+              <div className="mt-2 h-1.5 rounded-full bg-muted overflow-hidden"><div className="h-full rounded-full bg-primary" style={{ width: `${(p.sudah / Math.max(1, p.total)) * 100}%` }} /></div>
             </div>
           ))}
         </div>
-      </section>
+      </Panel>
 
       <section className="grid gap-4 lg:grid-cols-[1fr_380px]">
-        <div className="overflow-x-auto rounded-lg border">
+        <div tabIndex={0} role="region" aria-label="Tabel profil minat RIASEC siswa" className="overflow-x-auto rounded-2xl border border-border bg-card shadow-2xs">
           <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-xs"><tr>
-              <th className="p-2">Nama</th><th className="p-2">Rombel</th><th className="p-2">Kode</th><th className="p-2">Kelengkapan</th><th className="p-2">Minat berubah</th>
+            <thead className="bg-muted/60 text-left text-xs uppercase tracking-wide text-muted-foreground"><tr>
+              <th className="p-2.5">Nama</th><th className="p-2.5">Rombel</th><th className="p-2.5">Kode</th><th className="p-2.5">Kelengkapan</th><th className="p-2.5">Minat berubah</th>
             </tr></thead>
             <tbody>
               {terlihat.map((b) => (
-                <tr key={b.siswaId} onClick={() => setDipilih(b.siswaId)} className={`cursor-pointer border-t hover:bg-muted/40 ${dipilih === b.siswaId ? "bg-muted" : ""}`}>
-                  <td className="p-2">{b.nama}</td><td className="p-2">{b.rombel}</td>
-                  <td className="p-2 font-semibold">{b.kodeRiasec ?? "—"}{b.profilDatar && <span className="ml-1 text-xs font-normal text-amber-700">datar</span>}</td>
-                  <td className="p-2">{b.kelengkapanTes}</td><td className="p-2">{b.hurufPertamaBerubah == null ? "—" : b.hurufPertamaBerubah ? "Ya" : "Tidak"}</td>
+                <tr key={b.siswaId} onClick={() => setDipilih(b.siswaId)} className={`cursor-pointer border-t border-border/70 hover:bg-muted/40 transition-colors ${dipilih === b.siswaId ? "bg-muted/60 font-medium" : ""}`}>
+                  <td className="p-2.5">{b.nama}</td><td className="p-2.5 text-muted-foreground">{b.rombel}</td>
+                  <td className="p-2.5 font-semibold">{b.kodeRiasec ?? "—"}{b.profilDatar && <span className="ml-1.5 text-xs font-normal text-amber-700 dark:text-amber-300">datar</span>}</td>
+                  <td className="p-2.5">{b.kelengkapanTes}</td><td className="p-2.5">{b.hurufPertamaBerubah == null ? "—" : b.hurufPertamaBerubah ? "Ya" : "Tidak"}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <aside className="rounded-lg border p-4">
+        <aside className="rounded-2xl border border-border/80 bg-card/95 p-4 shadow-2xs">
           {dipilih && hasilDipilih.length ? <ProfilIndividu hasil={hasilDipilih} nama={terlihat.find((b) => b.siswaId === dipilih)?.nama ?? ""} />
             : <p className="text-sm text-muted-foreground">Pilih siswa di tabel untuk melihat riwayat profil minatnya.</p>}
         </aside>
@@ -199,34 +201,43 @@ function PanelImpor({ siswa }: { siswa: { siswaId: string; nisn: string }[] }) {
   }
 
   return (
-    <section className="rounded-lg border p-4">
-      <h2 className="text-lg font-semibold">Impor hasil psikotes / RIASEC lembaga</h2>
-      <p className="mb-3 text-sm text-muted-foreground">Unggah Excel/CSV dari lembaga psikologi. Kolom selain NISN dan skor RIASEC disimpan sebagai data psikotes umum (hanya terlihat Guru BK).</p>
-      <input type="file" accept=".xlsx,.xls,.csv" onChange={(e) => e.target.files?.[0] && baca(e.target.files[0])} className="text-sm" />
+    <Panel compact title="Impor hasil psikotes / RIASEC lembaga" description="Unggah Excel/CSV dari lembaga psikologi. Kolom selain NISN dan skor RIASEC disimpan sebagai data psikotes umum (hanya terlihat Guru BK).">
+      <div className="flex flex-wrap items-center gap-3">
+        <label htmlFor="riasec-import-file" className="shrink-0 text-xs font-medium text-foreground">
+          File Psikotes:
+        </label>
+        <input
+          id="riasec-import-file"
+          type="file"
+          accept=".xlsx,.xls,.csv"
+          onChange={(e) => e.target.files?.[0] && baca(e.target.files[0])}
+          className="block h-10 w-full sm:w-auto sm:min-w-[230px] sm:max-w-xs cursor-pointer rounded-lg border border-input bg-background p-1 text-xs sm:text-sm text-muted-foreground transition-colors hover:border-border file:mr-3 file:h-full file:cursor-pointer file:rounded-md file:border-0 file:bg-muted file:px-3 file:text-xs file:font-semibold file:text-foreground hover:file:bg-muted/80"
+        />
+      </div>
       {kolom.length > 0 && (
         <div className="mt-3 space-y-3">
           <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
             {(["nisn", ...TIPE] as const).map((k) => (
               <label key={k} className="space-y-1"><span className="block text-xs text-muted-foreground">Kolom {k === "nisn" ? "NISN" : k}</span>
-                <select value={peta[k] ?? ""} onChange={(e) => setPeta({ ...peta, [k]: e.target.value })} className="w-full rounded-md border bg-background px-2 py-1.5">
+                <select value={peta[k] ?? ""} onChange={(e) => setPeta({ ...peta, [k]: e.target.value })} className="h-9 w-full rounded-lg border border-input bg-card px-2 text-sm">
                   <option value="">—</option>{kolom.map((c) => <option key={c}>{c}</option>)}</select></label>
             ))}
             <label className="space-y-1"><span className="block text-xs text-muted-foreground">Skor maksimum di berkas</span>
-              <input type="number" value={peta.skala} onChange={(e) => setPeta({ ...peta, skala: Number(e.target.value) || 100 })} className="w-full rounded-md border bg-background px-2 py-1.5" /></label>
+              <input type="number" value={peta.skala} onChange={(e) => setPeta({ ...peta, skala: Number(e.target.value) || 100 })} className="h-9 w-full rounded-lg border border-input bg-card px-2 text-sm tabular-nums" /></label>
             <label className="space-y-1"><span className="block text-xs text-muted-foreground">Diambil saat kelas</span>
-              <select value={peta.tingkat} onChange={(e) => setPeta({ ...peta, tingkat: e.target.value as "X" })} className="w-full rounded-md border bg-background px-2 py-1.5">
+              <select value={peta.tingkat} onChange={(e) => setPeta({ ...peta, tingkat: e.target.value as "X" })} className="h-9 w-full rounded-lg border border-input bg-card px-2 text-sm">
                 <option>X</option><option>XI</option><option>XII</option></select></label>
             <label className="space-y-1"><span className="block text-xs text-muted-foreground">Nama lembaga</span>
-              <input value={peta.lembaga} onChange={(e) => setPeta({ ...peta, lembaga: e.target.value })} className="w-full rounded-md border bg-background px-2 py-1.5" /></label>
+              <input value={peta.lembaga} onChange={(e) => setPeta({ ...peta, lembaga: e.target.value })} className="h-9 w-full rounded-lg border border-input bg-card px-2 text-sm" /></label>
           </div>
           <p className="text-sm">{rows.length} baris terbaca · {rows.length - gagal.length} cocok dengan NISN siswa · {gagal.length} akan ditolak</p>
           <div className="overflow-x-auto"><table className="text-xs"><thead><tr>{kolom.map((c) => <th key={c} className="border px-2 py-1">{c}</th>)}</tr></thead>
             <tbody>{rows.slice(0, 5).map((r, i) => <tr key={i}>{kolom.map((c) => <td key={c} className="border px-2 py-1">{String(r[c])}</td>)}</tr>)}</tbody></table></div>
-          <button disabled={!lengkap} onClick={simpan} className="rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground disabled:opacity-40">Simpan hasil impor</button>
+          <button type="button" disabled={!lengkap} onClick={simpan} className="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground disabled:opacity-40">Simpan hasil impor</button>
           {status && <p className="text-sm">{status}</p>}
         </div>
       )}
-    </section>
+    </Panel>
   );
 }
 

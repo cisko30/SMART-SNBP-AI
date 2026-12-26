@@ -249,10 +249,19 @@ export function AppShell({ children }: { children: ReactNode }) {
     return unsub;
   }, []);
 
-  // Tutup drawer saat rute berubah (navigasi berhasil)
+  // Tutup drawer saat rute berubah atau tombol Escape ditekan
   useEffect(() => {
     setDrawerOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDrawerOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [drawerOpen]);
 
   // Inisialisasi Sinkronisasi Real-Time Firebase Cloud Firestore
   useEffect(() => {
@@ -357,7 +366,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const defaultRoute = session?.role === "siswa" ? "/nilai" : "/";
 
   // Sidebar content yang dipakai ulang di desktop & mobile drawer
-  const SidebarContent = ({ onClose }: { onClose?: () => void }) => (
+  const SidebarContent = ({ onClose, navLabel }: { onClose?: () => void; navLabel: string }) => (
     <>
       {/* Brand + tombol close (hanya di mobile drawer) */}
       <div className="flex items-center justify-between">
@@ -366,8 +375,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           <button
             type="button"
             onClick={onClose}
-            className="flex size-8 items-center justify-center rounded-xl text-muted-foreground hover:bg-sidebar-accent/70 hover:text-foreground transition-colors"
-            aria-label="Tutup menu"
+            className="flex size-9 items-center justify-center rounded-xl text-muted-foreground hover:bg-sidebar-accent/70 hover:text-foreground transition-colors"
+            aria-label="Tutup menu navigasi"
           >
             <X className="size-5" />
           </button>
@@ -375,22 +384,22 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
 
       {/* Daftar Menu Navigasi dengan Kategori & Custom Scrollbar Halus */}
-      <nav className="mt-4 flex flex-1 flex-col gap-4 overflow-y-auto custom-scrollbar pr-1">
+      <nav aria-label={navLabel} className="mt-4 flex flex-1 flex-col gap-4 overflow-y-auto custom-scrollbar pr-1">
         {session?.role === "siswa" && (
           <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-300">
-            <span className="flex size-6 items-center justify-center rounded-lg bg-emerald-600 text-white text-[11px] font-bold">
-              🎓
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white">
+              <GraduationCap className="size-3.5" aria-hidden="true" />
             </span>
             <div className="min-w-0">
               <p className="font-semibold leading-tight truncate">Portal Siswa</p>
-              <p className="text-[10px] text-muted-foreground truncate">{session?.kelas}</p>
+              <p className="text-[11px] text-muted-foreground truncate">{session?.kelas}</p>
             </div>
           </div>
         )}
 
         {visibleCategories.map((cat) => (
           <div key={cat.header} className="space-y-1">
-            <p className="px-3 text-[10px] font-bold tracking-wider text-muted-foreground/80 uppercase">
+            <p className="px-3 text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
               {cat.header}
             </p>
             <div className="space-y-0.5">
@@ -406,22 +415,22 @@ export function AppShell({ children }: { children: ReactNode }) {
                     preload="intent"
                     onClick={onClose}
                     className={cn(
-                      "group relative flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium transition-all duration-150",
+                      "group relative flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium transition-colors duration-150",
                       active
                         ? "bg-gradient-to-r from-emerald-600 to-emerald-700 text-white font-semibold shadow-xs shadow-emerald-700/20"
-                        : "text-sidebar-foreground/75 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground",
+                        : "text-sidebar-foreground/80 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground",
                     )}
                   >
                     <item.icon
                       className={cn(
-                        "size-4 shrink-0 transition-transform duration-150 group-hover:scale-110",
+                        "size-4 shrink-0 transition-colors duration-150",
                         active ? "text-white" : "text-muted-foreground group-hover:text-foreground",
                       )}
                     />
                     <span className="truncate">{item.label}</span>
 
                     {item.badge && !active && (
-                      <span className="ml-auto rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700 dark:text-emerald-300">
+                      <span className="ml-auto rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
                         {item.badge}
                       </span>
                     )}
@@ -463,30 +472,30 @@ export function AppShell({ children }: { children: ReactNode }) {
                 >
                   {liveNama}
                 </p>
-                <p className="truncate text-[10px] text-muted-foreground mt-0.5">
+                <p className="truncate text-[11px] text-muted-foreground mt-0.5">
                   {session.role === "admin_bk" && "Guru BK / Koordinator"}
                   {session.role === "wali_kelas" && `Wali Kelas · ${session.kelas || ""}`}
                   {session.role === "siswa" && `Siswa · ${session.kelas || ""}`}
                 </p>
                 {(liveNip || session.nis) && (
-                  <p className="truncate text-[9.5px] font-mono text-muted-foreground/75">
+                  <p className="truncate text-[11px] font-mono text-muted-foreground/85">
                     {session.role === "siswa" ? `NIS: ${session.nis}` : `NIP: ${liveNip}`}
                   </p>
                 )}
               </div>
             </div>
 
-            <div className="mt-2.5 border-t border-border/60 pt-2 space-y-2 text-[10.5px]">
+            <div className="mt-2.5 border-t border-border/60 pt-2 space-y-2 text-[11px]">
               <div className="flex items-center justify-between gap-2">
                 <span
                   className={cn(
-                    "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9.5px] font-bold tracking-tight",
+                    "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold tracking-tight",
                     session.role === "admin_bk" && "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300",
                     session.role === "wali_kelas" && "bg-sky-500/15 text-sky-800 dark:text-sky-300",
                     session.role === "siswa" && "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300",
                   )}
                 >
-                  <span className="size-1 rounded-full bg-current animate-pulse" />
+                  <span className="size-1.5 rounded-full bg-current" />
                   {session.role === "admin_bk"
                     ? "Admin BK"
                     : session.role === "wali_kelas"
@@ -543,8 +552,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <p className="truncate text-xs font-bold text-foreground leading-tight">
                   Tampilan Publik
                 </p>
-                <p className="truncate text-[10px] text-muted-foreground mt-0.5">
-                  Masuk untuk kelola data & prediksi
+                <p className="truncate text-[11px] text-muted-foreground mt-0.5">
+                  Masuk untuk kelola data &amp; prediksi
                 </p>
               </div>
             </div>
@@ -559,7 +568,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         )}
 
-        <p className="mt-2 text-center text-[10px] text-muted-foreground/70">
+        <p className="mt-2 text-center text-[11px] text-muted-foreground">
           TP {profil.tahunPelajaran} · Semester {profil.semester}
         </p>
       </div>
@@ -567,13 +576,17 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className="min-h-screen md:flex print:block print:min-h-0 bg-background text-foreground antialiased selection:bg-emerald-500/20">
+    <div className="min-h-dvh md:flex print:block print:min-h-0 bg-background text-foreground antialiased selection:bg-emerald-500/20">
+      <a href="#main-content" className="visually-hidden skip-link print:hidden">
+        Lewati ke konten utama
+      </a>
+
       {/* ============================================================== */}
       {/* MOBILE DRAWER OVERLAY                                          */}
       {/* ============================================================== */}
       {drawerOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm md:hidden"
+          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs md:hidden"
           onClick={() => setDrawerOpen(false)}
           aria-hidden="true"
         />
@@ -583,20 +596,23 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* MOBILE DRAWER SIDEBAR (slide-in dari kiri)                     */}
       {/* ============================================================== */}
       <aside
+        id="mobile-nav-drawer"
+        aria-label="Menu navigasi mobile"
+        aria-hidden={!drawerOpen || undefined}
+        {...(!drawerOpen ? ({ inert: "" } as Record<string, unknown>) : {})}
         className={cn(
-          "fixed left-0 top-0 z-50 flex h-full w-72 flex-col border-r border-sidebar-border/70 bg-sidebar/98 p-3.5 backdrop-blur-2xl transition-transform duration-300 ease-in-out md:hidden print:hidden",
+          "fixed left-0 top-0 z-50 flex h-full w-72 flex-col border-r border-sidebar-border/70 bg-sidebar/98 p-3.5 backdrop-blur-md transition-transform duration-250 ease-out md:hidden print:hidden",
           drawerOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full",
         )}
-        aria-label="Menu navigasi"
       >
-        <SidebarContent onClose={() => setDrawerOpen(false)} />
+        <SidebarContent onClose={() => setDrawerOpen(false)} navLabel="Navigasi mobile" />
       </aside>
 
       {/* ============================================================== */}
       {/* SIDEBAR MODERN DESKTOP                                         */}
       {/* ============================================================== */}
-      <aside className="sticky top-0 z-30 hidden h-screen w-64 shrink-0 flex-col border-r border-sidebar-border/70 bg-sidebar/95 p-3.5 backdrop-blur-2xl md:flex lg:w-72 print:hidden">
-        <SidebarContent />
+      <aside className="sticky top-0 z-30 hidden h-dvh w-64 shrink-0 flex-col border-r border-sidebar-border/70 bg-sidebar/95 p-3.5 backdrop-blur-md md:flex lg:w-72 print:hidden">
+        <SidebarContent navLabel="Navigasi utama" />
       </aside>
 
       {/* ============================================================== */}
@@ -604,13 +620,15 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* ============================================================== */}
       <div className="flex min-w-0 flex-1 flex-col print:block">
         {/* Header Mobile: hanya tampil di layar kecil */}
-        <header className="sticky top-0 z-20 border-b border-border/70 bg-background/90 backdrop-blur-xl md:hidden print:hidden">
+        <header className="sticky top-0 z-20 border-b border-border/70 bg-background/92 backdrop-blur-md md:hidden print:hidden">
           <div className="flex items-center gap-2 px-3 py-2.5">
             {/* Tombol hamburger untuk membuka drawer sidebar */}
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="flex size-9 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted/70 hover:text-foreground transition-colors"
+              aria-expanded={drawerOpen}
+              aria-controls="mobile-nav-drawer"
+              className="flex size-10 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted/70 hover:text-foreground transition-colors"
               aria-label="Buka menu navigasi"
             >
               <Menu className="size-5" />
@@ -627,7 +645,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <p className="max-w-[100px] truncate text-[11px] font-semibold leading-tight text-foreground">
                     {liveNama.split(" ")[0]}
                   </p>
-                  <span className="block text-[9px] text-muted-foreground">
+                  <span className="block text-[11px] text-muted-foreground">
                     {session.role === "admin_bk"
                       ? "Admin BK"
                       : session.role === "wali_kelas"
@@ -639,8 +657,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                   variant="ghost"
                   size="sm"
                   onClick={() => logout()}
-                  className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
+                  className="h-9 w-9 p-0 text-muted-foreground hover:text-destructive"
                   title="Keluar"
+                  aria-label="Keluar dari akun"
                 >
                   <LogOut className="size-4" />
                 </Button>
@@ -674,23 +693,23 @@ export function AppShell({ children }: { children: ReactNode }) {
         </header>
 
         {/* Desktop Top Header Bar (Breadcrumb + Realtime Sync Indicator) */}
-        <header className="sticky top-0 z-20 hidden border-b border-border/70 bg-background/80 px-6 py-3 backdrop-blur-xl md:flex md:items-center md:justify-between print:hidden">
-          <div className="flex items-center gap-2 text-xs">
+        <header className="sticky top-0 z-20 hidden border-b border-border/70 bg-background/90 px-6 py-3 backdrop-blur-md md:flex md:items-center md:justify-between print:hidden">
+          <div className="flex items-center gap-2 text-xs min-w-0">
             {(() => {
               const currentItem = ALL_NAV_FLAT.find((item) =>
                 item.to === "/" ? pathname === "/" : pathname.startsWith(item.to),
               );
               return currentItem ? (
-                <div className="flex items-center gap-2.5">
-                  <span className="flex size-7 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-800 dark:text-emerald-300">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-800 dark:text-emerald-300">
                     <currentItem.icon className="size-4" />
                   </span>
-                  <span className="font-semibold text-foreground text-sm">{currentItem.label}</span>
+                  <span className="truncate font-semibold text-foreground text-sm">{currentItem.label}</span>
                 </div>
               ) : null;
             })()}
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 shrink-0">
             <SyncStatusBadge />
             {!session && (
               <Link
@@ -704,7 +723,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1500px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8 print:m-0 print:p-0 print:max-w-none print:w-full">
+        <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-[1500px] flex-1 px-4 py-6 outline-none sm:px-6 lg:px-8 lg:py-8 print:m-0 print:p-0 print:max-w-none print:w-full">
           {pageContent}
         </main>
 

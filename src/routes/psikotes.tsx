@@ -340,17 +340,20 @@ function HalamanPsikotes() {
               </form>
             </Panel>
 
-            <Panel title="Impor Massal Excel/CSV Psikotes">
+            <Panel compact title="Impor Massal Excel/CSV Psikotes" description="Unggah berkas Excel lembaga psikologi (.xlsx, .xls, .csv) berisi kolom NISN, Kategori IQ / Skor IQ, Bakat, dan Gaya Belajar (V/A/K).">
               <div className="space-y-3 text-sm">
-                <p className="text-xs text-muted-foreground">
-                  Unggah berkas Excel lembaga psikologi berisi kolom NISN, Kategori IQ / Skor IQ, Bakat, dan Gaya Belajar (V/A/K).
-                </p>
-                <input
-                  type="file"
-                  accept=".xlsx,.xls,.csv"
-                  onChange={(e) => e.target.files?.[0] && bacaExcel(e.target.files[0])}
-                  className="text-xs"
-                />
+                <div className="flex flex-wrap items-center gap-3">
+                  <label htmlFor="psikotes-import-file" className="shrink-0 text-xs font-medium text-foreground">
+                    File Psikotes:
+                  </label>
+                  <input
+                    id="psikotes-import-file"
+                    type="file"
+                    accept=".xlsx,.xls,.csv"
+                    onChange={(e) => e.target.files?.[0] && bacaExcel(e.target.files[0])}
+                    className="block h-10 w-full sm:w-auto sm:min-w-[230px] sm:max-w-xs cursor-pointer rounded-lg border border-input bg-background p-1 text-xs sm:text-sm text-muted-foreground transition-colors hover:border-border file:mr-3 file:h-full file:cursor-pointer file:rounded-md file:border-0 file:bg-muted file:px-3 file:text-xs file:font-semibold file:text-foreground hover:file:bg-muted/80"
+                  />
+                </div>
                 {impCols.length > 0 && (
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     {[

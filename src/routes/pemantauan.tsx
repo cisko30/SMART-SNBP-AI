@@ -3,7 +3,9 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
 import { Timestamp } from "firebase/firestore";
+import { Search } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { PageHeader } from "@/components/kit";
 import {
   PRODI_LIST,
   PTN_LIST,
@@ -162,13 +164,17 @@ export function KontenPemantauan({
               Hapus semua
             </button>
           </div>
-          <input
-            type="search"
-            placeholder="Cari nama, NIS, NISN, PTN/Prodi"
-            value={filter.q ?? ""}
-            onChange={(e) => upd({ q: e.target.value || undefined })}
-            className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-          />
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              type="search"
+              aria-label="Cari siswa, NIS, NISN, atau PTN/Prodi"
+              placeholder="Cari nama, NIS, NISN, PTN/Prodi"
+              value={filter.q ?? ""}
+              onChange={(e) => upd({ q: e.target.value || undefined })}
+              className="h-9 w-full rounded-lg border border-input bg-card pl-9 pr-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring/40"
+            />
+          </div>
           <Grup judul="Kelas & ruang" buka>
             <MultiPilih label="Angkatan" opsi={opsi((b) => b.angkatan)} nilai={filter.angkatan} onChange={(v) => upd({ angkatan: v })} />
             <MultiPilih label="Tingkat" opsi={["X", "XI", "XII"]} nilai={filter.tingkat} onChange={(v) => upd({ tingkat: v })} />
@@ -235,34 +241,40 @@ export function KontenPemantauan({
         </aside>
 
         <div className="min-w-0 flex-1 space-y-4">
-          <header className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h1 className="text-2xl font-semibold">Ruang Pemantauan Terpadu</h1>
-              <p className="text-xs text-muted-foreground">
-                Tersinkron real-time dengan Rapor, TKA, Try Out, Prestasi, SP, Target PTN 1 &amp; 2, RIASEC, Konseling, dan Seleksi.
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              {isBK && (
-                <Link to="/riasec/riset" className="rounded-md border px-3 py-1.5 text-sm hover:bg-muted">
-                  Buka Riset RIASEC
-                </Link>
-              )}
-              <div className="flex gap-1 rounded-md border p-0.5 text-sm" role="tablist">
-                {(["tabel", "kanban"] as const).map((t) => (
-                  <button
-                    key={t}
-                    role="tab"
-                    aria-selected={tampilan === t}
-                    onClick={() => setTampilan(t)}
-                    className={`rounded px-3 py-1 capitalize ${tampilan === t ? "bg-muted font-medium" : ""}`}
+          <PageHeader
+            title="Ruang Pemantauan Terpadu"
+            description="Tersinkron real-time dengan Rapor, TKA, Try Out, Prestasi, SP, Target PTN 1 & 2, RIASEC, Konseling, dan Seleksi."
+            badge="Pemantauan v3"
+            className="mb-2 pb-3"
+            actions={
+              <div className="flex flex-wrap items-center gap-2">
+                {isBK && (
+                  <Link
+                    to="/riasec/riset"
+                    className="inline-flex h-8 items-center rounded-lg border border-input bg-card px-3 text-xs font-medium text-foreground hover:bg-muted transition-colors"
                   >
-                    {t}
-                  </button>
-                ))}
+                    Buka Riset RIASEC
+                  </Link>
+                )}
+                <div className="flex gap-1 rounded-lg border border-border bg-muted/40 p-0.5 text-xs" role="tablist">
+                  {(["tabel", "kanban"] as const).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      role="tab"
+                      aria-selected={tampilan === t}
+                      onClick={() => setTampilan(t)}
+                      className={`rounded-md px-3 py-1.5 capitalize font-medium transition-colors ${
+                        tampilan === t ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-          </header>
+            }
+          />
 
           <div className="flex flex-wrap gap-2 text-sm">
             {RUANG_BAWAAN.map((r) => (
@@ -389,8 +401,8 @@ export function KontenPemantauan({
 
 function Grup({ judul, buka, children }: { judul: string; buka?: boolean; children: React.ReactNode }) {
   return (
-    <details open={buka} className="rounded-lg border p-3">
-      <summary className="cursor-pointer text-sm font-medium">{judul}</summary>
+    <details open={buka} className="rounded-xl border border-border/80 bg-card/95 p-3 shadow-2xs">
+      <summary className="cursor-pointer text-sm font-semibold text-foreground">{judul}</summary>
       <div className="mt-3 space-y-3">{children}</div>
     </details>
   );
@@ -402,9 +414,9 @@ function Rentang({ label, min, max, onChange }: { label: string; min?: number; m
     <fieldset>
       <legend className="text-xs font-medium text-muted-foreground">{label}</legend>
       <div className="mt-1 flex items-center gap-1">
-        <input type="number" aria-label={`${label} minimum`} placeholder="min" value={min ?? ""} onChange={(e) => onChange(n(e.target.value), max)} className="w-full rounded-md border bg-background px-2 py-1 text-sm" />
+        <input type="number" aria-label={`${label} minimum`} placeholder="min" value={min ?? ""} onChange={(e) => onChange(n(e.target.value), max)} className="w-full rounded-md border border-input bg-card px-2 py-1 text-sm tabular-nums" />
         <span className="text-muted-foreground">–</span>
-        <input type="number" aria-label={`${label} maksimum`} placeholder="maks" value={max ?? ""} onChange={(e) => onChange(min, n(e.target.value))} className="w-full rounded-md border bg-background px-2 py-1 text-sm" />
+        <input type="number" aria-label={`${label} maksimum`} placeholder="maks" value={max ?? ""} onChange={(e) => onChange(min, n(e.target.value))} className="w-full rounded-md border border-input bg-card px-2 py-1 text-sm tabular-nums" />
       </div>
     </fieldset>
   );
@@ -412,18 +424,18 @@ function Rentang({ label, min, max, onChange }: { label: string; min?: number; m
 
 function Stat({ label, nilai, sub }: { label: string; nilai: string; sub?: string }) {
   return (
-    <div className="rounded-lg border p-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="text-xl font-semibold">{nilai}</p>
+    <div className="rounded-2xl border border-border/80 bg-card/95 p-3.5 shadow-2xs">
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="mt-1 font-display text-xl font-bold tabular-nums text-foreground">{nilai}</p>
       {sub && <p className="mt-0.5 text-[11px] text-muted-foreground">{sub}</p>}
     </div>
   );
 }
 
 const WARNA_RISIKO = {
-  Rendah: "bg-emerald-100 text-emerald-900",
-  Sedang: "bg-amber-100 text-amber-900",
-  Tinggi: "bg-red-100 text-red-900",
+  Rendah: "bg-emerald-500/15 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200",
+  Sedang: "bg-amber-500/15 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200",
+  Tinggi: "bg-rose-500/15 text-rose-800 dark:bg-rose-500/20 dark:text-rose-200",
 } as const;
 
 function TabelSiswa({
@@ -448,7 +460,7 @@ function TabelSiswa({
   };
 
   return (
-    <div className="max-h-[70vh] overflow-auto rounded-lg border bg-background shadow-2xs">
+    <div tabIndex={0} role="region" aria-label="Tabel ruang pemantauan siswa" className="max-h-[70vh] overflow-auto rounded-2xl border border-border bg-card shadow-2xs">
       <table className="w-full min-w-[980px] text-sm">
           <thead className="sticky top-0 z-20 bg-muted text-left text-xs shadow-[0_1px_0_0_var(--border)]">
             <tr>
@@ -512,13 +524,13 @@ function TabelSiswa({
                         title={LABEL_SUBKELOMPOK[r.subKelompok]}
                         className={`inline-block rounded px-1.5 py-0.5 text-[11px] font-semibold ${
                           r.subKelompok === "A"
-                            ? "bg-emerald-100 text-emerald-900"
+                            ? "bg-emerald-500/15 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200"
                             : r.subKelompok === "B2"
-                              ? "bg-rose-100 text-rose-900"
+                              ? "bg-rose-500/15 text-rose-800 dark:bg-rose-500/20 dark:text-rose-200"
                               : r.subKelompok === "B3"
-                                ? "bg-orange-100 text-orange-900"
+                                ? "bg-orange-500/15 text-orange-800 dark:bg-orange-500/20 dark:text-orange-200"
                                 : r.subKelompok === "B1"
-                                  ? "bg-amber-100 text-amber-900"
+                                  ? "bg-amber-500/15 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200"
                                   : "bg-muted text-muted-foreground"
                         }`}
                       >
@@ -604,12 +616,12 @@ function TabelSiswa({
                       {r.risiko.tingkat} ({r.risiko.skor})
                     </span>
                     {!isBK && r.dalamPendampinganBK && (
-                      <span className="mt-0.5 block rounded bg-sky-100 px-1 py-0.5 text-[10px] text-sky-900">
+                      <span className="mt-0.5 block rounded bg-sky-500/15 px-1.5 py-0.5 text-[10.5px] font-medium text-sky-800 dark:text-sky-200">
                         Dalam Pendampingan BK
                       </span>
                     )}
                     {isBK && r.careFlags && r.careFlags.length > 0 && (
-                      <span className="mt-0.5 block rounded bg-rose-100 px-1 py-0.5 text-[10px] text-rose-900">
+                      <span className="mt-0.5 block rounded bg-rose-500/15 px-1.5 py-0.5 text-[10.5px] font-medium text-rose-800 dark:text-rose-200">
                         Care: {r.careFlags.join(", ")}
                       </span>
                     )}

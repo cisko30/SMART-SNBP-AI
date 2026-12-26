@@ -201,9 +201,11 @@ function DaftarSiswa() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const rekap = useMemo(() => getRekap(persen), [persen, siswaVersion]);
   const kelasList = useMemo(() => {
-    const dariWali = getDaftarWaliKelas().map((w) => w.kelas);
-    const dariSiswa = SISWA.map((s) => s.kelas);
-    const set = new Set([...dariWali, ...dariSiswa]);
+    const sumberKelas =
+      jurusan === "Semua"
+        ? [...getDaftarWaliKelas().map((w) => w.kelas), ...SISWA.map((s) => s.kelas)]
+        : SISWA.filter((s) => s.jurusan === jurusan).map((s) => s.kelas);
+    const set = new Set(sumberKelas);
     const order = ["XII IPA 1", "XII IPA 3", "XII IPS 2", "XII IPS 4"];
     return Array.from(set).sort((a, b) => {
       const ia = order.indexOf(a);
@@ -213,7 +215,7 @@ function DaftarSiswa() {
       if (ib !== -1) return 1;
       return a.localeCompare(b);
     });
-  }, [siswaVersion]);
+  }, [siswaVersion, jurusan]);
   const waliList = useMemo(() => [...new Set(SISWA.map((s) => s.waliKelas))], [siswaVersion]);
   const jumlahTerhapus = getJumlahSiswaTerhapus();
 
@@ -428,59 +430,83 @@ function DaftarSiswa() {
       )}
 
       {/* Filter & Pencarian */}
-      <Panel className="mb-5">
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
-          <div className="relative xl:col-span-2">
-            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Cari nama / NIS / NISN"
-              className="pl-9"
+      <Panel compact className="mb-5">
+        <search aria-label="Filter dan pencarian data siswa">
+          <div className="grid items-end gap-3 md:grid-cols-2 xl:grid-cols-6">
+            <label className="block xl:col-span-2">
+              <span className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                Cari Siswa
+              </span>
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  type="search"
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  placeholder="Cari nama / NIS / NISN..."
+                  className="bg-card pl-9"
+                />
+              </div>
+            </label>
+            <Select
+              value={jurusan}
+              onChange={(nextJurusan) => {
+                setJurusan(nextJurusan);
+                if (nextJurusan !== "Semua" && kelas !== "Semua") {
+                  const allowed = new Set(SISWA.filter((s) => s.jurusan === nextJurusan).map((s) => s.kelas));
+                  if (!allowed.has(kelas)) setKelas("Semua");
+                }
+              }}
+              options={["Semua", "IPA", "IPS"]}
+              label="Jurusan"
+            />
+            <Select value={kelas} onChange={setKelas} options={["Semua", ...kelasList]} label="Kelas" />
+            <Select value={wali} onChange={setWali} options={["Semua", ...waliList]} label="Wali Kelas" />
+            <Select
+              value={status}
+              onChange={setStatus}
+              options={["Semua", "Eligible", "Cadangan", "Belum Eligible", "Diskualifikasi (Ada SP)"]}
+              label="Status"
             />
           </div>
-          <Select value={jurusan} onChange={setJurusan} options={["Semua", "IPA", "IPS"]} label="Jurusan" />
-          <Select value={kelas} onChange={setKelas} options={["Semua", ...kelasList]} label="Kelas" />
-          <Select value={wali} onChange={setWali} options={["Semua", ...waliList]} label="Wali Kelas" />
-          <Select
-            value={status}
-            onChange={setStatus}
-            options={["Semua", "Eligible", "Cadangan", "Belum Eligible", "Diskualifikasi (Ada SP)"]}
-            label="Status"
-          />
-        </div>
-        <div className="mt-3 flex flex-wrap items-center gap-4">
-          <label className="flex items-center gap-2 text-xs text-muted-foreground">
-            Urutkan
-            <select
-              value={sort}
-              onChange={(e) => setSort(e.target.value as typeof sort)}
-              className="rounded-lg border border-input bg-card px-2 py-1.5 text-xs text-foreground"
-            >
-              <option value="rank">Ranking sekolah</option>
-              <option value="nama">Nama A-Z</option>
-              <option value="trend">Kenaikan nilai</option>
-            </select>
-          </label>
-          <label className="flex items-center gap-2 text-xs text-muted-foreground">
-            Kuota eligible
-            <input
-              type="range"
-              min={10}
-              max={75}
-              step={5}
-              value={persen}
-              onChange={(e) => setPersen(Number(e.target.value))}
-              className="w-28 accent-[var(--color-primary)]"
-            />
-            <span className="font-semibold text-primary">{persen}%</span>
-          </label>
+        </search>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-4 border-t border-border/50 pt-3">
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              <span>Urutkan</span>
+              <select
+                value={sort}
+                onChange={(e) => setSort(e.target.value as typeof sort)}
+                className="h-8 rounded-lg border border-input bg-card px-2.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring/40"
+              >
+                <option value="rank">Ranking sekolah</option>
+                <option value="nama">Nama A-Z</option>
+                <option value="trend">Kenaikan nilai</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              <span>Kuota eligible</span>
+              <input
+                type="range"
+                min={10}
+                max={75}
+                step={5}
+                value={persen}
+                onChange={(e) => setPersen(Number(e.target.value))}
+                className="w-28 accent-[var(--color-primary)]"
+              />
+              <span className="font-semibold tabular-nums text-primary">{persen}%</span>
+            </label>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Menampilkan <b className="tabular-nums text-foreground">{rows.length}</b> siswa
+          </p>
         </div>
       </Panel>
 
       {/* Tabel Data Siswa dengan Aksi Hapus */}
       <Panel>
-        <div className="overflow-auto rounded-xl border border-border">
+        <div tabIndex={0} role="region" aria-label="Tabel data siswa kelas XII" className="overflow-auto rounded-xl border border-border">
           <table className="w-full min-w-[950px] text-sm">
             <thead className="bg-muted/70">
               <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">

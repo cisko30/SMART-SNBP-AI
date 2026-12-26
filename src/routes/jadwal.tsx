@@ -260,7 +260,7 @@ function HalamanJadwal() {
       </div>
 
       {/* Filter & Pencarian */}
-      <Panel className="mb-5">
+      <Panel compact className="mb-5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap gap-1.5">
             {KATEGORI_TABS.map((tab) => (

@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  ClipboardList,
   Download,
   GraduationCap,
   Pencil,
@@ -214,8 +215,8 @@ function HalamanNilai() {
       {isSiswa && session && (
         <div className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs text-foreground flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="flex size-7 items-center justify-center rounded-lg bg-emerald-600 text-white font-bold text-xs">
-              🎓
+            <span className="flex size-7 items-center justify-center rounded-lg bg-emerald-600 text-white">
+              <GraduationCap className="size-4" aria-hidden="true" />
             </span>
             <div>
               <p className="font-semibold text-emerald-950 dark:text-emerald-200">
@@ -369,18 +370,18 @@ function HalamanNilai() {
       >
         {sem === 5 && !rows.some((r) => Object.keys(r.siswa.nilai[5] ?? {}).length > 0) && (
           <div className="mb-4 flex items-center gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300">
-            <span className="text-base">📋</span>
+            <ClipboardList className="size-4 shrink-0" aria-hidden="true" />
             <span>
               <strong>Nilai Semester 5 Belum Dimasukkan:</strong> Nilai rapor semester 5 masih kosong. Gunakan tombol <strong>Input / Edit Nilai</strong> untuk mengisi langsung atau unggah file rapor di atas.
             </span>
           </div>
         )}
 
-        <div className="overflow-x-auto rounded-xl border border-border/80 shadow-2xs">
+        <div tabIndex={0} role="region" aria-label="Tabel nilai murni per mata pelajaran" className="overflow-x-auto rounded-xl border border-border/80 shadow-2xs">
           <table className="w-full min-w-[1100px] text-sm text-left border-collapse">
-            <thead className="bg-muted/60 backdrop-blur-md">
+            <thead className="bg-muted/95">
               <tr className="border-b border-border text-xs uppercase tracking-wider text-muted-foreground font-semibold">
-                <th className="sticky left-0 z-10 bg-muted/95 backdrop-blur-md px-3.5 py-3 border-r border-border/60">
+                <th className="sticky left-0 z-10 bg-muted/95 px-3.5 py-3 border-r border-border/60">
                   Nama Siswa
                 </th>
                 <th className="px-3 py-3">Kelas</th>

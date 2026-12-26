@@ -178,7 +178,7 @@ function Dashboard() {
         description="Monitoring peluang SNBP, SNBT, dan karier siswa kelas XII."
         badge="SNBP & SNBT"
         actions={
-          <div className="flex items-center gap-3 rounded-xl border border-border/80 bg-card/80 px-4 py-2 shadow-2xs backdrop-blur-md">
+          <div className="flex items-center gap-3 rounded-xl border border-border/80 bg-card/95 px-4 py-2 shadow-2xs">
             <span className="text-xs font-semibold text-muted-foreground">Kuota eligible:</span>
             <input
               type="range"
@@ -402,9 +402,9 @@ function Dashboard() {
           className="xl:col-span-2"
         >
           {showEligible ? (
-            <div className="max-h-96 overflow-auto rounded-xl border border-border">
+            <div tabIndex={0} role="region" aria-label="Daftar top siswa eligible" className="max-h-96 overflow-auto rounded-xl border border-border">
               <table className="w-full text-sm">
-                <thead className="sticky top-0 bg-muted/80 backdrop-blur">
+                <thead className="sticky top-0 bg-muted/95">
                   <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
                     <th className="px-3 py-2">#</th>
                     <th className="px-3 py-2">Nama</th>

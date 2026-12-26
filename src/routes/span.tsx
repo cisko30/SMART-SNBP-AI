@@ -132,7 +132,7 @@ function SPANPage() {
           </Button>
         </div>
 
-        <div className="mt-4 max-h-[55vh] overflow-auto rounded-xl border border-border">
+        <div tabIndex={0} role="region" aria-label="Tabel nilai PDSS SPAN-PTKIN" className="mt-4 max-h-[55vh] overflow-auto rounded-xl border border-border">
           <table className="w-full min-w-[1100px] text-sm">
             <thead className="sticky top-0 z-10 bg-muted/85 backdrop-blur">
               <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">

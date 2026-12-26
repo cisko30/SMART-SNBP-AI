@@ -439,11 +439,12 @@ function HalamanPersiapanSnbt() {
         />
 
         {!isSiswa && (
-          <Panel title="Pilih Siswa">
+          <Panel compact title="Pilih Siswa">
             <select
+              aria-label="Pilih siswa untuk strategi UTBK-SNBT"
               value={siswaId}
               onChange={(e) => setSiswaId(e.target.value)}
-              className="w-full max-w-md rounded-md border bg-background px-3 py-2 text-sm"
+              className="h-9 w-full max-w-md rounded-lg border border-input bg-card px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring/40"
             >
               {rekapAll.map((r) => (
                 <option key={r.siswa.id} value={r.siswa.id}>

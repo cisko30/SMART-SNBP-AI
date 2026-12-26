@@ -85,24 +85,23 @@ export function StatCard({
   return (
     <div
       className={cn(
-        "group relative overflow-hidden rounded-2xl border border-border/80 bg-card/90 p-5 shadow-xs backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-border",
-        toneConfig.glow,
+        "relative overflow-hidden rounded-2xl border border-border/80 bg-card/95 p-5 shadow-2xs transition-colors duration-150 hover:border-border",
       )}
     >
       {/* Top accent line */}
       <div
         className={cn(
-          "absolute top-0 left-0 right-0 h-1 opacity-70 group-hover:opacity-100 transition-opacity",
+          "absolute top-0 left-0 right-0 h-1 opacity-75",
           toneConfig.accent,
         )}
       />
 
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[11px] font-bold uppercase tracking-wider text-muted-foreground/80">
+          <p className="truncate text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
             {label}
           </p>
-          <p className="font-display mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
+          <p className="font-display mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground tabular-nums">
             {value}
           </p>
           {hint ? (
@@ -114,7 +113,7 @@ export function StatCard({
         {icon ? (
           <span
             className={cn(
-              "flex size-11 shrink-0 items-center justify-center rounded-xl border shadow-2xs transition-transform duration-200 group-hover:scale-110",
+              "flex size-10 shrink-0 items-center justify-center rounded-xl border shadow-2xs",
               toneConfig.iconBg,
             )}
           >
@@ -148,7 +147,7 @@ export function Panel({
   return (
     <section
       className={cn(
-        "relative rounded-2xl border border-border/80 bg-card/85 shadow-2xs backdrop-blur-xl transition-all duration-200",
+        "relative rounded-2xl border border-border/80 bg-card/95 shadow-2xs transition-colors duration-150",
         compact ? "p-4" : "p-5 sm:p-6",
         className,
       )}
@@ -166,7 +165,7 @@ export function Panel({
                 {headerIcon}
               </span>
             )}
-            <div>
+            <div className="min-w-0">
               {title ? (
                 <h2 className="text-sm sm:text-base font-bold tracking-tight text-foreground">
                   {title}
@@ -179,7 +178,9 @@ export function Panel({
               ) : null}
             </div>
           </div>
-          {actions && <div className="flex items-center gap-2 shrink-0">{actions}</div>}
+          {actions && (
+            <div className="flex flex-wrap items-center gap-2 max-w-full shrink-0">{actions}</div>
+          )}
         </div>
       )}
       {children}
@@ -226,7 +227,7 @@ export function Pill({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold tracking-tight shadow-2xs",
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-semibold tracking-tight shadow-2xs",
         tones.bg,
       )}
     >

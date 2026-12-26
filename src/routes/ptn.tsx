@@ -670,18 +670,18 @@ function HalamanPTN() {
         <div className="space-y-3">
           {/* Baris Switcher Tahun & Sort */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-3">
-            <div className="flex items-center gap-1.5 bg-muted/60 p-1 rounded-lg border border-border/60">
-              <span className="text-xs font-medium text-muted-foreground px-2 flex items-center gap-1">
-                <Calendar className="size-3.5" /> Tampilan Patokan:
+            <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border/60 bg-muted/60 p-1">
+              <span className="flex items-center gap-1 px-2 text-xs font-medium text-muted-foreground">
+                <Calendar className="size-3.5" aria-hidden="true" /> Tampilan Patokan:
               </span>
               <button
                 type="button"
                 onClick={() => setModeTahun("komparasi")}
                 className={cn(
-                  "px-3 py-1 text-xs font-semibold rounded-md transition-all",
+                  "rounded-md px-3 py-1.5 text-xs font-semibold transition-colors",
                   modeTahun === "komparasi"
-                    ? "bg-primary text-primary-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground hover:bg-background/60",
+                    ? "bg-primary text-primary-foreground shadow-2xs"
+                    : "text-muted-foreground hover:bg-background/70 hover:text-foreground",
                 )}
               >
                 Komparasi 2 Tahun (Lengkap)
@@ -690,10 +690,10 @@ function HalamanPTN() {
                 type="button"
                 onClick={() => setModeTahun("2026")}
                 className={cn(
-                  "px-3 py-1 text-xs font-semibold rounded-md transition-all",
+                  "rounded-md px-3 py-1.5 text-xs font-semibold transition-colors",
                   modeTahun === "2026"
-                    ? "bg-primary text-primary-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground hover:bg-background/60",
+                    ? "bg-primary text-primary-foreground shadow-2xs"
+                    : "text-muted-foreground hover:bg-background/70 hover:text-foreground",
                 )}
               >
                 Tahun Sekarang (2026/2027)
@@ -702,10 +702,10 @@ function HalamanPTN() {
                 type="button"
                 onClick={() => setModeTahun("2025")}
                 className={cn(
-                  "px-3 py-1 text-xs font-semibold rounded-md transition-all",
+                  "rounded-md px-3 py-1.5 text-xs font-semibold transition-colors",
                   modeTahun === "2025"
-                    ? "bg-primary text-primary-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground hover:bg-background/60",
+                    ? "bg-primary text-primary-foreground shadow-2xs"
+                    : "text-muted-foreground hover:bg-background/70 hover:text-foreground",
                 )}
               >
                 Tahun Sebelumnya (2025/2026)
@@ -713,12 +713,12 @@ function HalamanPTN() {
             </div>
 
             {/* Urutkan */}
-            <div className="flex items-center gap-2 text-xs">
-              <span className="text-muted-foreground font-medium">Urutkan:</span>
+            <label className="flex items-center gap-2 text-xs">
+              <span className="font-medium text-muted-foreground">Urutkan:</span>
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortBy)}
-                className="h-8 rounded-lg border border-border bg-background px-2.5 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary/20"
+                className="h-9 rounded-lg border border-input bg-card px-2.5 text-xs font-medium text-foreground shadow-2xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
               >
                 <option value="ketat">Keketatan Tertinggi (Paling Kompetitif)</option>
                 <option value="peminat">Peminat Terbanyak (Paling Favorit)</option>
@@ -727,20 +727,26 @@ function HalamanPTN() {
                 <option value="kuota">Kuota SNBP Terbanyak</option>
                 <option value="nama">Nama Prodi (A-Z)</option>
               </select>
-            </div>
+            </label>
           </div>
 
           {/* Baris Filter Input */}
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="Cari PTN / prodi target..."
-                className="pl-9"
-              />
-            </div>
+          <search aria-label="Filter PTN dan program studi" className="grid items-end gap-3 md:grid-cols-2 xl:grid-cols-4">
+            <label className="grid gap-1">
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                Cari PTN / Prodi
+              </span>
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                <Input
+                  type="search"
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  placeholder="Cari PTN / prodi target..."
+                  className="pl-9"
+                />
+              </div>
+            </label>
             <Select
               label="Jenis Kampus"
               value={jenis}
@@ -749,18 +755,18 @@ function HalamanPTN() {
             />
             <Select label="Rumpun" value={rumpun} onChange={setRumpun} options={["Semua", "Saintek", "Soshum"]} />
             <Select label="Provinsi" value={provinsi} onChange={setProvinsi} options={["Semua", ...provinsiList]} />
-          </div>
+          </search>
           <div className="flex flex-wrap items-center gap-3 border-t border-border/60 pt-2.5 text-xs">
-            <label className="flex items-center gap-1.5 font-medium">
+            <label className="flex min-h-8 cursor-pointer items-center gap-2 font-medium">
               <input type="checkbox" checked={wajibKipk} onChange={(e) => setWajibKipk(e.target.checked)} />
               Hanya Prodi Terima KIP-K
             </label>
-            <label className="flex items-center gap-1.5 font-medium">
+            <label className="flex items-center gap-2 font-medium">
               <span className="text-muted-foreground">Batas UKT Maks:</span>
               <select
                 value={maksUktJuta}
                 onChange={(e) => setMaksUktJuta(e.target.value)}
-                className="rounded-md border bg-background px-2 py-1 text-xs"
+                className="h-9 rounded-lg border border-input bg-card px-2.5 text-xs text-foreground shadow-2xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
               >
                 <option value="semua">Semua UKT</option>
                 <option value="5">≤ Rp 5 jt / semester</option>
@@ -819,7 +825,7 @@ function HalamanPTN() {
               </div>
             ))}
           </div>
-          <div className="max-h-[70vh] overflow-auto rounded-xl border border-border">
+          <div tabIndex={0} role="region" aria-label="Tabel pembiayaan resmi PTN" className="max-h-[70vh] overflow-auto rounded-xl border border-border">
             <table className="w-full min-w-[1060px] text-xs">
               <thead className="sticky top-0 bg-muted z-10 text-left">
                 <tr>
@@ -1322,9 +1328,9 @@ function HalamanPTN() {
             : "Tahun Sebelumnya (2025/2026)"
           }`}
       >
-        <div className="max-h-[70vh] overflow-auto rounded-xl border border-border">
+        <div tabIndex={0} role="region" aria-label="Tabel perbandingan prodi PTN" className="max-h-[70vh] overflow-auto rounded-xl border border-border">
           <table className="w-full min-w-[1100px] text-sm">
-            <thead className="sticky top-0 bg-muted/95 backdrop-blur z-10 border-b border-border shadow-2xs">
+            <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 shadow-2xs">
               <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
                 <th className="px-3 py-3">PTN</th>
                 <th className="px-3 py-3">Program Studi</th>

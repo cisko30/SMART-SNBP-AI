@@ -2137,7 +2137,7 @@ function HalamanPrediksi() {
           <div className="mb-6 flex flex-col sm:flex-row items-center justify-between gap-3 rounded-2xl border border-emerald-500/25 bg-gradient-to-r from-emerald-500/5 via-card to-teal-500/5 p-4 shadow-2xs">
             <div className="flex items-center gap-3">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-                <Sparkles className="size-5 animate-pulse" />
+                <Sparkles className="size-5" />
               </span>
               <div>
                 <p className="text-xs sm:text-sm font-bold text-foreground">

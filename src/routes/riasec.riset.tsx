@@ -3,6 +3,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import * as XLSX from "xlsx";
 import { AppShell } from "@/components/AppShell";
+import { PageHeader, Panel } from "@/components/kit";
+import { Button } from "@/components/ui/button";
 import { RadarRiasec } from "@/components/riasec/RadarRiasec";
 import { exportCSV } from "@/lib/export";
 import { keURL } from "@/lib/pemantauan-filter";
@@ -105,38 +107,35 @@ function HalamanRiset() {
 
   return (
     <AppShell>
-      <div className="mx-auto max-w-6xl space-y-8 print:p-0">
-        <header className="space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h1 className="text-2xl font-semibold">
-                Pusat Riset Terpadu: RIASEC, Rapor, Try Out, TKA, &amp; Peluang SNBP
-              </h1>
-              <p className="text-sm text-muted-foreground">
-                Analisis statistik anonim (kode S001 dst., tanpa nama/NISN; sel &lt;5 disensor) yang menarik seluruh data aktif SMART SNBP AI &amp; historis alumni.
-              </p>
-            </div>
+      <div className="space-y-6 print:p-0">
+        <PageHeader
+          title="Pusat Riset Terpadu: RIASEC, Rapor, Try Out, TKA, & Peluang SNBP"
+          description="Analisis statistik anonim (kode S001 dst., tanpa nama/NISN; sel <5 disensor) yang menarik seluruh data aktif SMART SNBP AI & historis alumni."
+          badge="Riset Terpadu"
+          className="print:hidden"
+          actions={
             <div className="flex flex-wrap gap-2 print:hidden">
-              <button onClick={eksporExcel} className="rounded-md border px-3 py-1.5 text-sm hover:bg-muted">
+              <Button type="button" variant="outline" size="sm" onClick={eksporExcel}>
                 Ekspor Excel 6-Sheet (.xlsx)
-              </button>
-              <button onClick={eksporCsvSpss} className="rounded-md border px-3 py-1.5 text-sm hover:bg-muted">
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={eksporCsvSpss}>
                 Ekspor CSV SPSS/R (.csv)
-              </button>
-              <button onClick={() => window.print()} className="rounded-md border px-3 py-1.5 text-sm hover:bg-muted">
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => window.print()}>
                 Cetak Laporan
-              </button>
+              </Button>
             </div>
-          </div>
+          }
+        />
 
-          {/* Kontrol Filter Riset */}
-          <div className="flex flex-wrap items-center gap-4 rounded-lg border bg-muted/20 p-3 text-sm print:hidden">
+        <Panel compact className="print:hidden">
+          <div className="flex flex-wrap items-center gap-4 text-sm">
             <label className="flex items-center gap-1.5">
               <span className="text-muted-foreground">Bandingkan:</span>
               <select
                 value={modeKelompok}
                 onChange={(e) => setModeKelompok(e.target.value as ModeKelompokRiset)}
-                className="rounded-md border bg-background px-2 py-1"
+                className="h-9 rounded-lg border border-input bg-card px-2.5 text-sm text-foreground"
               >
                 <option value="eligible">Eligible vs Tidak Eligible</option>
                 <option value="jurusan">Jurusan IPA vs IPS</option>
@@ -195,7 +194,7 @@ function HalamanRiset() {
             </label>
           </div>
 
-          <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+          <p className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-100">
             Sampel riset aktif: <b>{report.records.length}</b> siswa (<b>{report.labelG1}</b> = {sensor(g1Count)},{" "}
             <b>{report.labelG2}</b> = {sensor(g2Count)} · memiliki profil RIASEC = {sensor(report.sampelRiasec.length)} siswa).{" "}
             {hanyaSetuju && report.audit.adaPersetujuanRiset === 0 && (
@@ -206,7 +205,7 @@ function HalamanRiset() {
               </>
             )}
           </p>
-        </header>
+        </Panel>
 
         {/* Audit Kelengkapan Multi-Sumber */}
         <section className="space-y-3">
