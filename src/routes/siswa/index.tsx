@@ -293,6 +293,7 @@ function DaftarSiswa() {
         title="Data Siswa Kelas XII"
         description="Daftar peserta didik kelas XII, pemetaan rombel, dan profil akademik."
         badge="Data Siswa"
+        actionsPlacement="below"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {isGuruBK && (

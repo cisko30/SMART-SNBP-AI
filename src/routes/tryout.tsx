@@ -348,46 +348,50 @@ function HalamanTryOut() {
           title="Analisis Try Out & Target Kampus"
           description="Simulasi skor UTBK dan pemetaan menuju ambang prodi pilihan."
           badge="Simulasi UTBK"
+          actionsPlacement="below"
           actions={
-            <div className="flex flex-wrap items-center gap-2 lg:justify-end">
-              <Button
-                variant="default"
-                size="sm"
-                onClick={handleJalankanAi}
-                disabled={loadingAi}
-                className="h-8 shrink-0 bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 text-white shadow-xs hover:from-emerald-700 hover:to-emerald-800 font-medium text-xs px-3 whitespace-nowrap"
-              >
-                {loadingAi ? (
-                  <>
-                    <Loader2 className="mr-1.5 size-3.5 animate-spin" />
-                    <span>Menganalisis...</span>
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="mr-1.5 size-3.5 text-emerald-200" />
-                    <span>Analisis Cerdas AI UTBK</span>
-                  </>
-                )}
-              </Button>
-              <Button
-                variant={showPreview ? "default" : "outline"}
-                size="sm"
-                onClick={() => setShowPreview((p) => !p)}
-                className="h-8 text-xs font-medium"
-                title="Tampilkan lembar dokumen resmi yang akan dicetak"
-              >
-                <FileText className="mr-1.5 size-3.5" />
-                {showPreview ? "Tutup Preview Cetak" : "Preview Format Cetak"}
-              </Button>
-              <Button variant="default" size="sm" onClick={printReport} className="h-8 text-xs font-medium">
-                <Printer className="mr-1.5 size-3.5" /> Cetak Lembar Analisis
-              </Button>
-              <Button asChild variant="outline" size="sm" className="h-8 text-xs font-medium">
-                <Link to="/prediksi" search={{ siswa: siswa.id }}>Prediksi SNBP Siswa Ini →</Link>
-              </Button>
-              <Button asChild variant="outline" size="sm" className="h-8 text-xs font-medium">
-                <Link to="/persiapan-snbt">Strategi 4 Pilihan SNBT →</Link>
-              </Button>
+            <div className="flex w-full flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleJalankanAi}
+                  disabled={loadingAi}
+                  className="border-emerald-600/35 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-500/15"
+                >
+                  {loadingAi ? (
+                    <>
+                      <Loader2 className="mr-1.5 size-3.5 animate-spin" />
+                      <span>Menganalisis...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="mr-1.5 size-3.5" />
+                      <span>Analisis Cerdas AI UTBK</span>
+                    </>
+                  )}
+                </Button>
+                <Button
+                  variant={showPreview ? "secondary" : "outline"}
+                  size="sm"
+                  onClick={() => setShowPreview((p) => !p)}
+                  title="Tampilkan lembar dokumen resmi yang akan dicetak"
+                >
+                  <FileText className="mr-1.5 size-3.5" />
+                  {showPreview ? "Tutup Preview Cetak" : "Preview Format Cetak"}
+                </Button>
+                <Button variant="default" size="sm" onClick={printReport}>
+                  <Printer className="mr-1.5 size-3.5" /> Cetak Lembar Analisis
+                </Button>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button asChild variant="outline" size="sm">
+                  <Link to="/prediksi" search={{ siswa: siswa.id }}>Prediksi SNBP Siswa Ini →</Link>
+                </Button>
+                <Button asChild variant="outline" size="sm">
+                  <Link to="/persiapan-snbt">Strategi 4 Pilihan SNBT →</Link>
+                </Button>
+              </div>
             </div>
           }
         />

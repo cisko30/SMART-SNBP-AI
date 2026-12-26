@@ -112,9 +112,10 @@ function HalamanRiset() {
           title="Pusat Riset Terpadu: RIASEC, Rapor, Try Out, TKA, & Peluang SNBP"
           description="Analisis statistik anonim (kode S001 dst., tanpa nama/NISN; sel <5 disensor) yang menarik seluruh data aktif SMART SNBP AI & historis alumni."
           badge="Riset Terpadu"
+          actionsPlacement="below"
           className="print:hidden"
           actions={
-            <div className="flex flex-wrap items-center gap-2 lg:justify-end print:hidden">
+            <div className="flex flex-wrap items-center gap-2 print:hidden">
               <Button type="button" variant="outline" size="sm" onClick={eksporExcel}>
                 Ekspor Excel 6-Sheet (.xlsx)
               </Button>

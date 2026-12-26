@@ -413,13 +413,14 @@ function HalamanPersiapanSnbt() {
         <PageHeader
           title="Persiapan UTBK-SNBT & Jalur Akselerasi Potensi"
           description="Pembangun 4 Pilihan SNPMB, Peta 7 Subtes IRT (160 Soal · 195 Menit), Roadmap Strategi Sprint, & Panduan Pusat UTBK."
+          actionsPlacement="below"
           badge={
             cohortGroup === "non_eligible_awal"
               ? "Jalur Akselerasi Tes & Potensi (12–16 Mg)"
               : "Rapid Transition Mode (4–6 Mg)"
           }
           actions={
-            <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+            <div className="flex flex-wrap items-center gap-2">
               {savedTargetPrediksi?.p1ProdiId && (
                 <Button variant="outline" size="sm" onClick={imporTargetDariPrediksi}>
                   Impor Target Prediksi

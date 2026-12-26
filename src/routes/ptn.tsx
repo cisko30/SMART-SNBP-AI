@@ -480,8 +480,9 @@ function HalamanPTN() {
         title="Database PTN & Daya Tampung SNBP"
         description="Data acuan resmi sinkronisasi SNPMB BPPP Kemdiktisaintek (https://snpmb.id/snbp/daya-tampung-snbp): daya tampung SNBP, mapel pendukung Kepmendikdasmen 102/M/2025, UKT/IPI Mandiri, &amp; KIP-K DTSEN."
         badge="Data Acuan Resmi SNPMB"
+        actionsPlacement="below"
         actions={
-          <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+          <div className="flex flex-wrap items-center gap-2">
             {canManage && (
               <>
                 <Button

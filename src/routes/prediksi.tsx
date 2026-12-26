@@ -1447,14 +1447,15 @@ function HalamanPrediksi() {
           badge="Prediksi PTN"
           title="AI Prediksi Peluang PTN"
           description="Estimasi peluang kelulusan prodi dan rekomendasi alternatif PTN."
+          actionsPlacement="below"
           actions={
-            <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
-                variant="default"
+                variant="outline"
                 size="sm"
                 onClick={handleJalankanGemini}
                 disabled={loadingGemini}
-                className="h-8 shrink-0 bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 text-white shadow-xs shadow-emerald-700/20 hover:from-emerald-700 hover:to-emerald-800 font-medium text-xs px-3 whitespace-nowrap"
+                className="border-emerald-600/35 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-500/15"
               >
                 {loadingGemini ? (
                   <>
@@ -1463,7 +1464,7 @@ function HalamanPrediksi() {
                   </>
                 ) : (
                   <>
-                    <Sparkles className="size-3.5 mr-1.5 text-emerald-200" />
+                    <Sparkles className="size-3.5 mr-1.5" />
                     <span>Analisis Cerdas AI</span>
                   </>
                 )}
@@ -1473,30 +1474,27 @@ function HalamanPrediksi() {
                 variant="outline"
                 size="sm"
                 onClick={() => setShowSuratKomitmenModal(true)}
-                className="h-8 shrink-0 border-emerald-600/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-500/20 shadow-2xs font-medium text-xs px-3 whitespace-nowrap"
                 title="Buka & Cetak Surat Pernyataan / Pakta Integritas Komitmen SNBP"
               >
-                <ScrollText className="size-3.5 text-emerald-600 mr-1.5" />
+                <ScrollText className="size-3.5 text-emerald-600 dark:text-emerald-400 mr-1.5" />
                 <span>Surat Pernyataan SNBP</span>
               </Button>
 
               <Button
-                variant="outline"
+                variant={showPreview ? "secondary" : "outline"}
                 size="sm"
                 onClick={() => setShowPreview((p) => !p)}
-                className="h-8 shrink-0 border-border/80 hover:bg-muted/70 shadow-2xs font-medium text-xs px-2.5 whitespace-nowrap"
               >
-                <FileText className="size-3.5 text-emerald-600 mr-1.5" />
+                <FileText className="size-3.5 mr-1.5" />
                 <span>{showPreview ? "Sembunyikan Preview" : "Preview Format Cetak"}</span>
               </Button>
 
               <Button
-                variant="outline"
+                variant="default"
                 size="sm"
                 onClick={handleCetakRekomendasi}
-                className="h-8 shrink-0 border-border/80 hover:bg-muted/70 shadow-2xs font-medium text-xs px-3 whitespace-nowrap"
               >
-                <Printer className="size-3.5 text-emerald-600 mr-1.5" />
+                <Printer className="size-3.5 mr-1.5" />
                 <span>Cetak Lembar Rekomendasi</span>
               </Button>
             </div>

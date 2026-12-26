@@ -65,8 +65,8 @@
 
 :root {
   color-scheme: light;
-  --radius: 0.9rem;
-  --background: oklch(0.978 0.006 250);
+  --radius: 0.625rem;
+  --background: oklch(0.982 0.004 250);
   --foreground: oklch(0.22 0.03 258);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.22 0.03 258);
@@ -88,8 +88,8 @@
   --warning-foreground: oklch(0.26 0.05 60);
   --info: oklch(0.62 0.12 230);
   --info-foreground: oklch(0.99 0.005 250);
-  --border: oklch(0.912 0.012 252);
-  --input: oklch(0.912 0.012 252);
+  --border: oklch(0.902 0.011 252);
+  --input: oklch(0.885 0.013 252);
   --ring: oklch(0.52 0.16 258);
   --chart-1: oklch(0.52 0.16 258);
   --chart-2: oklch(0.66 0.13 190);
@@ -158,9 +158,8 @@
     color: var(--color-foreground);
     font-family: var(--font-sans);
     background-image:
-      radial-gradient(60rem 40rem at 8% -10%, oklch(0.52 0.16 258 / 0.1), transparent 60%),
-      radial-gradient(50rem 36rem at 100% 0%, oklch(0.66 0.13 190 / 0.12), transparent 60%);
-    background-attachment: fixed;
+      radial-gradient(56rem 32rem at 6% -12%, oklch(0.52 0.16 258 / 0.05), transparent 65%),
+      radial-gradient(48rem 30rem at 100% -6%, oklch(0.66 0.13 190 / 0.05), transparent 65%);
   }
 
   h1,

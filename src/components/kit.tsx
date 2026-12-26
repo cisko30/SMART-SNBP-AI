@@ -5,19 +5,23 @@ export function PageHeader({
   title,
   description,
   actions,
+  actionsPlacement = "inline",
   badge,
   className,
 }: {
   title: string;
   description?: string;
   actions?: ReactNode;
+  actionsPlacement?: "inline" | "below";
   badge?: string;
   className?: string;
 }) {
+  const stacked = actionsPlacement === "below";
   return (
     <div
       className={cn(
-        "relative mb-5 sm:mb-6 flex flex-col gap-3.5 lg:flex-row lg:items-start lg:justify-between lg:gap-6 border-b border-border/60 pb-4",
+        "relative mb-5 sm:mb-6 flex flex-col border-b border-border/70 pb-4",
+        stacked ? "gap-3.5" : "gap-3.5 lg:flex-row lg:items-center lg:justify-between lg:gap-6",
         className,
       )}
     >
@@ -34,13 +38,18 @@ export function PageHeader({
           )}
         </div>
         {description ? (
-          <p className="text-xs sm:text-[13px] text-muted-foreground leading-relaxed max-w-2xl text-pretty">
+          <p className="text-xs sm:text-[13px] text-muted-foreground leading-relaxed max-w-3xl text-pretty">
             {description}
           </p>
         ) : null}
       </div>
       {actions ? (
-        <div className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:justify-end lg:max-w-[54%] xl:max-w-[50%] pt-0.5">
+        <div
+          className={cn(
+            "flex flex-wrap items-center gap-2",
+            stacked ? "w-full pt-0.5" : "lg:shrink-0 lg:justify-end",
+          )}
+        >
           {actions}
         </div>
       ) : null}
